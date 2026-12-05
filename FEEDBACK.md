@@ -22,7 +22,7 @@ Status: TODO / IN_PROGRESS / BLOCKED / IN_REVIEW / DONE. DONE requires reviewed 
 |---|---|---|---|---|---|
 | BASE-01 | D1 H0–2 | WY | P0 | IN_PROGRESS | Root npm and wallet foundation; remaining auth/DB/CI acceptance pending. |
 | SKILL-01 | D1 H0–1 | All (Wendy leads) | P0 | TODO | — |
-| F-01 | D1 H0–2 | WY | P0 | TODO | — |
+| F-01 | D1 H0–2 | WY | P0 | IN_PROGRESS | Wallet/frontend checks recorded below; signed login and other live integrations pending. |
 | F-02 | D1 H0–2 | FY | P0 | TODO | — |
 | F-03 | D1 H0–2 | Wendy | P0 | TODO | — |
 | F-04 | D1 H0–2 | Wendy | P0 | TODO | — |
@@ -114,8 +114,17 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Status: IN_REVIEW for the requested frontend; broader BASE-01/F-01 remain IN_PROGRESS.
 - Delivered: shared navigation with top-right wallet/account menu; `/` trade-draft workspace, six role slots, evidence/audit tabs and independent policy/execution/prediction states; `/agents` planned roles with unavailable live identities/scores; `/history` signed-login gate. These are frontend integration surfaces only, with no ENS or Web3 adapter internals implemented.
 - Commits before each next change: edb80fb (Hedera entry gate), 30e9852 (shared header WIP), a11f994 (investigation workspace WIP). Directory/history are the next checkpoint.
-- Tests: 12 tests PASS across wallet, shell, draft/results interactions and directory/history; lint PASS and strict TypeScript PASS. Production build and HTTP route checks pending.
+- Tests: 12 tests PASS across wallet, shell, draft/results interactions and directory/history; lint PASS and strict TypeScript PASS. Production build PASS; all three routes PASS HTTP 200 with expected content; all six home-page JavaScript assets PASS HTTP 200.
 - Browser: local Chrome screenshot reviewed for the home/header; existing wallet observed on Hedera chain 296 and Evidence tab showed its honest empty state. No connection approval, signature or transaction was performed by the agent. Browser automation became intermittent while checking secondary routes; those pages still need full visual/mobile review.
 - Functional limits: no live auth, quote, agent, ENS, history or execution service is connected; actions fail closed. Trade inputs are local drafts and clear on execution-network changes. No mock runtime data or false success state was introduced.
 - Contract change: none. User-directed Hedera-only entry refinement is recorded above; immutable baseline files remain unchanged.
 - Next: production/route checks, then wire secure signed login and real investigation services in their owner scopes.
+
+### 2026-12-05 — Person 1 (WY scope) — BASE-01 frontend verification
+- Status: IN_REVIEW for the requested frontend; no broader MVP or live integration completion claimed.
+- Commits: edb80fb (Hedera-only entry), 30e9852 (shared header WIP), a11f994 (investigation workspace WIP), 0473fe8 (Agents/History), e00944c (compact introduction/readability). Each code checkpoint was committed before starting the next.
+- Checks PASS: 12 tests, lint, strict TypeScript, production build; `/`, `/agents`, `/history` HTTP 200 with expected content; six client script assets HTTP 200; frozen files match 22b8716.
+- Preview: a stale development server returned HTTP 500 after production build; the project-local server was restarted and all route/asset checks passed. Updated preview runs at http://localhost:3000. Duplicate agent-owned port-3001 preview was stopped.
+- Browser limit: initial desktop home/header and an existing real chain-296 wallet were observed, and the Evidence empty-state interaction was checked. Later native browser accessibility/capture became unreliable. Full final visual/mobile review and actual new MetaMask approval/network-rejection flows remain NOT RUN; automated provider tests do not replace that acceptance.
+- Contract change: none. No signatures, network transactions, deployment or external messages were performed.
+- Next: human frontend/network review; secure signed login and live investigation adapters.

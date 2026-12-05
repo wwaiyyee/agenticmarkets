@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { BaseError } from "viem";
 import { useConnect, useConnection, useConnectors, useDisconnect, useSwitchChain } from "wagmi";
-import { walletChains } from "@/lib/wagmi";
+import { connectionChain } from "@/lib/wagmi";
 import { truncateIdentity } from "@/utils/scaffold-hbar/identity";
 
 type Action = "connect" | "disconnect" | "switch";
@@ -23,7 +23,7 @@ export function ConnectWallet() {
   const [error, setError] = useState<string | null>(null);
   const [missingWallet, setMissingWallet] = useState(false);
   const busy = action !== null || isConnecting || isReconnecting;
-  const network = walletChains.find(chain => chain.id === chainId);
+  const onConnectionNetwork = chainId === connectionChain.id;
 
   async function request(nextAction: Action, operation: () => Promise<unknown>) {
     if (busy) return;
@@ -46,8 +46,11 @@ export function ConnectWallet() {
         setMissingWallet(true);
         throw new Error("MetaMask was not detected. Install or enable the browser extension, then reload this page.");
       }
-      // Read the wallet's actual current chain first. Network changes are a separate user action.
-      return connect({ connector });
+      const connection = await connect({ connector, chainId: connectionChain.id });
+      if (connection.chainId !== connectionChain.id) {
+        await disconnect({});
+        throw new Error("Connection requires Hedera Testnet. Please switch networks in MetaMask and try again.");
+      }
     });
   }
 
@@ -55,7 +58,7 @@ export function ConnectWallet() {
     <section className="wallet-card" aria-label="MetaMask wallet">
       <div className="wallet-card-top">
         <span className={`status-dot ${isConnected ? "connected" : ""}`} aria-hidden="true" />
-        <span>{isReconnecting ? "Reconnecting wallet…" : isConnected ? "Wallet connected" : "Wallet disconnected"}</span>
+        <span>{isReconnecting ? "Reconnecting wallet…" : isConnected && onConnectionNetwork ? "Wallet connected" : isConnected ? "Wrong network" : "Wallet disconnected"}</span>
       </div>
 
       {isConnected && address ? (
@@ -65,21 +68,19 @@ export function ConnectWallet() {
             <strong title={address}>{truncateIdentity(address)}</strong>
             <code className="full-address">{address}</code>
           </div>
-          <p className="network-name">{network?.name ?? "Unsupported network"} <span>· Chain {chainId}</span></p>
-          {!network && <p role="alert" className="notice">Switch to Ethereum Sepolia or Hedera Testnet to continue.</p>}
+          <p className="network-name">{onConnectionNetwork ? connectionChain.name : "Unsupported network"} <span>· Chain {chainId}</span></p>
+          {!onConnectionNetwork && <p role="alert" className="notice">Switch to Hedera Testnet to continue. Sepolia is reserved for the swap step.</p>}
           <div className="network-options" aria-label="Switch test network">
-            {walletChains.map(chain => (
+            {!onConnectionNetwork && (
               <button
                 type="button"
                 className="button button-secondary"
-                key={chain.id}
-                disabled={busy || chainId === chain.id}
-                aria-pressed={chainId === chain.id}
-                onClick={() => void request("switch", () => switchChain({ chainId: chain.id }))}
+                disabled={busy}
+                onClick={() => void request("switch", () => switchChain({ chainId: connectionChain.id }))}
               >
-                {chain.name}
+                Switch to Hedera Testnet
               </button>
-            ))}
+            )}
           </div>
           {action === "switch" && <p role="status" className="wallet-hint">Confirm the network change in MetaMask.</p>}
           <button type="button" className="button button-disconnect" disabled={busy} onClick={() => void request("disconnect", () => disconnect({}))}>

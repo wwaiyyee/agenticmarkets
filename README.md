@@ -21,7 +21,7 @@ The Proof Wall demo routes, native WalletConnect/Reown connectors and unused con
 
 ## MetaMask connection
 
-Install/unlock the MetaMask browser extension, open the app and click **Connect MetaMask**. Approve the account request. The card shows the actual connected account and chain. Use the Sepolia and Hedera Testnet buttons to request a network change; MetaMask may ask to add Hedera Testnet first. Unsupported networks show a warning. Disconnect clears the application connection.
+Install/unlock the MetaMask browser extension, open the app and click **Connect MetaMask**. Approve the account request. Connection requires Hedera Testnet (296); MetaMask may ask to add or switch to it. External network changes require returning to Hedera Testnet. Sepolia remains configured for a future separate, explicitly approved same-chain swap step; there is no general Sepolia connection button. Disconnect clears the application connection.
 
 Connection uses wagmi 3.6.0, viem 2.39.0 and one injected MetaMask connector. Automatic discovery of other wallets is disabled. Public RPC URLs are taken from viem's chain definitions unless overridden using `.env.example`. No API keys, funds or signing are required to test account connection.
 

@@ -102,3 +102,10 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Live verification: NOT RUN with a real MetaMask extension; human approval and network switching remain acceptance steps. No signatures, transactions or deployment performed.
 - Contract change: none.
 - Next task: human wallet review, then secure signed login; other BASE-01/F-01 integrations remain pending.
+
+### 2026-12-05 — Person 1 (WY scope) — BASE-01 frontend / Hedera entry network
+- Status: IN_PROGRESS. User explicitly requested a simple frontend for the implementation plan, top-right wallet placement and Hedera Testnet-only connection.
+- User-directed scope refinement: entry connections request Hedera Testnet (296); external chain changes block application readiness until restored. Sepolia (11155111) stays configured solely for the future explicit user-approved same-chain Uniswap execution step. No bridge or cross-chain swap is introduced. This supersedes the baseline's general-purpose two-network connection selector without editing the frozen files.
+- Delivered: connection network gate and negative tests; shared frontend follows in separate small commits.
+- Checks: 6 wallet tests PASS, lint PASS, strict TypeScript PASS. Real MetaMask approval/network prompts NOT RUN.
+- Contract change: none; no ENS/Web3 service implementation changed.

@@ -1,7 +1,9 @@
 import { createConfig, http, injected } from "wagmi";
 import { hederaTestnet, sepolia } from "wagmi/chains";
 
-export const walletChains = [sepolia, hederaTestnet] as const;
+export const connectionChain = hederaTestnet;
+// Sepolia is retained for a future explicit swap step, not the connection UI.
+export const walletChains = [hederaTestnet, sepolia] as const;
 
 export function createWalletConfig() {
   return createConfig({

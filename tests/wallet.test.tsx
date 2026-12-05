@@ -9,7 +9,7 @@ import { createWalletConfig } from "@/lib/wagmi";
 const firstAccount = "0x1111111111111111111111111111111111111111";
 const secondAccount = "0x2222222222222222222222222222222222222222";
 
-function installWallet(initialChain = 11155111, reject = false) {
+function installWallet(initialChain = 296, reject = false, rejectSwitch = false) {
   const listeners = new Map<string, Set<(...args: unknown[]) => void>>();
   let chainId = initialChain;
   const provider = {
@@ -36,6 +36,7 @@ function installWallet(initialChain = 11155111, reject = false) {
         return [{ parentCapability: "eth_accounts", caveats: [{ type: "restrictReturnedAccounts", value: [firstAccount] }] }];
       }
       if (method === "wallet_switchEthereumChain") {
+        if (rejectSwitch) throw Object.assign(new Error("User rejected the network change."), { code: 4001 });
         chainId = Number((params?.[0] as { chainId: string }).chainId);
         provider.emit("chainChanged", `0x${chainId.toString(16)}`);
         return null;
@@ -68,7 +69,7 @@ afterEach(() => {
 describe("MetaMask wallet", () => {
   it("only configures the MetaMask connector and allowed testnets", () => {
     const config = createWalletConfig();
-    expect(config.chains.map(chain => chain.id)).toEqual([11155111, 296]);
+    expect(config.chains.map(chain => chain.id)).toEqual([296, 11155111]);
     expect(config.connectors.map(connector => connector.id)).toEqual(["metaMask"]);
   });
 
@@ -80,17 +81,15 @@ describe("MetaMask wallet", () => {
     expect(screen.queryByText("Wallet connected")).toBeNull();
   });
 
-  it("connects, switches both testnets, and disconnects through the injected provider", async () => {
-    const provider = installWallet();
+  it("requires Hedera Testnet when connecting from Sepolia, then disconnects", async () => {
+    const provider = installWallet(11155111);
     mountWallet();
     fireEvent.click(screen.getByRole("button", { name: "Connect MetaMask" }));
     await screen.findByText("Wallet connected");
     expect(screen.getByText(firstAccount).textContent).toBe(firstAccount);
-    fireEvent.click(screen.getByRole("button", { name: "Hedera Testnet" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Hedera Testnet" }).getAttribute("aria-pressed")).toBe("true"));
-    fireEvent.click(screen.getByRole("button", { name: "Sepolia" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Sepolia" }).getAttribute("aria-pressed")).toBe("true"));
-    expect(provider.request.mock.calls.some(([request]) => request.method === "wallet_switchEthereumChain")).toBe(true);
+    expect(screen.getByText(/Hedera Testnet/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Sepolia" })).toBeNull();
+    expect(provider.request.mock.calls.some(([request]) => request.method === "wallet_switchEthereumChain" && (request.params?.[0] as { chainId: string }).chainId === "0x128")).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
     await screen.findByText("Wallet disconnected");
     expect(screen.queryByText(firstAccount)).toBeNull();
@@ -106,16 +105,26 @@ describe("MetaMask wallet", () => {
     expect(screen.queryByText("Wallet connected")).toBeNull();
   });
 
-  it("reports an unsupported chain and follows external account and chain changes", async () => {
-    const provider = installWallet(1);
+  it("does not complete connection when the Hedera network request is rejected", async () => {
+    installWallet(11155111, false, true);
+    mountWallet();
+    fireEvent.click(screen.getByRole("button", { name: "Connect MetaMask" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/rejected/i);
+    expect(screen.queryByText("Wallet connected")).toBeNull();
+  });
+
+  it("requires Hedera again after an external chain change and follows account changes", async () => {
+    const provider = installWallet();
     mountWallet();
     fireEvent.click(screen.getByRole("button", { name: "Connect MetaMask" }));
     await screen.findByText("Wallet connected");
-    expect(screen.getByText(/Unsupported network/)).toBeTruthy();
+    act(() => provider.emit("chainChanged", "0xaa36a7"));
+    await screen.findByText("Wrong network");
+    expect(screen.getByRole("alert").textContent).toContain("Switch to Hedera Testnet");
     act(() => provider.emit("accountsChanged", [secondAccount]));
     await screen.findByText(secondAccount);
-    act(() => provider.emit("chainChanged", "0x128"));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Hedera Testnet" }).getAttribute("aria-pressed")).toBe("true"));
+    fireEvent.click(screen.getByRole("button", { name: "Switch to Hedera Testnet" }));
+    await waitFor(() => expect(screen.getByText("Wallet connected")).toBeTruthy());
     act(() => provider.emit("accountsChanged", []));
     await screen.findByText("Wallet disconnected");
   });

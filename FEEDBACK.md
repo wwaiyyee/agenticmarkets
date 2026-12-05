@@ -298,3 +298,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: implement durable reservations/reconciliation and plan-only CLI, then prepare the actual account-specific operation for FY's authorization.
 - Contract change: none.
 - Next task: WEB-01 persistent setup journal and command runner.
+
+### 2026-12-06 — FY / Web3 — WEB-01 durable setup reservation
+- Status: IN_REVIEW.
+- Delivered / files: `scripts/hedera/setup-journal.mjs`, `tests/unit/hcs-setup-journal.test.ts`, updated handover. Private local smoke-test journal with immutable exclusive attempt records flushed before signing/submission; strict plan/payer binding; concurrent callers and restarts cannot create another payment attempt. Unknown outcomes and partial writes fail closed. No runtime DB substitution or signed payload storage.
+- Tests run and results: PASS 8 focused filesystem/recovery tests, strict project typecheck, script checkJs and focused lint. Test files are temporary fixtures removed after tests. No user journal, signature or external transaction created.
+- Evidence / PR / sanitized references: unsigned builder checkpoint `bba7554`; journal verifies persist-before-callback ordering, concurrent claim, crash/restart, ambiguous failure, changed plans and invalid state.
+- Blocker / owner / next action: finish CLI and topic-permission verification, create a public account-specific plan, then request explicit authorization for its paid effects.
+- Contract change: none.
+- Next task: WEB-01 setup CLI/reconciliation and live authorization checkpoint.

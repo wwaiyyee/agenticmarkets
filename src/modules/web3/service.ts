@@ -3,7 +3,7 @@ import type { Collection } from "mongodb";
 import { ServiceUnavailableError } from "@/lib/errors";
 import { canonicalizeJson, sha256Hex } from "@/shared/canonical";
 import { EvaluationResultSchema, PolicyDecisionSchema } from "@/shared/schemas";
-import type { AuditReceipt, EvaluationResult, PolicyDecision } from "@/shared/types";
+import type { AuditReceipt, EvaluationResult, PolicyDecision, SwapQuote, TradeRequest } from "@/shared/types";
 import type { Web3Service } from "@/shared/interfaces";
 import { createCommitmentService, type CommitmentService, type PredictionRecord } from "./commitment";
 import { createMongoAuditEventStore } from "./hedera/audit-store";
@@ -11,6 +11,7 @@ import { readHcsMessageProof } from "./hedera/mirror";
 import { createHcsPublisher, type AuditEventRecord, type HcsPublisher } from "./hedera/publisher";
 import { createSdkSubmitter } from "./hedera/submitter";
 import { createMongoPredictionStore } from "./prediction-store";
+import { quoteSaucerSwap } from "./saucerswap/quote";
 
 export class AuditPendingError extends Error {
   readonly code = "AUDIT_PENDING" as const;
@@ -27,7 +28,12 @@ function notYet(method: string): never {
 }
 
 /** Web3Service with live HCS audit lanes. Quote and swap lanes fail closed until built. */
-export function createWeb3Service(deps: { publisher: HcsPublisher; commitments: CommitmentService }): Web3Service {
+export function createWeb3Service(deps: {
+  publisher: HcsPublisher;
+  commitments: CommitmentService;
+  /** Hedera quote lane; absent until a separate trading account is configured. */
+  quoteHedera?: (request: TradeRequest) => Promise<SwapQuote>;
+}): Web3Service {
   async function anchor(eventId: string, publish: () => ReturnType<HcsPublisher["publish"]>): Promise<AuditReceipt> {
     const result = await publish();
     if (result.status === "PENDING") throw new AuditPendingError(eventId);
@@ -59,7 +65,10 @@ export function createWeb3Service(deps: { publisher: HcsPublisher; commitments: 
       }));
     },
 
-    async getQuote() { return notYet("getQuote"); },
+    async getQuote(request) {
+      if (request.network === "hedera-testnet" && deps.quoteHedera) return deps.quoteHedera(request);
+      return notYet("getQuote");
+    },
     async prepareUserSwap() { return notYet("prepareUserSwap"); },
     async executeAgentSwap() { return notYet("executeAgentSwap"); },
     async verifyTransaction() { return notYet("verifyTransaction"); },
@@ -71,6 +80,8 @@ export function createHederaWeb3Service(params: {
   payerAccountId: string;
   privateKey: string;
   topicId: string;
+  /** Separate project trading account (HEDERA_AGENT_ACCOUNT_ID); never the audit payer. */
+  tradingAccountId?: string;
   auditEvents: Collection<AuditEventRecord>;
   predictions: Collection<PredictionRecord>;
 }): Web3Service {
@@ -81,5 +92,10 @@ export function createHederaWeb3Service(params: {
     readProof: readHcsMessageProof,
   });
   const commitments = createCommitmentService({ store: createMongoPredictionStore(params.predictions), publisher, readProof: readHcsMessageProof });
-  return createWeb3Service({ publisher, commitments });
+  const tradingAccountId = params.tradingAccountId;
+  if (tradingAccountId !== undefined && tradingAccountId === params.payerAccountId) {
+    throw new Error("Trading account must be separate from the HCS audit payer");
+  }
+  const quoteHedera = tradingAccountId ? (request: TradeRequest) => quoteSaucerSwap(request, { actor: tradingAccountId }) : undefined;
+  return createWeb3Service({ publisher, commitments, quoteHedera });
 }

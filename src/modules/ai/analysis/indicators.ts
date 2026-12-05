@@ -212,3 +212,73 @@ export function findSupportResistance(prices: number[]): {
   
   return { support, resistance };
 }
+
+// Wrapper types and functions for agents
+export interface TechnicalSignal {
+  recommendation: 'BUY' | 'SELL' | 'HOLD';
+  confidence: number; // 0-100
+  reasoning: string;
+  rsi: number;
+  macd: { MACD: number; signal: number; histogram: number };
+  bollinger: { upper: number; middle: number; lower: number };
+}
+
+export function calculateTechnicalIndicators(priceHistory: Array<{ timestamp: number; price: number }>) {
+  const prices = priceHistory.map(p => p.price);
+  return calculateIndicators(prices);
+}
+
+export function generateTradingSignal(indicators: TechnicalAnalysis, currentPrice: number): TechnicalSignal {
+  const signals: Array<{ signal: 'BUY' | 'SELL' | 'HOLD'; weight: number; reason: string }> = [];
+  
+  // RSI signals
+  if (indicators.rsi < 30) {
+    signals.push({ signal: 'BUY', weight: 35, reason: 'RSI oversold' });
+  } else if (indicators.rsi > 70) {
+    signals.push({ signal: 'SELL', weight: 35, reason: 'RSI overbought' });
+  }
+  
+  // MACD signals
+  const macdHist = indicators.macd.histogram ?? 0;
+  if (macdHist > 0) {
+    signals.push({ signal: 'BUY', weight: 30, reason: 'MACD bullish' });
+  } else if (macdHist < 0) {
+    signals.push({ signal: 'SELL', weight: 30, reason: 'MACD bearish' });
+  }
+  
+  // Bollinger Band signals
+  if (currentPrice < indicators.bollinger.lower) {
+    signals.push({ signal: 'BUY', weight: 25, reason: 'Price below lower Bollinger' });
+  } else if (currentPrice > indicators.bollinger.upper) {
+    signals.push({ signal: 'SELL', weight: 25, reason: 'Price above upper Bollinger' });
+  }
+  
+  // Calculate weighted recommendation
+  const buyWeight = signals.filter(s => s.signal === 'BUY').reduce((sum, s) => sum + s.weight, 0);
+  const sellWeight = signals.filter(s => s.signal === 'SELL').reduce((sum, s) => sum + s.weight, 0);
+  
+  let recommendation: 'BUY' | 'SELL' | 'HOLD';
+  let confidence: number;
+  
+  if (buyWeight > sellWeight + 20) {
+    recommendation = 'BUY';
+    confidence = Math.min(100, buyWeight);
+  } else if (sellWeight > buyWeight + 20) {
+    recommendation = 'SELL';
+    confidence = Math.min(100, sellWeight);
+  } else {
+    recommendation = 'HOLD';
+    confidence = 50;
+  }
+  
+  const reasoning = signals.map(s => s.reason).join(', ');
+  
+  return { 
+    recommendation, 
+    confidence, 
+    reasoning,
+    rsi: indicators.rsi,
+    macd: indicators.macd,
+    bollinger: indicators.bollinger
+  };
+}

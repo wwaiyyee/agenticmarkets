@@ -254,3 +254,20 @@ export function calculateVolatility(prices: number[]): number {
   // Return standard deviation (annualized for 1h data: sqrt(24*365))
   return Math.sqrt(variance) * Math.sqrt(24 * 365);
 }
+
+// Convenience wrappers for agents
+export async function getCurrentPrice(tokenSymbol: string): Promise<number | null> {
+  const result = await fetchPrice(tokenSymbol);
+  return result.price;
+}
+
+export async function getHistoricalPrices(
+  tokenSymbol: string, 
+  hours: number
+): Promise<Array<{ timestamp: number; price: number }>> {
+  const result = await fetchPriceHistory(tokenSymbol, hours);
+  return result.prices.map((price, i) => ({
+    timestamp: result.timestamps[i],
+    price
+  }));
+}

@@ -236,3 +236,22 @@ export async function comparePoolLiquidity(
     .filter((result): result is PromiseFulfilledResult<PoolData> => result.status === 'fulfilled')
     .map(result => result.value);
 }
+
+// Wrapper for agents
+export async function getPoolLiquidity(tokenAddress: string) {
+  try {
+    // For now, use WETH as token1 (most common pair)
+    const WETH = '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2';
+    const pool = await getUniswapPool(tokenAddress, WETH);
+    return {
+      success: true,
+      pools: pool ? [pool] : []
+    };
+  } catch (error) {
+    return {
+      success: false,
+      pools: [],
+      error: error instanceof Error ? error.message : 'Unknown error'
+    };
+  }
+}

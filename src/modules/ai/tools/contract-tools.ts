@@ -196,3 +196,27 @@ export function isLikelyToken(contract: ContractInfo): boolean {
   
   return hasTransfer && hasBalanceOf && hasApprove;
 }
+
+// Wrapper for agents
+export async function analyzeContract(address: string, chainId: number) {
+  const network = chainId === 1 ? 'mainnet' : 'sepolia';
+  try {
+    const info = await getContractInfo(address, network);
+    const analysis = analyzeContractSecurity(info);
+    return {
+      success: true,
+      isVerified: info.isVerified,
+      compilerVersion: info.compiler,
+      isOptimized: undefined, // Not in ContractInfo
+      warnings: analysis.risks
+    };
+  } catch (error) {
+    return {
+      success: false,
+      isVerified: false,
+      compilerVersion: undefined,
+      isOptimized: undefined,
+      warnings: [error instanceof Error ? error.message : 'Unknown error']
+    };
+  }
+}

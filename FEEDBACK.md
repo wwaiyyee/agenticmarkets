@@ -233,3 +233,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: frontend asset-loading blocker resolved locally. Refresh the preview to load the repaired assets. Existing provider/contract acceptance blockers remain as recorded above; they do not require further frontend redesign.
 - Contract change: none; no module, API, wallet configuration or frozen baseline changes.
 - Next task: resume the owner-reviewed BASE-02 / AI-01 feature implementation path.
+
+### 2026-12-06 — Person 1 scope (narrow requested fix on fy) — BASE-01
+- Status: IN_REVIEW for Next.js 16 startup repair; wider dependency upgrade remains unverified.
+- Delivered / files: package.json dev/build explicitly select Webpack to retain wallet exclusions; next.config.ts pins tracing root and disables agent rules/upgrade generation. Existing dependency edits are preserved and excluded from this change.
+- Tests run and results: PASS lint, typecheck, Webpack dev startup, production build (with missing optional connector dependency warnings). FAIL npm test: 43 passed, 3 wallet tests failed and missing @walletconnect/ethereum-provider unhandled rejection. npm ci NOT RUN to preserve the existing dependency worktree. Browser wallet acceptance NOT RUN.
+- Evidence / sanitized references: Next.js 16.5.0 starts on localhost:3002. Disabling agent generation unexpectedly caused Next.js itself to remove its pre-existing generated AGENTS.md blocks; a trailing newline still differs from kickoff. No manual frozen-file edit or staging performed. Baseline check FAIL; team must resolve frozen-file drift outside this workflow. Existing next-env.d.ts/tsconfig.json generated edits remain unstaged, including the build-added .next/dev/types include.
+- Blocker / owner / next action: P1 reviews root configuration and dependency compatibility. AGENTS.md and IMPLEMENTATION.md disagree on FY/Wendy ownership; no role-dependent module work attempted or mapping inferred.
+- Contract change: none; no transactions, deployment or live provider verification.
+- Next task: repair/review wallet dependency upgrade and resolve baseline drift before full verification.

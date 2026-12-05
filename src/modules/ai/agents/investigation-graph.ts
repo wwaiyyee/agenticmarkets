@@ -1,81 +1,97 @@
-/**
- * LangGraph Investigation Workflow
- * 
- * Orchestrates all 6 agents sequentially:
- * START → Market → Security → Liquidity → Red-team → Simulation → Decision → END
- * 
- * Flow:
- * 1. Market Agent: Technical analysis and price prediction
- * 2. Security Agent: Contract verification and risk assessment
- * 3. Liquidity Agent: Pool depth and slippage analysis
- * 4. Red-team Agent: Cross-validation and contradiction detection
- * 5. Simulation Agent: Downside scenarios and max loss calculation
- * 6. Decision Agent: Final recommendation synthesis
- */
+import "server-only";
+import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
+import type { AgentReport, InvestigationState } from "./types";
+import { marketAgentNode } from "./market-agent";
+import { securityAgentNode } from "./security-agent";
+import { liquidityAgentNode } from "./liquidity-agent";
+import { redteamAgentNode } from "./redteam-agent";
+import { simulationAgentNode } from "./simulation-agent";
+import { decisionAgentNode } from "./decision-agent";
+import { AnalysisRequestSchema, validateObservations, type AnalysisRequest } from "../evidence";
+import { InternalReportSchema, unavailable } from "./report";
+import { evaluatePolicy, type PolicyDecision } from "../policy";
 
-import type { InvestigationState } from './types';
-import { marketAgentNode } from './market-agent';
-import { securityAgentNode } from './security-agent';
-import { liquidityAgentNode } from './liquidity-agent';
-import { redteamAgentNode } from './redteam-agent';
-import { simulationAgentNode } from './simulation-agent';
-import { decisionAgentNode } from './decision-agent';
+type Role = AgentReport["role"];
+type Node = (state: InvestigationState, signal: AbortSignal) => Promise<Partial<InvestigationState>>;
+export interface InvestigationDependencies {
+  /** Trusted server adapter only, never a browser-supplied evidence payload. */
+  loadObservations?: (request: AnalysisRequest, signal: AbortSignal) => Promise<unknown>;
+  nodes?: Partial<Record<Role, Node>>;
+  timeoutMs?: number;
+  now?: () => number;
+}
+export interface InvestigationResult extends InvestigationState { policy: PolicyDecision; completedStages: string[] }
 
-/**
- * Run investigation for a given token (sequential execution)
- */
-export async function runInvestigation(
-  tokenSymbol: string,
-  tokenAddress: string,
-  chainId: number = 1
-): Promise<InvestigationState> {
-  console.log('═══════════════════════════════════════');
-  console.log(`🔍 Starting Investigation: ${tokenSymbol}`);
-  console.log(`📍 Address: ${tokenAddress}`);
-  console.log(`⛓️  Chain: ${chainId}`);
-  console.log('═══════════════════════════════════════\n');
-
-  let state: InvestigationState = {
-    tokenSymbol,
-    tokenAddress,
-    chainId,
-    errors: []
-  };
-
-  // Run agents sequentially
+export async function bounded<T>(operation: (signal: AbortSignal) => Promise<T>, timeoutMs: number): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    // 1. Market analysis
-    const marketResult = await marketAgentNode(state);
-    state = { ...state, ...marketResult };
+    return await Promise.race([operation(controller.signal), new Promise<never>((_, reject) => {
+      timer = setTimeout(() => { controller.abort(); reject(new Error("Analysis operation timed out")); }, timeoutMs);
+    })]);
+  } finally { if (timer) clearTimeout(timer); controller.abort(); }
+}
 
-    // 2. Security analysis
-    const securityResult = await securityAgentNode(state);
-    state = { ...state, ...securityResult };
+/** Each specialist owns distinct output keys. Parallel writes cannot silently overwrite. */
+export function mergeUpdates(left: Partial<InvestigationState>, right: Partial<InvestigationState>): Partial<InvestigationState> {
+  for (const key of Object.keys(right)) if (key in left) throw new Error(`Duplicate specialist output: ${key}`);
+  return { ...left, ...right };
+}
+const GraphState = Annotation.Root({
+  input: Annotation<InvestigationState>(),
+  updates: Annotation<Partial<InvestigationState>>({ reducer: mergeUpdates, default: () => ({}) }),
+  errors: Annotation<string[]>({ reducer: (a, b) => [...new Set([...a, ...b])], default: () => [] }),
+  completedStages: Annotation<string[]>({ reducer: (a, b) => [...a, ...b], default: () => [] }),
+  policy: Annotation<PolicyDecision>(),
+});
+const defaults: Record<Role, Node> = { market: marketAgentNode, security: securityAgentNode, liquidity: liquidityAgentNode,
+  redteam: redteamAgentNode, simulation: simulationAgentNode, decision: decisionAgentNode };
+const ownedOutputs: Record<Role, string[]> = {
+  market: ["marketReport", "currentPrice", "priceHistory", "technicalSignal"],
+  security: ["securityReport", "contractVerified", "securityWarnings"],
+  liquidity: ["liquidityReport", "poolLiquidity", "volume24h"],
+  redteam: ["redteamReport"], simulation: ["simulationReport"], decision: ["decisionReport"],
+};
 
-    // 3. Liquidity analysis
-    const liquidityResult = await liquidityAgentNode(state);
-    state = { ...state, ...liquidityResult };
+export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
+  const timeout = deps.timeoutMs ?? 10_000;
+  if (!Number.isInteger(timeout) || timeout < 1 || timeout > 30_000) throw new Error("Invalid analysis timeout");
+  const node = (role: Role) => async (graph: typeof GraphState.State) => {
+    const state = { ...graph.input, ...graph.updates, errors: graph.errors };
+    const key = `${role}Report` as const;
+    try {
+      const output = await bounded(signal => (deps.nodes?.[role] ?? defaults[role])(state, signal), timeout);
+      const report = InternalReportSchema.parse(output[key]);
+      if (report.role !== role) throw new Error("Specialist role mismatch");
+      for (const field of Object.keys(output)) if (field !== "errors" && !ownedOutputs[role].includes(field)) throw new Error("Specialist wrote unowned state");
+      const { errors = [], ...updates } = output;
+      return { updates, errors, completedStages: [role] };
+    } catch {
+      return { updates: { [key]: unavailable(role, `${role} analysis failed, timed out or returned invalid output.`, state) },
+        errors: [`${role}: analysis unavailable`], completedStages: [role] };
+    }
+  };
+  return new StateGraph(GraphState)
+    .addNode("market", node("market")).addNode("security", node("security")).addNode("liquidity", node("liquidity"))
+    .addNode("redteam", node("redteam")).addNode("simulation", node("simulation")).addNode("decision", node("decision"))
+    .addNode("evaluate_policy", graph => ({ policy: evaluatePolicy({ ...graph.input, ...graph.updates, errors: graph.errors }, (deps.now ?? Date.now)()), completedStages: ["policy"] }))
+    .addEdge(START, "market").addEdge(START, "security").addEdge(START, "liquidity")
+    .addEdge(["market", "security", "liquidity"], "redteam")
+    .addEdge("redteam", "simulation").addEdge("simulation", "decision").addEdge("decision", "evaluate_policy").addEdge("evaluate_policy", END)
+    .compile();
+}
 
-    // 4. Red-team validation
-    const redteamResult = await redteamAgentNode(state);
-    state = { ...state, ...redteamResult };
-
-    // 5. Simulation analysis
-    const simulationResult = await simulationAgentNode(state);
-    state = { ...state, ...simulationResult };
-
-    // 6. Final decision
-    const decisionResult = await decisionAgentNode(state);
-    state = { ...state, ...decisionResult };
-
-  } catch (error) {
-    console.error('❌ Investigation failed:', error);
-    state.errors.push(error instanceof Error ? error.message : String(error));
-  }
-
-  console.log('\n═══════════════════════════════════════');
-  console.log('📊 Investigation Complete');
-  console.log('═══════════════════════════════════════');
-
-  return state;
+export async function runInvestigation(tokenSymbol: string, tokenAddress: string, chainId = 296,
+  deps: InvestigationDependencies = {}): Promise<InvestigationResult> {
+  const request = AnalysisRequestSchema.parse({ tokenSymbol, tokenAddress, chainId });
+  const now = (deps.now ?? Date.now)();
+  let observations = {};
+  const errors: string[] = [];
+  try {
+    const raw = deps.loadObservations ? await bounded(signal => deps.loadObservations!(request, signal), deps.timeoutMs ?? 10_000) : {};
+    observations = validateObservations(raw, request, now);
+  } catch { errors.push("Observation adapter unavailable or returned invalid evidence"); }
+  const input: InvestigationState = { ...request, observations, analysisAt: new Date(now).toISOString(), errors: [] };
+  const result = await createInvestigationGraph(deps).invoke({ input, errors }, { recursionLimit: 12 });
+  return { ...input, ...result.updates, errors: result.errors, policy: result.policy, completedStages: result.completedStages };
 }

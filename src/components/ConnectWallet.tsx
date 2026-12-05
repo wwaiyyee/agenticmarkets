@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { BaseError } from "viem";
 import { useConnect, useConnection, useConnectors, useDisconnect, useSwitchChain } from "wagmi";
+import { Icon } from "./Icon";
 import { connectionChain } from "@/lib/wagmi";
 import { truncateIdentity } from "@/utils/scaffold-hbar/identity";
 
@@ -54,53 +55,45 @@ export function ConnectWallet() {
     });
   }
 
-  return (
-    <section className="wallet-card" aria-label="MetaMask wallet">
-      <div className="wallet-card-top">
-        <span className={`status-dot ${isConnected ? "connected" : ""}`} aria-hidden="true" />
-        <span>{isReconnecting ? "Reconnecting wallet…" : isConnected && onConnectionNetwork ? "Wallet connected" : isConnected ? "Wrong network" : "Wallet disconnected"}</span>
-      </div>
+  const status = isReconnecting ? "Reconnecting wallet…" : isConnected && onConnectionNetwork ? "Wallet connected" : isConnected ? "Wrong network" : "Wallet disconnected";
+  const messages = <>
+    {error && <p className="wallet-error" role="alert">{error}</p>}
+    {missingWallet && <a className="install-link" href="https://metamask.io/download/" target="_blank" rel="noopener noreferrer">Get MetaMask</a>}
+  </>;
 
+  return (
+    <div className="wallet-control">
       {isConnected && address ? (
-        <>
-          <div className="account">
+        <details className="wallet-dropdown" open={!onConnectionNetwork || undefined}>
+          <summary aria-label="Wallet account menu" className="wallet-trigger">
+            <span className={`wallet-led ${onConnectionNetwork ? "ready" : "warning"}`} />
+            {truncateIdentity(address)}<Icon name="chevron" size={14} />
+          </summary>
+          <div className="wallet-popover">
+            <p className="wallet-status">{status}</p>
             <span className="field-label">METAMASK ACCOUNT</span>
-            <strong title={address}>{truncateIdentity(address)}</strong>
             <code className="full-address">{address}</code>
+            <p className="wallet-hint">{onConnectionNetwork ? connectionChain.name : "Unsupported network"} · Chain {chainId}</p>
+            {!onConnectionNetwork && <>
+              <p role="alert" className="notice">Switch to Hedera Testnet to continue. Sepolia is reserved for the swap step.</p>
+              <button type="button" className="button button-primary" disabled={busy} onClick={() => void request("switch", () => switchChain({ chainId: connectionChain.id }))}>Switch to Hedera Testnet</button>
+            </>}
+            {action === "switch" && <p role="status" className="wallet-hint">Confirm the network change in MetaMask.</p>}
+            <button type="button" className="button button-secondary wallet-disconnect" disabled={busy} onClick={() => void request("disconnect", () => disconnect({}))}>{action === "disconnect" ? "Disconnecting…" : "Disconnect"}</button>
+            {messages}
+            <p className="wallet-footnote">Connection shares your public address. Signed login is still required for private actions.</p>
           </div>
-          <p className="network-name">{onConnectionNetwork ? connectionChain.name : "Unsupported network"} <span>· Chain {chainId}</span></p>
-          {!onConnectionNetwork && <p role="alert" className="notice">Switch to Hedera Testnet to continue. Sepolia is reserved for the swap step.</p>}
-          <div className="network-options" aria-label="Switch test network">
-            {!onConnectionNetwork && (
-              <button
-                type="button"
-                className="button button-secondary"
-                disabled={busy}
-                onClick={() => void request("switch", () => switchChain({ chainId: connectionChain.id }))}
-              >
-                Switch to Hedera Testnet
-              </button>
-            )}
-          </div>
-          {action === "switch" && <p role="status" className="wallet-hint">Confirm the network change in MetaMask.</p>}
-          <button type="button" className="button button-disconnect" disabled={busy} onClick={() => void request("disconnect", () => disconnect({}))}>
-            {action === "disconnect" ? "Disconnecting…" : "Disconnect"}
-          </button>
-        </>
+        </details>
       ) : (
         <>
-          <h2>Start with your wallet</h2>
-          <p className="wallet-hint">Use the MetaMask extension in this browser.</p>
-          <button type="button" className="button button-primary" disabled={busy} onClick={connectMetaMask}>
-            {busy ? "Connecting…" : "Connect MetaMask"}
-          </button>
-          {action === "connect" && <p role="status" className="wallet-hint">Check MetaMask to approve the connection.</p>}
+          <button type="button" className="button button-primary connect-button" disabled={busy} onClick={connectMetaMask}><Icon name="wallet" size={17} />{busy ? "Connecting…" : "Connect MetaMask"}</button>
+          {(action === "connect" || error) && <div className="wallet-popover">
+            {action === "connect" && <p role="status" className="wallet-hint">Approve the connection to Hedera Testnet in MetaMask.</p>}
+            {messages}
+          </div>}
+          <span className="sr-only">{status}</span>
         </>
       )}
-
-      {error && <p className="wallet-error" role="alert">{error}</p>}
-      {missingWallet && <a className="install-link" href="https://metamask.io/download/" target="_blank" rel="noopener noreferrer">Get MetaMask ↗</a>}
-      <p className="wallet-footnote">Connecting shares your public address. It does not move funds or sign you in.</p>
-    </section>
+    </div>
   );
 }

@@ -86,6 +86,7 @@ describe("MetaMask wallet", () => {
     mountWallet();
     fireEvent.click(screen.getByRole("button", { name: "Connect MetaMask" }));
     await screen.findByText("Wallet connected");
+    fireEvent.click(screen.getByLabelText("Wallet account menu"));
     expect(screen.getByText(firstAccount).textContent).toBe(firstAccount);
     expect(screen.getByText(/Hedera Testnet/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Sepolia" })).toBeNull();

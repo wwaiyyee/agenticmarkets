@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { GET as getHealth } from "@/app/api/health/route";
+import { ServiceUnavailableError } from "@/lib/errors";
+import { createServiceRegistry } from "@/lib/services";
+import {
+  fixtureAgentIdentity,
+  fixtureAgentReport,
+  fixtureEvaluationResult,
+  fixtureHederaTradeRequest,
+  fixtureInvestigationReport,
+  fixtureLiveApprovedIntent,
+  fixtureObservedOutcome,
+  fixturePolicyDecision,
+  fixturePrediction,
+  fixtureSignedPrediction,
+  fixtureSignedReport,
+} from "../fixtures/contracts";
+
+describe("BASE-01 service factory and health endpoint", () => {
+  it("fails closed on unconfigured AI, ENS, and Web3 adapters without mock outputs", async () => {
+    const services = createServiceRegistry({ env: {} });
+
+    await expect(services.ai.investigate(fixtureHederaTradeRequest)).rejects.toThrow(ServiceUnavailableError);
+    expect(() => services.ai.evaluatePolicy(fixtureInvestigationReport)).toThrow(ServiceUnavailableError);
+    expect(() => services.ai.evaluatePrediction(fixturePrediction, fixtureObservedOutcome)).toThrow(
+      ServiceUnavailableError,
+    );
+
+    await expect(services.ens.discoverAgents()).rejects.toThrow(ServiceUnavailableError);
+    await expect(services.ens.resolveAgent("market.aura-test.eth")).rejects.toThrow(ServiceUnavailableError);
+    await expect(services.ens.signReport(fixtureAgentReport)).rejects.toThrow(ServiceUnavailableError);
+    await expect(services.ens.verifySignature(fixtureSignedReport, fixtureAgentIdentity)).rejects.toThrow(
+      ServiceUnavailableError,
+    );
+    await expect(services.ens.resolveAgentAt("market.aura-test.eth", "7123456")).rejects.toThrow(
+      ServiceUnavailableError,
+    );
+
+    await expect(services.web3.getQuote(fixtureHederaTradeRequest)).rejects.toThrow(ServiceUnavailableError);
+    await expect(services.web3.commitPrediction(fixtureSignedPrediction)).rejects.toThrow(ServiceUnavailableError);
+    await expect(services.web3.recordDecision(fixturePolicyDecision)).rejects.toThrow(ServiceUnavailableError);
+    await expect(services.web3.prepareUserSwap(fixtureLiveApprovedIntent)).rejects.toThrow(ServiceUnavailableError);
+    await expect(services.web3.executeAgentSwap(fixtureLiveApprovedIntent)).rejects.toThrow(ServiceUnavailableError);
+    await expect(services.web3.verifyTransaction("hedera-testnet", "tx_1", "intent_1")).rejects.toThrow(
+      ServiceUnavailableError,
+    );
+    await expect(services.web3.revealPrediction("pred_1")).rejects.toThrow(ServiceUnavailableError);
+    await expect(services.web3.recordEvaluation(fixtureEvaluationResult)).rejects.toThrow(ServiceUnavailableError);
+  });
+
+  it("reports honest unconfigured integration readiness without exposing secrets", async () => {
+    const response = await getHealth();
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      status: string;
+      environment: string;
+      readiness: Record<string, boolean>;
+    };
+    expect(body.status).toBe("ok");
+    expect(body.environment).toBe("testnet-only");
+    expect(body.readiness.testnetExecutionEnabled).toBe(false);
+    expect(body.readiness.autonomousExecutionEnabled).toBe(false);
+    expect(JSON.stringify(body)).not.toContain("SECRET");
+  });
+});

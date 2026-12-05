@@ -167,3 +167,24 @@ p { line-height: 1.7; }
 .history-explainer p { font-size: 14px; color: #7a718c; line-height: 1.9; margin: 0; max-width: 800px; }
 @media (max-width: 680px) { .table-heading { padding: 22px; align-items: flex-start; flex-direction: column; gap: 12px; } .data-table thead th, .data-table tbody td, .data-table tbody th { padding: 18px 22px; } .agent-table { min-width: 850px; } .history-toolbar { padding: 14px 20px; flex-wrap: wrap; } .history-search { width: 100%; } .history-empty { padding: 42px 24px; } .history-explainer { padding: 20px; } }
 @media (max-width: 380px) { .primary-nav a { gap: 6px; padding-left: 6px; padding-right: 6px; font-size: 13px; } }
+
+/* Agent walkthrough uses the shared application shell and typography. */
+.demo-layout { display: grid; grid-template-columns: minmax(260px, .85fr) minmax(0, 1.5fr); gap: 24px; margin: 28px 0 36px; }
+.demo-sequence ol { list-style: none; padding: 0 18px 18px; margin: 0; }
+.demo-sequence button { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 16px 12px; background: transparent; color: var(--muted); border: 1px solid transparent; border-radius: 8px; }
+.demo-sequence button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--line); }
+.demo-step { font-size: 12px; font-variant-numeric: tabular-nums; }
+.demo-code-label { margin-left: auto; font-size: 11px; }
+.demo-detail { padding: 30px; }
+.demo-detail h2 { font-size: 26px; margin: 12px 0; }
+.demo-detail p, .demo-backend p { color: var(--muted); line-height: 1.7; }
+.demo-detail dl { margin: 28px 0; }
+.demo-detail dt { font-size: 12px; font-weight: 650; color: var(--accent); margin-top: 22px; }
+.demo-detail dd { margin: 8px 0 0; font-size: 14px; line-height: 1.7; }
+.demo-backend { margin: 30px 0 20px; padding: 26px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+.demo-backend > div { flex: 1; min-width: 200px; }
+.demo-backend h2 { font-size: 18px; margin: 0; }
+.demo-backend p { font-size: 14px; margin-bottom: 0; }
+.demo-backend > p { flex-basis: 100%; border-top: 1px solid var(--line); padding-top: 18px; }
+.demo-links { display: flex; gap: 12px; flex-wrap: wrap; }
+@media (max-width: 800px) { .demo-layout { grid-template-columns: 1fr; } .demo-detail { padding: 22px; } .header-inner { flex-wrap: wrap; gap: 12px; } .primary-nav { margin-left: 0; flex-wrap: wrap; } }

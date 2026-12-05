@@ -35,7 +35,7 @@ export function createInvestigationHandler(deps: Dependencies = {}) {
       // Public source code need not be duplicated into the browser response.
       const { observations: _observations, ...analysis } = result;
       void _observations;
-      return reply({ ...analysis, providerFacts, mode: "READ_ONLY_UNSIGNED", providerCoverage: { security: Boolean(result.observations?.security), market: Boolean(result.observations?.market), liquidity: Boolean(result.observations?.liquidity), stressEconomics: Boolean(result.observations?.stress) } }, 200);
+      return reply({ ...analysis, chartHistory: result.priceHistory ?? [], providerFacts, mode: "READ_ONLY_UNSIGNED", providerCoverage: { security: Boolean(result.observations?.security), market: Boolean(result.observations?.market), liquidity: Boolean(result.observations?.liquidity), stressEconomics: Boolean(result.observations?.stress) } }, 200);
     } catch { return reply({ error: "Analysis service unavailable. Check authentication, database and provider connectivity." }, 503); }
   };
 }

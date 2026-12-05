@@ -41,8 +41,8 @@ export default function DemoPage() {
 
   return <>
     <div className="breadcrumb">Workspace <span>/</span> Agent walkthrough</div>
-    <section className="page-intro demo-intro"><p className="eyebrow">IMPLEMENTATION WALKTHROUGH</p><h1>Inside the six-agent review.</h1><p>Explore the current code path and the checks still needed for a live testnet investigation.</p></section>
-    <div className="availability-notice"><Icon name="lock" size={18} /><p><strong>Read-only agent runner available below.</strong> The graph now runs through the authenticated API. Available provider evidence is analyzed; missing market, quote or cost inputs remain explicitly unavailable. ENS and trade authorization remain separate. This walkthrough shows implementation structure, not generated findings.</p></div>
+    <section className="page-intro demo-intro"><p className="eyebrow">LIVE TESTNET ANALYSIS</p><h1>Understand the evidence before the trade.</h1><p>Analyze live market history, token controls and downside assumptions with six specialist stages.</p></section>
+    <div className="availability-notice"><Icon name="lock" size={18} /><p><strong>Read-only agent runner available below.</strong> The public analysis reads SaucerSwap Testnet candles and Mirror Node controls for wrapped HBAR. Missing trade costs remain visible; analysis never authorizes a swap.</p></div>
     <LiveAgentRunner />
     <section className="demo-layout" aria-label="Current agent sequence">
       <div className="panel demo-sequence"><div className="table-heading"><div><h2>Current execution order</h2><p>LangGraph · first three specialists run in parallel</p></div></div>

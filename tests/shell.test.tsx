@@ -16,3 +16,10 @@ it("keeps one wallet control in the shared header and marks the active page", as
   expect(screen.getByRole("link", { name: "Agents" }).getAttribute("href")).toBe("/agents");
   expect(screen.getByText("Page content")).toBeTruthy();
 });
+
+it("renders the wallet entry in initial server HTML before wallet initialization", async () => {
+  const { renderToString } = await import("react-dom/server");
+  const html = renderToString(<Providers><AppShell><p>Initial content</p></AppShell></Providers>);
+  expect(html).toContain("Connect Wallet</button>");
+  expect(html).not.toContain('aria-hidden="true" style="opacity:0');
+});

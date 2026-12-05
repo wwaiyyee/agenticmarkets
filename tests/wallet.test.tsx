@@ -108,7 +108,7 @@ describe("RainbowKit wallet selection", () => {
     const config = mountWallet();
     await openMetaMask();
     await waitFor(() => expect(getAccount(config).chainId).toBe(296));
-    fireEvent.click(await screen.findByTestId("rk-account-button"));
+    fireEvent.click(await screen.findByRole("button", { name: /^Account / }));
     fireEvent.click(await screen.findByRole("button", { name: /disconnect/i }));
     expect(await screen.findByRole("button", { name: "Connect Wallet" })).toBeTruthy();
     expect(getAccount(config).isConnected).toBe(false);
@@ -143,13 +143,13 @@ describe("RainbowKit wallet selection", () => {
     await openMetaMask();
     await waitFor(() => expect(getAccount(config).isConnected).toBe(true));
     act(() => provider.emit("chainChanged", "0xaa36a7"));
-    fireEvent.click(await screen.findByTestId("rk-wrong-network-button"));
+    fireEvent.click(await screen.findByRole("button", { name: "Wrong network" }));
     expect(await screen.findByTestId("rk-chain-option-296")).toBeTruthy();
     expect(screen.queryByTestId("rk-chain-option-11155111")).toBeNull();
     fireEvent.click(screen.getByTestId("rk-chain-option-296"));
     await waitFor(() => expect(getAccount(config).chainId).toBe(296));
     act(() => provider.emit("accountsChanged", [secondAccount]));
-    await waitFor(() => expect(screen.getByTestId("rk-account-button").textContent).toContain("222"));
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Account / }).textContent).toContain("222"));
     act(() => provider.emit("accountsChanged", []));
     expect(await screen.findByRole("button", { name: "Connect Wallet" })).toBeTruthy();
   });

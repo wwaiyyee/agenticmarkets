@@ -41,7 +41,7 @@ export default function DemoPage() {
 
   return <>
     <div className="breadcrumb">Workspace <span>/</span> Agent walkthrough</div>
-    <section className="page-intro"><p className="eyebrow">IMPLEMENTATION WALKTHROUGH</p><h1>Inside the six-agent review.</h1><p>Explore the current code path and the checks still needed for a live testnet investigation.</p></section>
+    <section className="page-intro demo-intro"><p className="eyebrow">IMPLEMENTATION WALKTHROUGH</p><h1>Inside the six-agent review.</h1><p>Explore the current code path and the checks still needed for a live testnet investigation.</p></section>
     <div className="availability-notice"><Icon name="lock" size={18} /><p><strong>Read-only agent runner available below.</strong> The graph now runs through the authenticated API. Available provider evidence is analyzed; missing market, quote or cost inputs remain explicitly unavailable. ENS and trade authorization remain separate. This walkthrough shows implementation structure, not generated findings.</p></div>
     <LiveAgentRunner />
     <section className="demo-layout" aria-label="Current agent sequence">

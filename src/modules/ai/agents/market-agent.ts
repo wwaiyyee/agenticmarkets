@@ -67,21 +67,41 @@ export async function marketAgentNode(state: InvestigationState): Promise<Partia
       observedAt: new Date().toISOString()
     });
     
-    // 4. Use SPECIALIZED MARKET MODEL (not GPT-4)
+    // 4. Fetch volume24h (use pool data or fallback to 0)
+    const volume24h = state.volume24h || 0;
+    
+    // 5. Use SPECIALIZED MARKET MODEL with SMART features
     const model = new MarketModel();
-    const signal = model.predict(indicators, currentPrice);
+    const signal = model.predict(
+      indicators, 
+      currentPrice,
+      volume24h,
+      priceHistory.map(p => p.price)
+    );
     
     evidence.push({
       type: 'technical',
       value: signal.action,
-      source: 'Market Model Ensemble',
+      source: 'Market Model Ensemble (SMART)',
       observedAt: new Date().toISOString()
     });
+    
+    // Add SMART warnings if present
+    if (signal.warnings && signal.warnings.length > 0) {
+      signal.warnings.forEach(warning => {
+        evidence.push({
+          type: 'reasoning',
+          value: warning,
+          source: 'SMART Volume Validation',
+          observedAt: new Date().toISOString()
+        });
+      });
+    }
     
     // Build detailed reasoning from model signals
     const reasoning = buildReasoning(signal);
     
-    // 6. Build market report
+    // 7. Build market report
     const marketReport: AgentReport = {
       role: 'market',
       recommendation: signal.action === 'BUY' ? 'APPROVE' : 

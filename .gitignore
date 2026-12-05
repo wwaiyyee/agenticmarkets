@@ -1,25 +1,14 @@
-# dependencies
-node_modules
-
-# yarn
-.yarn/*
-!.yarn/patches
-!.yarn/plugins
-!.yarn/releases
-!.yarn/sdks
-!.yarn/versions
-
-# eslint
-.eslintcache
-
-# misc
+node_modules/
+.next/
+out/
+coverage/
+.vercel/
+*.tsbuildinfo
+.env*
+!.env.example
 .DS_Store
-
-# IDE
-.vscode
-.idea
-
-# cli
-dist
-
-.env
+.eslintcache
+*.log
+.vscode/
+.idea/
+.yarn/

@@ -20,7 +20,7 @@ Status: TODO / IN_PROGRESS / BLOCKED / IN_REVIEW / DONE. DONE requires reviewed 
 
 | Task | Target | Owner | Priority | Status | Evidence / blocker |
 |---|---|---|---|---|---|
-| BASE-01 | D1 H0–2 | WY | P0 | TODO | — |
+| BASE-01 | D1 H0–2 | WY | P0 | IN_PROGRESS | Root npm and wallet foundation; remaining auth/DB/CI acceptance pending. |
 | SKILL-01 | D1 H0–1 | All (Wendy leads) | P0 | TODO | — |
 | F-01 | D1 H0–2 | WY | P0 | TODO | — |
 | F-02 | D1 H0–2 | FY | P0 | TODO | — |
@@ -84,3 +84,11 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Deployment URL / CI / live evidence: pending
 - Remaining mandatory blockers: not yet assessed
 - Final decision: NOT EVALUATED (NO-GO if any mandatory integration remains unverified)
+
+### 2026-12-05 — Person 1 (WY scope) — BASE-01 / F-01
+- Status: IN_PROGRESS. User requested wallet foundation on `wy`; confirmed Node 22.23.4/npm 10.9.9 and baseline commit 22b8716. Joint team sign-off remains pending.
+- Delivered / files: root Next.js `src/` layout and npm scripts; retained upstream license and dependency-free identity/Mirror transaction-ID helpers. Removed unused demo endpoints and wallet stacks.
+- Dependency finding: npm rejects the original SDK 2.80.0 vs WalletConnect exact 2.79.0 peer, and Scaffold hooks require wagmi 2 while the starter uses 3.6.0. Removing these unused stacks is necessary to normalize the injected-only foundation without dependency bypasses.
+- Tests: upstream TypeScript PASS before changes; root TypeScript and production build (including lint) PASS. Unit tests NOT RUN for this structural migration; wallet tests follow in the next change. Sandbox registry DNS failed; dependency download retried with approved network access.
+- Contract change: none. No on-chain action, deployment or live wallet acceptance claimed.
+- Next task: verify root foundation, then add and verify MetaMask connection UI.

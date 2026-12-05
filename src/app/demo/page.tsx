@@ -24,10 +24,82 @@ interface InvestigationResult {
   errors: string[];
 }
 
+interface Token {
+  symbol: string;
+  name: string;
+  address?: string;
+  tokenId?: string;
+  network: 'hedera' | 'ethereum';
+  logo?: string;
+}
+
+const HEDERA_TOKENS: Token[] = [
+  {
+    symbol: 'HBAR',
+    name: 'Hedera',
+    tokenId: '0.0.0',
+    network: 'hedera',
+    logo: '💎'
+  },
+  {
+    symbol: 'SAUCE',
+    name: 'SaucerSwap Token',
+    tokenId: '0.0.456858',
+    network: 'hedera',
+    logo: '🍝'
+  },
+  {
+    symbol: 'USDC',
+    name: 'USD Coin (HTS)',
+    tokenId: '0.0.731861',
+    network: 'hedera',
+    logo: '💵'
+  },
+  {
+    symbol: 'KARATE',
+    name: 'Karate Combat',
+    tokenId: '0.0.731862',
+    network: 'hedera',
+    logo: '🥋'
+  }
+];
+
+const ETHEREUM_TOKENS: Token[] = [
+  {
+    symbol: 'WETH',
+    name: 'Wrapped Ether',
+    address: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2',
+    network: 'ethereum',
+    logo: '⟠'
+  },
+  {
+    symbol: 'USDC',
+    name: 'USD Coin',
+    address: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48',
+    network: 'ethereum',
+    logo: '💵'
+  },
+  {
+    symbol: 'UNI',
+    name: 'Uniswap',
+    address: '0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984',
+    network: 'ethereum',
+    logo: '🦄'
+  },
+  {
+    symbol: 'USDT',
+    name: 'Tether USD',
+    address: '0xdAC17F958D2ee523a2206206994597C13D831ec7',
+    network: 'ethereum',
+    logo: '💲'
+  }
+];
+
 export default function DemoPage() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<InvestigationResult | null>(null);
-  const [tokenAddress, setTokenAddress] = useState('0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2');
+  const [network, setNetwork] = useState<'hedera' | 'ethereum'>('hedera');
+  const [selectedToken, setSelectedToken] = useState<Token>(HEDERA_TOKENS[0]);
 
   const runInvestigation = async () => {
     setLoading(true);
@@ -36,9 +108,10 @@ export default function DemoPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          tokenSymbol: 'ETH',
-          tokenAddress,
-          chainId: 1
+          tokenSymbol: selectedToken.symbol,
+          tokenAddress: selectedToken.address || selectedToken.tokenId || '',
+          chainId: network === 'hedera' ? 296 : 1,
+          network
         })
       });
       const data = await response.json();
@@ -47,6 +120,23 @@ export default function DemoPage() {
       console.error('Investigation failed:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const tokens = network === 'hedera' ? HEDERA_TOKENS : ETHEREUM_TOKENS;
+
+  const handleNetworkChange = (newNetwork: 'hedera' | 'ethereum') => {
+    setNetwork(newNetwork);
+    const tokens = newNetwork === 'hedera' ? HEDERA_TOKENS : ETHEREUM_TOKENS;
+    setSelectedToken(tokens[0]);
+    setResult(null);
+  };
+
+  const handleTokenChange = (tokenSymbol: string) => {
+    const token = tokens.find(t => t.symbol === tokenSymbol);
+    if (token) {
+      setSelectedToken(token);
+      setResult(null);
     }
   };
 
@@ -59,28 +149,111 @@ export default function DemoPage() {
             🤖 AURA AI Agent System
           </h1>
           <p className="text-xl text-purple-200">
-            4 Specialized Agents • Real Market Data • Independent Decision Making
+            Hedera-First • 4 Specialized Agents • Cross-Chain Analysis
           </p>
         </div>
 
-        {/* Input */}
+        {/* Network & Token Selection */}
         <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-8 mb-8 border border-purple-500/30">
-          <div className="flex gap-4">
-            <input
-              type="text"
-              value={tokenAddress}
-              onChange={(e) => setTokenAddress(e.target.value)}
-              placeholder="Token Contract Address"
-              className="flex-1 px-4 py-3 rounded-lg bg-white/10 border border-purple-500/50 text-white placeholder-purple-300/50 focus:outline-none focus:border-purple-400"
-            />
-            <button
-              onClick={runInvestigation}
-              disabled={loading}
-              className="px-8 py-3 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-lg font-semibold hover:from-purple-700 hover:to-pink-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-            >
-              {loading ? '🔍 Investigating...' : '🚀 Run Investigation'}
-            </button>
+          {/* Network Selector */}
+          <div className="mb-6">
+            <label className="block text-purple-200 text-sm font-semibold mb-3">
+              Select Network
+            </label>
+            <div className="grid grid-cols-2 gap-4">
+              <button
+                onClick={() => handleNetworkChange('hedera')}
+                className={`p-4 rounded-xl border-2 transition-all ${
+                  network === 'hedera'
+                    ? 'bg-purple-600 border-purple-400 shadow-lg shadow-purple-500/50'
+                    : 'bg-white/5 border-purple-500/30 hover:border-purple-500/50'
+                }`}
+              >
+                <div className="text-2xl mb-2">💎</div>
+                <div className="text-white font-bold text-lg">Hedera Testnet</div>
+                <div className="text-purple-300 text-sm">SaucerSwap • HTS Tokens</div>
+                {network === 'hedera' && (
+                  <div className="mt-2 text-xs text-green-400">✓ Primary Network</div>
+                )}
+              </button>
+              
+              <button
+                onClick={() => handleNetworkChange('ethereum')}
+                className={`p-4 rounded-xl border-2 transition-all ${
+                  network === 'ethereum'
+                    ? 'bg-blue-600 border-blue-400 shadow-lg shadow-blue-500/50'
+                    : 'bg-white/5 border-purple-500/30 hover:border-purple-500/50'
+                }`}
+              >
+                <div className="text-2xl mb-2">⟠</div>
+                <div className="text-white font-bold text-lg">Ethereum Mainnet</div>
+                <div className="text-purple-300 text-sm">Uniswap • ERC-20</div>
+                {network === 'ethereum' && (
+                  <div className="mt-2 text-xs text-yellow-400">⚠ Comparison Only</div>
+                )}
+              </button>
+            </div>
           </div>
+
+          {/* Token Selector */}
+          <div className="mb-6">
+            <label className="block text-purple-200 text-sm font-semibold mb-3">
+              Select Token to Investigate
+            </label>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              {tokens.map((token) => (
+                <button
+                  key={token.symbol}
+                  onClick={() => handleTokenChange(token.symbol)}
+                  className={`p-4 rounded-xl border-2 transition-all text-left ${
+                    selectedToken.symbol === token.symbol
+                      ? 'bg-gradient-to-br from-purple-600 to-pink-600 border-purple-400 shadow-lg'
+                      : 'bg-white/5 border-purple-500/30 hover:border-purple-500/50 hover:bg-white/10'
+                  }`}
+                >
+                  <div className="text-2xl mb-1">{token.logo}</div>
+                  <div className="text-white font-bold">{token.symbol}</div>
+                  <div className="text-purple-300 text-xs truncate">{token.name}</div>
+                  {network === 'hedera' && token.tokenId && (
+                    <div className="text-purple-400 text-xs mt-1 font-mono">{token.tokenId}</div>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Selected Token Info */}
+          <div className="bg-black/30 rounded-lg p-4 mb-6">
+            <div className="flex items-center gap-4">
+              <div className="text-4xl">{selectedToken.logo}</div>
+              <div className="flex-1">
+                <div className="text-white font-bold text-lg">{selectedToken.name}</div>
+                <div className="text-purple-300 text-sm">
+                  {network === 'hedera' 
+                    ? `Token ID: ${selectedToken.tokenId}` 
+                    : `Address: ${selectedToken.address?.slice(0, 10)}...${selectedToken.address?.slice(-8)}`
+                  }
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-purple-300 text-xs">Network</div>
+                <div className={`font-bold ${
+                  network === 'hedera' ? 'text-purple-400' : 'text-blue-400'
+                }`}>
+                  {network === 'hedera' ? 'Hedera' : 'Ethereum'}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Run Button */}
+          <button
+            onClick={runInvestigation}
+            disabled={loading}
+            className="w-full px-8 py-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-xl font-bold text-lg hover:from-purple-700 hover:to-pink-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-lg hover:shadow-purple-500/50"
+          >
+            {loading ? '🔍 Investigating with 4 AI Agents...' : `🚀 Investigate ${selectedToken.symbol}`}
+          </button>
         </div>
 
         {/* Results */}

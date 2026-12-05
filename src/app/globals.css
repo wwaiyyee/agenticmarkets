@@ -39,7 +39,11 @@ button, a, summary { transition: background .15s ease, color .15s ease, border-c
 .button-primary:not(:disabled):hover { background: #5e40b0; }
 .button-secondary { color: #575c70; background: white; border-color: #dfe2ec; }
 .button-secondary:not(:disabled):hover { background: #f4f5fa; }
+.button-warning { color: white; background: #c2553a; }
+.button-warning:not(:disabled):hover { background: #a8442c; }
 .wallet-control { flex-shrink: 0; }
+.connect-button { white-space: nowrap; }
+.wallet-dot { width: 8px; height: 8px; border-radius: 50%; background: #2e9b73; flex-shrink: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 .intro { max-width: 600px; margin-top: 40px; }
 .eyebrow { color: var(--accent); font-size: 12px; letter-spacing: .1em; font-weight: 650; }

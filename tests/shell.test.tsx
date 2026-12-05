@@ -1,4 +1,5 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
 import { AppShell } from "@/components/AppShell";
 import { Providers } from "@/components/Providers";
@@ -15,4 +16,11 @@ it("keeps one wallet control in the shared header and marks the active page", as
   expect(screen.getByRole("link", { name: "Investigate" }).getAttribute("href")).toBe("/");
   expect(screen.getByRole("link", { name: "Agents" }).getAttribute("href")).toBe("/agents");
   expect(screen.getByText("Page content")).toBeTruthy();
+});
+
+it("renders the Connect Wallet button visibly in initial SSR markup at the top right", () => {
+  const html = renderToString(<Providers><AppShell><p>Page content</p></AppShell></Providers>);
+  expect(html).toContain("header-wallet");
+  expect(html).toContain("Connect Wallet");
+  expect(html).not.toContain("opacity:0");
 });

@@ -1,0 +1,85 @@
+import "server-only";
+import type { Collection } from "mongodb";
+import { ServiceUnavailableError } from "@/lib/errors";
+import { canonicalizeJson, sha256Hex } from "@/shared/canonical";
+import { EvaluationResultSchema, PolicyDecisionSchema } from "@/shared/schemas";
+import type { AuditReceipt, EvaluationResult, PolicyDecision } from "@/shared/types";
+import type { Web3Service } from "@/shared/interfaces";
+import { createCommitmentService, type CommitmentService, type PredictionRecord } from "./commitment";
+import { createMongoAuditEventStore } from "./hedera/audit-store";
+import { readHcsMessageProof } from "./hedera/mirror";
+import { createHcsPublisher, type AuditEventRecord, type HcsPublisher } from "./hedera/publisher";
+import { createSdkSubmitter } from "./hedera/submitter";
+import { createMongoPredictionStore } from "./prediction-store";
+
+export class AuditPendingError extends Error {
+  readonly code = "AUDIT_PENDING" as const;
+  readonly eventId: string;
+  constructor(eventId: string) {
+    super("HCS audit event submitted; mirror verification is pending. Reconcile before relying on it.");
+    this.name = "AuditPendingError";
+    this.eventId = eventId;
+  }
+}
+
+function notYet(method: string): never {
+  throw new ServiceUnavailableError(`Web3Service.${method} is unavailable until its live lane is implemented and verified.`);
+}
+
+/** Web3Service with live HCS audit lanes. Quote and swap lanes fail closed until built. */
+export function createWeb3Service(deps: { publisher: HcsPublisher; commitments: CommitmentService }): Web3Service {
+  async function anchor(eventId: string, publish: () => ReturnType<HcsPublisher["publish"]>): Promise<AuditReceipt> {
+    const result = await publish();
+    if (result.status === "PENDING") throw new AuditPendingError(eventId);
+    return result.receipt;
+  }
+
+  return {
+    commitPrediction: prediction => deps.commitments.commitPrediction(prediction),
+    revealPrediction: predictionId => deps.commitments.revealPrediction(predictionId),
+
+    async recordDecision(input: PolicyDecision) {
+      const decision = PolicyDecisionSchema.parse(input);
+      if (decision.provenance !== "LIVE") throw new ServiceUnavailableError("Only LIVE policy decisions are anchored.");
+      const eventId = `decision-finalized:${decision.investigationId}`;
+      return anchor(eventId, () => deps.publisher.publish({
+        eventType: "DECISION_FINALIZED", eventId, investigationId: decision.investigationId,
+        digest: sha256Hex(canonicalizeJson(decision)),
+      }));
+    },
+
+    async recordEvaluation(input: EvaluationResult) {
+      const result = EvaluationResultSchema.parse(input);
+      if (result.provenance !== "LIVE") throw new ServiceUnavailableError("Only LIVE evaluations are anchored.");
+      const eventType = result.status === "EXPIRED_UNREVEALED" ? "EXPIRED_UNREVEALED" : "OUTCOME_EVALUATED";
+      const eventId = `${eventType === "EXPIRED_UNREVEALED" ? "expired-unrevealed" : "outcome-evaluated"}:${result.predictionId}`;
+      return anchor(eventId, () => deps.publisher.publish({
+        eventType, eventId, predictionId: result.predictionId, digest: sha256Hex(canonicalizeJson(result)),
+        refs: [`prediction-committed:${result.predictionId}`],
+      }));
+    },
+
+    async getQuote() { return notYet("getQuote"); },
+    async prepareUserSwap() { return notYet("prepareUserSwap"); },
+    async executeAgentSwap() { return notYet("executeAgentSwap"); },
+    async verifyTransaction() { return notYet("verifyTransaction"); },
+  };
+}
+
+/** Wire the live HCS lanes from server configuration and MongoDB collections. */
+export function createHederaWeb3Service(params: {
+  payerAccountId: string;
+  privateKey: string;
+  topicId: string;
+  auditEvents: Collection<AuditEventRecord>;
+  predictions: Collection<PredictionRecord>;
+}): Web3Service {
+  const publisher = createHcsPublisher({
+    topicId: params.topicId,
+    store: createMongoAuditEventStore(params.auditEvents),
+    submitter: createSdkSubmitter({ payerAccountId: params.payerAccountId, privateKey: params.privateKey }),
+    readProof: readHcsMessageProof,
+  });
+  const commitments = createCommitmentService({ store: createMongoPredictionStore(params.predictions), publisher, readProof: readHcsMessageProof });
+  return createWeb3Service({ publisher, commitments });
+}

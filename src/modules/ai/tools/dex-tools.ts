@@ -11,6 +11,19 @@ export interface PoolData {
   token1Price: number;
   feeTier: number;
   sqrtPrice: string;
+  dex: 'saucerswap' | 'uniswap';
+  network: 'hedera' | 'ethereum';
+}
+
+export interface CrossDEXComparison {
+  hedera?: PoolData;
+  ethereum?: PoolData;
+  recommendation: {
+    preferredDex: 'hedera' | 'ethereum' | 'both' | 'neither';
+    reason: string;
+    liquidityAdvantage?: string;
+    riskComparison?: string;
+  };
 }
 
 export interface LiquidityAnalysis {
@@ -23,7 +36,49 @@ export interface LiquidityAnalysis {
 }
 
 /**
- * Query Uniswap V3 Subgraph for pool data
+ * Query SaucerSwap API for pool data (Hedera native)
+ */
+export async function getSaucerSwapPool(
+  tokenSymbol: string
+): Promise<PoolData | null> {
+  try {
+    // Get all SaucerSwap pools
+    const response = await axios.get(
+      'https://api.saucerswap.finance/pools',
+      { timeout: 15000 }
+    );
+    
+    // Find pool with the token
+    const pool = response.data.find((p: { tokenA: { symbol: string }, tokenB: { symbol: string } }) => 
+      p.tokenA.symbol.toUpperCase() === tokenSymbol.toUpperCase() ||
+      p.tokenB.symbol.toUpperCase() === tokenSymbol.toUpperCase()
+    );
+    
+    if (!pool) {
+      return null;
+    }
+    
+    return {
+      poolId: pool.id || pool.contractId,
+      token0: pool.tokenA.symbol,
+      token1: pool.tokenB.symbol,
+      liquidity: pool.liquidity || '0',
+      liquidityUSD: parseFloat(pool.liquidityUsd || '0'),
+      volumeUSD: parseFloat(pool.volumeUsd24h || '0'),
+      token0Price: parseFloat(pool.tokenA.priceUsd || '0'),
+      token1Price: parseFloat(pool.tokenB.priceUsd || '0'),
+      feeTier: parseInt(pool.fee || '3000'),
+      sqrtPrice: '0', // SaucerSwap doesn't expose sqrtPrice in same format
+      dex: 'saucerswap',
+      network: 'hedera'
+    };
+  } catch (err) {
+    throw new Error(`SaucerSwap: ${err instanceof Error ? err.message : 'unknown error'}`);
+  }
+}
+
+/**
+ * Query Uniswap V3 Subgraph for pool data (Ethereum comparison)
  */
 export async function getUniswapPool(
   token0Address: string,
@@ -78,7 +133,9 @@ export async function getUniswapPool(
     token0Price: parseFloat(pool.token0Price || '0'),
     token1Price: parseFloat(pool.token1Price || '0'),
     feeTier: parseInt(pool.feeTier || '3000'),
-    sqrtPrice: pool.sqrtPrice
+    sqrtPrice: pool.sqrtPrice,
+    dex: 'uniswap',
+    network: 'ethereum'
   };
 }
 
@@ -140,7 +197,9 @@ export async function findPoolBySymbols(
     token0Price: parseFloat(pool.token0Price || '0'),
     token1Price: parseFloat(pool.token1Price || '0'),
     feeTier: parseInt(pool.feeTier || '3000'),
-    sqrtPrice: pool.sqrtPrice
+    sqrtPrice: pool.sqrtPrice,
+    dex: 'uniswap',
+    network: 'ethereum'
   };
 }
 
@@ -254,4 +313,84 @@ export async function getPoolLiquidity(tokenAddress: string) {
       error: error instanceof Error ? error.message : 'Unknown error'
     };
   }
+}
+
+/**
+ * Compare liquidity across Hedera (SaucerSwap) and Ethereum (Uniswap)
+ */
+export async function compareCrossChainLiquidity(
+  tokenSymbol: string
+): Promise<CrossDEXComparison> {
+  const result: CrossDEXComparison = {
+    recommendation: {
+      preferredDex: 'neither',
+      reason: 'No liquidity data available'
+    }
+  };
+  
+  // Try SaucerSwap (Hedera)
+  try {
+    const hederaPool = await getSaucerSwapPool(tokenSymbol);
+    if (hederaPool) {
+      result.hedera = hederaPool;
+    }
+  } catch {
+    // SaucerSwap unavailable
+  }
+  
+  // Try Uniswap (Ethereum)
+  try {
+    const ethPool = await findPoolBySymbols(tokenSymbol, 'USDC');
+    result.ethereum = ethPool;
+  } catch {
+    // Uniswap unavailable
+  }
+  
+  // Compare and generate recommendation
+  if (result.hedera && result.ethereum) {
+    const hederaLiq = result.hedera.liquidityUSD;
+    const ethLiq = result.ethereum.liquidityUSD;
+    const hederaVol = result.hedera.volumeUSD;
+    const ethVol = result.ethereum.volumeUSD;
+    
+    const liquidityDiff = ((hederaLiq - ethLiq) / ethLiq) * 100;
+    
+    // Decide based on liquidity and volume
+    if (hederaLiq > ethLiq * 1.2 && hederaVol > ethVol * 0.8) {
+      result.recommendation = {
+        preferredDex: 'hedera',
+        reason: `Hedera (SaucerSwap) has ${liquidityDiff.toFixed(1)}% more liquidity with competitive volume`,
+        liquidityAdvantage: `$${(hederaLiq - ethLiq).toFixed(0)} more liquidity`,
+        riskComparison: 'Lower slippage expected on Hedera'
+      };
+    } else if (ethLiq > hederaLiq * 1.2 && ethVol > hederaVol * 0.8) {
+      result.recommendation = {
+        preferredDex: 'ethereum',
+        reason: `Ethereum (Uniswap) has ${Math.abs(liquidityDiff).toFixed(1)}% more liquidity with competitive volume`,
+        liquidityAdvantage: `$${(ethLiq - hederaLiq).toFixed(0)} more liquidity`,
+        riskComparison: 'Lower slippage expected on Ethereum'
+      };
+    } else {
+      result.recommendation = {
+        preferredDex: 'both',
+        reason: 'Both DEXs have comparable liquidity and volume',
+        liquidityAdvantage: 'No significant liquidity advantage',
+        riskComparison: 'Consider splitting trade across both chains for best execution'
+      };
+    }
+  } else if (result.hedera) {
+    result.recommendation = {
+      preferredDex: 'hedera',
+      reason: 'Only available on Hedera (SaucerSwap)',
+      liquidityAdvantage: `$${result.hedera.liquidityUSD.toFixed(0)} TVL`
+    };
+  } else if (result.ethereum) {
+    result.recommendation = {
+      preferredDex: 'ethereum',
+      reason: 'Only available on Ethereum (Uniswap)',
+      liquidityAdvantage: `$${result.ethereum.liquidityUSD.toFixed(0)} TVL`
+    };
+  }
+  
+  return result;
 }

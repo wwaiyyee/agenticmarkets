@@ -2,6 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WagmiProvider } from "wagmi";
+import { getAccount } from "wagmi/actions";
+import { RainbowKitProvider } from "@rainbow-me/rainbowkit";
 import { ConnectWallet } from "@/components/ConnectWallet";
 import { createWalletConfig } from "@/lib/wagmi";
 
@@ -54,79 +56,98 @@ function mountWallet() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <WagmiProvider config={config} reconnectOnMount={false}>
-      <QueryClientProvider client={queryClient}><ConnectWallet /></QueryClientProvider>
+      <QueryClientProvider client={queryClient}><RainbowKitProvider initialChain={296}><ConnectWallet /></RainbowKitProvider></QueryClientProvider>
     </WagmiProvider>,
   );
   return config;
 }
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("External RPC disabled in wallet tests"));
+});
 afterEach(() => {
   cleanup();
   Reflect.deleteProperty(window, "ethereum");
+  vi.restoreAllMocks();
 });
 
-describe("MetaMask wallet", () => {
-  it("only configures the MetaMask connector and allowed testnets", () => {
+async function openMetaMask() {
+  fireEvent.click(await screen.findByRole("button", { name: "Connect MetaMask" }));
+  fireEvent.click(await screen.findByTestId("rk-wallet-option-metaMask"));
+}
+
+describe("RainbowKit MetaMask wallet", () => {
+  it("only configures MetaMask and Hedera Testnet", () => {
     const config = createWalletConfig();
-    expect(config.chains.map(chain => chain.id)).toEqual([296, 11155111]);
+    expect(config.chains.map(chain => chain.id)).toEqual([296]);
     expect(config.connectors.map(connector => connector.id)).toEqual(["metaMask"]);
   });
 
-  it("shows an install action when the extension is unavailable", async () => {
+  it("opens the actual RainbowKit dialog with only MetaMask", async () => {
     mountWallet();
-    fireEvent.click(screen.getByRole("button", { name: "Connect MetaMask" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("MetaMask was not detected");
-    expect(screen.getByRole("link", { name: /Get MetaMask/ }).getAttribute("href")).toBe("https://metamask.io/download/");
-    expect(screen.queryByText("Wallet connected")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Connect MetaMask" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(await screen.findByTestId("rk-wallet-option-metaMask")).toBeTruthy();
+    expect(screen.queryByTestId("rk-wallet-option-walletConnect")).toBeNull();
+    expect(screen.queryByTestId("rk-wallet-option-rainbow")).toBeNull();
   });
 
-  it("requires Hedera Testnet when connecting from Sepolia, then disconnects", async () => {
+  it("offers the official download when the MetaMask extension is missing", async () => {
+    mountWallet();
+    await openMetaMask();
+    expect(await screen.findByRole("link", { name: /add to browser/i })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /add to browser/i }).getAttribute("href")).toBe("https://metamask.io/download/");
+  });
+
+  it("connects from Sepolia on Hedera and disconnects through RainbowKit's account dialog", async () => {
     const provider = installWallet(11155111);
-    mountWallet();
-    fireEvent.click(screen.getByRole("button", { name: "Connect MetaMask" }));
-    await screen.findByText("Wallet connected");
-    fireEvent.click(screen.getByLabelText("Wallet account menu"));
-    expect(screen.getByText(firstAccount).textContent).toBe(firstAccount);
-    expect(screen.getByText(/Hedera Testnet/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Sepolia" })).toBeNull();
+    const config = mountWallet();
+    await openMetaMask();
+    await waitFor(() => expect(getAccount(config).chainId).toBe(296));
+    fireEvent.click(await screen.findByTestId("rk-account-button"));
+    fireEvent.click(await screen.findByRole("button", { name: /disconnect/i }));
+    expect(await screen.findByRole("button", { name: "Connect MetaMask" })).toBeTruthy();
+    expect(getAccount(config).isConnected).toBe(false);
     expect(provider.request.mock.calls.some(([request]) => request.method === "wallet_switchEthereumChain" && (request.params?.[0] as { chainId: string }).chainId === "0x128")).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
-    await screen.findByText("Wallet disconnected");
-    expect(screen.queryByText(firstAccount)).toBeNull();
   });
 
-  it("keeps the wallet disconnected after a rejected request", async () => {
-    const provider = installWallet(11155111, true);
-    // Bypass MetaMask's permission optimization to exercise eth_requestAccounts rejection.
-    provider.request.mockImplementation(async () => { throw Object.assign(new Error("User rejected the request."), { code: 4001 }); });
-    mountWallet();
-    fireEvent.click(screen.getByRole("button", { name: "Connect MetaMask" }));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/rejected/i);
-    expect(screen.queryByText("Wallet connected")).toBeNull();
-  });
+  for (const method of ["wallet_requestPermissions", "wallet_switchEthereumChain"]) {
+    it(`keeps ${method} rejections disconnected with a RainbowKit retry action`, async () => {
+      const provider = installWallet(method === "wallet_switchEthereumChain" ? 11155111 : 296);
+      const original = provider.request.getMockImplementation()!;
+      let rejectRequest: () => void = () => { throw new Error("No wallet request is pending"); };
+      const pending = new Promise<void>(resolve => { rejectRequest = resolve; });
+      provider.request.mockImplementation(async request => {
+        if (request.method === method) {
+          await pending;
+          throw Object.assign(new Error("User rejected the request."), { code: 4001 });
+        }
+        return original(request);
+      });
+      const config = mountWallet();
+      await openMetaMask();
+      await screen.findByText("Confirm connection in the extension");
+      act(() => rejectRequest());
+      expect(await screen.findByRole("button", { name: /retry/i })).toBeTruthy();
+      expect(getAccount(config).isConnected).toBe(false);
+    });
+  }
 
-  it("does not complete connection when the Hedera network request is rejected", async () => {
-    installWallet(11155111, false, true);
-    mountWallet();
-    fireEvent.click(screen.getByRole("button", { name: "Connect MetaMask" }));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/rejected/i);
-    expect(screen.queryByText("Wallet connected")).toBeNull();
-  });
-
-  it("requires Hedera again after an external chain change and follows account changes", async () => {
+  it("only offers Hedera after an external chain change and follows account changes", async () => {
     const provider = installWallet();
-    mountWallet();
-    fireEvent.click(screen.getByRole("button", { name: "Connect MetaMask" }));
-    await screen.findByText("Wallet connected");
+    const config = mountWallet();
+    await openMetaMask();
+    await waitFor(() => expect(getAccount(config).isConnected).toBe(true));
     act(() => provider.emit("chainChanged", "0xaa36a7"));
-    await screen.findByText("Wrong network");
-    expect(screen.getByRole("alert").textContent).toContain("Switch to Hedera Testnet");
+    fireEvent.click(await screen.findByTestId("rk-wrong-network-button"));
+    expect(await screen.findByTestId("rk-chain-option-296")).toBeTruthy();
+    expect(screen.queryByTestId("rk-chain-option-11155111")).toBeNull();
+    fireEvent.click(screen.getByTestId("rk-chain-option-296"));
+    await waitFor(() => expect(getAccount(config).chainId).toBe(296));
     act(() => provider.emit("accountsChanged", [secondAccount]));
-    await screen.findByText(secondAccount);
-    fireEvent.click(screen.getByRole("button", { name: "Switch to Hedera Testnet" }));
-    await waitFor(() => expect(screen.getByText("Wallet connected")).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId("rk-account-button").textContent).toContain("222"));
     act(() => provider.emit("accountsChanged", []));
-    await screen.findByText("Wallet disconnected");
+    expect(await screen.findByRole("button", { name: "Connect MetaMask" })).toBeTruthy();
   });
 });

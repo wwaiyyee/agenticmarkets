@@ -21,13 +21,15 @@ The Proof Wall demo routes, native WalletConnect/Reown connectors and unused con
 
 ## MetaMask connection
 
-Install/unlock the MetaMask browser extension, open the app and click **Connect MetaMask**. Approve the account request. Connection requires Hedera Testnet (296); MetaMask may ask to add or switch to it. External network changes require returning to Hedera Testnet. Sepolia remains configured for a future separate, explicitly approved same-chain swap step; there is no general Sepolia connection button. Disconnect clears the application connection.
+Install/unlock the MetaMask browser extension, click **Connect MetaMask** in the top-right header, then select MetaMask in the RainbowKit dialog. RainbowKit manages the connection, account/disconnect dialog, installation help and wrong-network chooser.
 
-Connection uses wagmi 3.6.0, viem 2.39.0 and one injected MetaMask connector. Automatic discovery of other wallets is disabled. Public RPC URLs are taken from viem's chain definitions unless overridden using `.env.example`. No API keys, funds or signing are required to test account connection.
+Only Hedera Testnet (296) is registered in the connection UI and is set as RainbowKit's initial chain. An external chain change shows RainbowKit's wrong-network state; only Hedera can be selected. Sepolia remains a future same-chain swap target and will need its own approved execution integration.
 
-`src/lib/wagmi.ts` owns connector/network configuration, `src/components/Providers.tsx` supplies React context, and `src/components/ConnectWallet.tsx` owns the interactive card. Tests use an isolated EIP-1193 provider under `tests/`; the application always uses the installed browser wallet.
+The stack uses RainbowKit 2.2.11, its compatible wagmi 2.19.5, and viem 2.39.0. `src/lib/metaMaskConnector.ts` supplies RainbowKit's typed custom-wallet metadata around the existing MetaMask-targeted injected connector. No WalletConnect connector, QR fallback, project ID or additional wallet is configured. The MetaMask icon is bundled from RainbowKit; its MIT notice is retained at `public/metamask-icon-LICENSE.txt`.
 
-This milestone establishes wallet connection only. Secure nonce/signature login and authenticated backend actions remain separate BASE-01 work. Manual extension approval, refresh/reconnect and both network prompts must still be reviewed in a real MetaMask browser before live acceptance is claimed.
+`src/lib/wagmi.ts` owns supported connection networks, `src/components/Providers.tsx` supplies the RainbowKit/wagmi/Query providers, and `src/components/ConnectWallet.tsx` renders the real RainbowKit `ConnectButton`. Tests render RainbowKit's actual dialogs against a test-only EIP-1193 provider; live RPC fetches are blocked in these tests.
+
+This milestone establishes wallet connection only. Secure nonce/signature login and authenticated backend actions remain separate BASE-01 work. Real MetaMask prompts still require human acceptance; automated provider tests do not prove a live wallet flow.
 
 ## Frontend workspace
 
@@ -35,6 +37,6 @@ This milestone establishes wallet connection only. Secure nonce/signature login 
 - `/agents`: the six planned roles; live ENS identities, evaluations and scores are explicitly unavailable.
 - `/history`: private history gated on future verified signed login; wallet connection alone does not grant access.
 
-The shared header contains the MetaMask control at the top right. Entry requests Hedera Testnet (296); returning from an external chain change is explicit. Sepolia is a future same-chain swap target with its own approval and network switch, not an entry-network selector or bridge.
+The shared header contains the MetaMask control at the top right. Entry requests Hedera Testnet (296); returning from an external chain change is explicit. Sepolia is a future same-chain swap target requiring its own approved execution integration; it is not in the entry-network chooser and no bridge is implemented.
 
 Draft fields and view tabs work locally. Drafts are not submitted or persisted; investigations and execution remain disabled until live authenticated services and guards are connected. No runtime reports, prices, identities, transaction records or scores are fabricated.

@@ -1,18 +1,18 @@
-import { createConfig, http, injected } from "wagmi";
-import { hederaTestnet, sepolia } from "wagmi/chains";
+import { createConfig, http } from "wagmi";
+import { hederaTestnet } from "wagmi/chains";
+import { createMetaMaskConnector } from "./metaMaskConnector";
 
 export const connectionChain = hederaTestnet;
-// Sepolia is retained for a future explicit swap step, not the connection UI.
-export const walletChains = [hederaTestnet, sepolia] as const;
+// Sepolia remains a future swap target; it is not exposed in RainbowKit's entry UI.
+export const walletChains = [hederaTestnet] as const;
 
 export function createWalletConfig() {
   return createConfig({
     chains: walletChains,
-    connectors: [injected({ target: "metaMask", shimDisconnect: true })],
+    connectors: [createMetaMaskConnector()],
     multiInjectedProviderDiscovery: false,
     ssr: true,
     transports: {
-      [sepolia.id]: http(process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || undefined),
       [hederaTestnet.id]: http(process.env.NEXT_PUBLIC_HEDERA_TESTNET_RPC_URL || undefined),
     },
   });

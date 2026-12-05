@@ -6,10 +6,10 @@ import { Providers } from "@/components/Providers";
 vi.mock("next/navigation", () => ({ usePathname: () => "/history" }));
 afterEach(cleanup);
 
-it("keeps one wallet control in the shared header and marks the active page", () => {
+it("keeps one wallet control in the shared header and marks the active page", async () => {
   render(<Providers><AppShell><p>Page content</p></AppShell></Providers>);
   const header = screen.getByRole("banner");
-  expect(within(header).getByRole("button", { name: "Connect MetaMask" })).toBeTruthy();
+  expect(await within(header).findByRole("button", { name: "Connect MetaMask" })).toBeTruthy();
   expect(screen.getAllByRole("button", { name: "Connect MetaMask" })).toHaveLength(1);
   expect(screen.getByRole("link", { name: "History" }).getAttribute("aria-current")).toBe("page");
   expect(screen.getByRole("link", { name: "Investigate" }).getAttribute("href")).toBe("/");

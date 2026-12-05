@@ -134,3 +134,10 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Scope: pin RainbowKit 2.2.11 and wagmi 2.19.5; migrate the existing wallet/readiness hooks to wagmi 2 APIs before changing the UI. Published RainbowKit peer metadata requires wagmi ^2.9.0, so keeping wagmi 3 would require an unsupported dependency bypass.
 - Checks: 12 tests PASS, lint PASS, strict TypeScript PASS. Existing custom wallet UI is intentionally retained for this compatibility checkpoint; RainbowKit UI follows only after this change is committed.
 - Contract change: none. MetaMask-only injected connection and the Hedera entry requirement remain in force. No transactions or deployment.
+
+### 2026-12-05 — Person 1 (WY scope) — BASE-01 RainbowKit UI
+- Status: IN_REVIEW for the requested RainbowKit control. Compatibility checkpoint committed as 9c2c6db before starting this change.
+- Delivered: RainbowKit `ConnectButton` and provider/theme/styles replace the custom dropdown; MetaMask-only injected custom-wallet metadata uses RainbowKit's exported types, without configuring WalletConnect/project IDs. Hedera Testnet is the sole supported entry chain and RainbowKit initial chain. Sepolia remains a future swap target outside this entry config. Icon copied from RainbowKit with its MIT notice.
+- Tests: 7 focused tests PASS against actual RainbowKit dialogs (wallet allowlist, missing extension download, forced Hedera connection, account-modal disconnect, rejected connection/network requests, external account/network events). Full suite: 13 tests PASS; lint PASS; strict TypeScript PASS. Production/preview checks follow after this UI checkpoint is committed.
+- Limits: live MetaMask prompts and final browser acceptance NOT RUN. No signing, transaction, deployment, service interface or frozen baseline change.
+- Next: commit this small UI checkpoint, then run production/preview verification.

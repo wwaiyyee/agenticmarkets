@@ -44,13 +44,14 @@ describe("fixed scenario stress catalog", () => {
   it("retains all 100 unavailable answers without invented amounts or passing missing checks", async () => {
     const state = stressFixture(); state.observations = {};
     const result = runStressSuite(state);
-    expect(result.unavailable).toBe(100);
+    expect(result.unavailable).toBe(90);
+    expect(result.validation).toMatchObject({ passed: 0, failed: 100, missingEvidence: 100, scenarioBreaches: 0, decisionReady: false });
     expect(result.results.every(r => !r.metrics)).toBe(true);
     const report = await simulationAgentNode(state);
     expect(report.simulationReport?.status).toBe("UNAVAILABLE");
     expect(report.simulationReport?.riskScore).toBeUndefined();
     const partial = stressFixture(); delete partial.observations!.liquidity!.volumeHistoryUsd;
-    expect(runStressSuite(partial).results.find(r => r.id === "S089")?.status).toBe("UNAVAILABLE");
+    expect(runStressSuite(partial).results.find(r => r.id === "S089")).toMatchObject({ status: "FAIL", failureKind: "MISSING_EVIDENCE" });
   });
   it("rejects expired, wrong-token or incomplete economic input instead of assuming zero costs", () => {
     for (const kind of ["expired", "wrong-token", "missing-cost"] as const) {
@@ -73,4 +74,18 @@ describe("fixed scenario stress catalog", () => {
     expect(result.policy.executionEligible).toBe(false);
     expect(result.errors).toEqual([]);
   });
+});
+
+it("separates failed evidence validation from measured stress breaches and never calls missing benefit a measured loss", () => {
+  const complete = runStressSuite(stressFixture());
+  expect(complete.validation.decisionReady).toBe(true);
+  expect(complete.validation.missingEvidence).toBe(0);
+  expect(complete.validation.scenarioBreaches).toBeGreaterThan(0);
+  expect(complete.validation.passed + complete.validation.failed).toBe(100);
+  const missing = stressFixture(); delete missing.observations!.stress;
+  const partial = runStressSuite(missing);
+  expect(partial.results[0]).toMatchObject({ status: "UNAVAILABLE", validationStatus: "FAIL", failureKind: "MISSING_EVIDENCE" });
+  expect(partial.results[0].metrics).toBeUndefined();
+  expect(partial.validation.decisionReady).toBe(false);
+  expect(partial.validation.passed + partial.validation.failed).toBe(100);
 });

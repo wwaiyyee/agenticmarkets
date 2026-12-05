@@ -2,7 +2,7 @@ import type { InvestigationState } from "./agents/types";
 import { InternalReportSchema } from "./agents/report";
 import { EVIDENCE_MAX_AGE_MS, validateObservations } from "./evidence";
 
-export const POLICY_VERSION = "analysis-policy/2.0.0";
+export const POLICY_VERSION = "analysis-policy/2.1.0";
 export const POLICY_WEIGHTS = Object.freeze({ market: 20, security: 35, liquidity: 20, redteam: 15, simulation: 10 });
 export interface PolicyDecision {
   decision: "REVIEW" | "REJECT";
@@ -52,11 +52,14 @@ export function evaluatePolicy(state: InvestigationState, now = Date.now()): Pol
   if (!observations?.security?.sourceCode) missingEvidence.push("Source screening unavailable");
   if (!observations?.liquidity) missingEvidence.push("Pool evidence unavailable");
   if (observations?.liquidity?.quotePriceImpactBps === undefined) missingEvidence.push("Trade-specific quote impact unavailable");
+  if (state.stressResults && !state.stressResults.validation.decisionReady) missingEvidence.push(`Stress validation failed: ${state.stressResults.validation.missingEvidence} required evidence checks failed`);
+  const stressBreaches = state.stressResults?.validation.scenarioBreaches ?? 0;
+  const stressReasons = stressBreaches ? [`${stressBreaches} measured stress limits failed; favorable assessment withheld`] : [];
   const score = missingEvidence.length ? undefined : weightedRisk / 100;
   const analysisRecommendation = criticalViolations.length ? "REJECT" : score === undefined ? "REVIEW"
-    : score > 65 ? "REJECT" : score >= 30 || consensus.reject > 0 ? "REVIEW" : "LOW_RISK";
+    : score > 65 ? "REJECT" : score >= 30 || consensus.reject > 0 || stressBreaches > 0 ? "REVIEW" : "LOW_RISK";
   return {
-    decision: analysisRecommendation === "REJECT" ? "REJECT" : "REVIEW", analysisRecommendation, score, reasons: [...criticalViolations, ...missingEvidence, ...(score === undefined ? [] : [`Weighted risk ${score}/100`])],
+    decision: analysisRecommendation === "REJECT" ? "REJECT" : "REVIEW", analysisRecommendation, score, reasons: [...criticalViolations, ...missingEvidence, ...stressReasons, ...(score === undefined ? [] : [`Weighted risk ${score}/100`])],
     criticalViolations, missingEvidence, agentConsensus: consensus, policyVersion: POLICY_VERSION,
     timestamp: new Date(now).toISOString(), executionEligible: false,
     executionBlockers: ["ENS identity/signature verification not integrated", "Verified HCS commitment and decision proof not integrated", "Stored intent and live quote authorization not integrated"],

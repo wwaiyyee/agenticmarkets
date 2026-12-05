@@ -4,8 +4,8 @@ import { runStressSuite } from "../simulation/engine";
 
 export async function simulationAgentNode(state: InvestigationState): Promise<Partial<InvestigationState>> {
   const stress = runStressSuite(state);
-  const summary = `${stress.total} fixed stress checks: ${stress.passed} pass, ${stress.failed} fail, ${stress.unavailable} unavailable. Hypothetical shocks are not predicted event probabilities.`;
-  const simulationReport = stress.unavailable === stress.total ? unavailable("simulation", summary, state) : {
+  const summary = `${stress.total} fixed stress checks: ${stress.passed} pass, ${stress.failed} fail, ${stress.unavailable} unavailable. Validation gate: ${stress.validation.passed} PASS / ${stress.validation.failed} FAIL (${stress.validation.missingEvidence} missing-evidence failures, ${stress.validation.scenarioBreaches} measured breaches). Decision-ready: ${stress.validation.decisionReady}. Hypothetical shocks are not predicted event probabilities.`;
+  const simulationReport = stress.unavailable === stress.total || Object.keys(state.observations ?? {}).length === 0 ? unavailable("simulation", summary, state) : {
     role: "simulation" as const, status: stress.unavailable ? "PARTIAL" as const : "AVAILABLE" as const, method: stress.catalogVersion,
     // Breach fraction is a deterministic sensitivity score, not financial loss probability.
     ...(stress.unavailable ? {} : { riskScore: Math.round(stress.failed / stress.total * 100) }), confidence: 0,

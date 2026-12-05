@@ -71,3 +71,13 @@ describe("parallel graph and analysis policy", () => {
     expect(evaluatePolicy(hostile, now).decision).toBe("REVIEW");
   });
 });
+
+it("withholds a favorable analysis when measured stress limits fail, even with low specialist scores", () => {
+  const state = completeState(10);
+  state.stressResults = { catalogVersion: "test", total: 100, passed: 99, failed: 1, unavailable: 0, results: [],
+    validation: { passed: 99, failed: 1, missingEvidence: 0, scenarioBreaches: 1, decisionReady: true } };
+  const policy = evaluatePolicy(state, now);
+  expect(policy.analysisRecommendation).toBe("REVIEW");
+  expect(policy.reasons.join(" ")).toContain("stress limits failed");
+  expect(policy.executionEligible).toBe(false);
+});

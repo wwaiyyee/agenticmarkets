@@ -9,10 +9,13 @@ export interface StressResult {
   reason: string; assumptions: string[];
   metrics?: Record<string, string>;
   sources: string[];
+  validationStatus?: "PASS" | "FAIL";
+  failureKind?: "MISSING_EVIDENCE" | "SCENARIO_LIMIT";
 }
 export interface StressSummary {
   catalogVersion: string; total: number; passed: number; failed: number; unavailable: number;
   results: StressResult[];
+  validation: { passed: number; failed: number; missingEvidence: number; scenarioBreaches: number; decisionReady: boolean };
 }
 const BPS = 10000n;
 const ceilDivide = (value: bigint, denominator: bigint) => (value + denominator - 1n) / denominator;
@@ -22,11 +25,11 @@ function evaluate(question: Readonly<StressQuestion>, observations: ObservationS
   const unknown = (reason: string): StressResult => ({ ...base, status: "UNAVAILABLE", reason });
   if (question.category === "coverage") {
     const m = observations.market, s = observations.security, l = observations.liquidity;
-    const fields: Record<string, unknown> = { market: m, history: m?.history, volume: m?.volume24hUsd, security: s,
+    const fields: Record<string, unknown> = { market: m, history: m?.history, volume: m?.volume24hUsd, security: s ?? observations.hts,
       source: s?.sourceCode, verified: s?.verified, liquidity: l?.tvlUsd, liquidityHistory: l?.tvl7daysAgoUsd,
       volumeHistory: l?.volumeHistoryUsd, impact: l?.quotePriceImpactBps };
     const value = fields[question.check!];
-    if (value === undefined) return unknown(`Required ${question.check} observation is unavailable.`);
+    if (value === undefined) return { ...base, status: "FAIL", failureKind: "MISSING_EVIDENCE", reason: `Evidence-presence check failed: ${question.check} was not supplied. This is not an observed financial loss.` };
     return { ...base, status: value === false ? "FAIL" : "PASS", reason: value === false ? "Observed source verification is false." : "Required observation is present and passed origin validation.", sources: Object.values(observations).filter(Boolean).map(v => v.source) };
   }
   const trade = observations.stress;
@@ -86,7 +89,12 @@ export function runStressSuite(state: InvestigationState): StressSummary {
     results = STRESS_QUESTIONS.map(question => ({ id: question.id, question: question.question, category: question.category,
       status: "UNAVAILABLE", reason: "Observation shape, network, token or timestamp validation failed.", assumptions: [], sources: [] }));
   }
-  return { catalogVersion: STRESS_CATALOG_VERSION, total: results.length,
+  results = results.map(result => ({ ...result, validationStatus: result.status === "PASS" ? "PASS" : "FAIL",
+    ...(result.status === "UNAVAILABLE" ? { failureKind: "MISSING_EVIDENCE" as const } : result.status === "FAIL" && !result.failureKind ? { failureKind: "SCENARIO_LIMIT" as const } : {}) }));
+  const missingEvidence = results.filter(r => r.failureKind === "MISSING_EVIDENCE").length;
+  const scenarioBreaches = results.filter(r => r.failureKind === "SCENARIO_LIMIT").length;
+  return { validation: { passed: results.filter(r => r.validationStatus === "PASS").length,
+    failed: missingEvidence + scenarioBreaches, missingEvidence, scenarioBreaches, decisionReady: missingEvidence === 0 }, catalogVersion: STRESS_CATALOG_VERSION, total: results.length,
     passed: results.filter(result => result.status === "PASS").length,
     failed: results.filter(result => result.status === "FAIL").length,
     unavailable: results.filter(result => result.status === "UNAVAILABLE").length, results };

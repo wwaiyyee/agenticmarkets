@@ -20,7 +20,7 @@ const StrictBooleanFlag = z
     if (normalized === "false") return false;
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: `Expected strict boolean string "true" or "false", received "${value}"`,
+      message: 'Expected strict boolean string "true" or "false"',
     });
     return z.NEVER;
   });
@@ -31,10 +31,10 @@ const PositiveIntWithDefault = (fallback: number) =>
     .optional()
     .transform((value, ctx) => {
       if (value === undefined || value.trim() === "") return fallback;
-      if (!/^[1-9]\d*$/.test(value.trim())) {
+      if (!/^[1-9]\d*$/.test(value.trim()) || !Number.isSafeInteger(Number(value.trim()))) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
-          message: `Expected positive integer string, received "${value}"`,
+          message: "Expected positive safe integer string",
         });
         return z.NEVER;
       }
@@ -56,7 +56,7 @@ const ServerEnvSchema = z.object({
       if (!value) return true;
       try {
         const parsed = new URL(value);
-        return parsed.protocol === "http:" || parsed.protocol === "https:";
+        return (parsed.protocol === "http:" || parsed.protocol === "https:") && !parsed.username && !parsed.password;
       } catch {
         return false;
       }
@@ -77,6 +77,13 @@ const ServerEnvSchema = z.object({
   PREDICTION_WINDOW_SECONDS: PositiveIntWithDefault(1800),
   ENABLE_TESTNET_EXECUTION: StrictBooleanFlag,
   ENABLE_AUTONOMOUS_EXECUTION: StrictBooleanFlag,
+}).superRefine((config, ctx) => {
+  if (config.NODE_ENV === "production" && config.APP_ORIGIN?.startsWith("http://")) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["APP_ORIGIN"], message: "Production authentication requires an HTTPS origin" });
+  }
+  if (config.ENABLE_AUTONOMOUS_EXECUTION && !config.ENABLE_TESTNET_EXECUTION) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["ENABLE_AUTONOMOUS_EXECUTION"], message: "Autonomous execution also requires ENABLE_TESTNET_EXECUTION" });
+  }
 });
 
 export type ServerConfig = z.infer<typeof ServerEnvSchema>;

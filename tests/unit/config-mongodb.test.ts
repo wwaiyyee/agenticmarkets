@@ -34,6 +34,15 @@ describe("BASE-01 server config and MongoDB setup", () => {
     expect(() => loadServerConfig({ PREDICTION_WINDOW_SECONDS: "0" })).toThrow(ConfigError);
     expect(() => loadServerConfig({ AUTH_SECRET: "too-short" })).toThrow(ConfigError);
     expect(() => loadServerConfig({ APP_ORIGIN: "not-a-url" })).toThrow(ConfigError);
+    expect(() => loadServerConfig({ APP_ORIGIN: "https://user:password@example.com" })).toThrow(ConfigError);
+    expect(() => loadServerConfig({ NODE_ENV: "production", APP_ORIGIN: "http://example.com" })).toThrow(ConfigError);
+    expect(() => loadServerConfig({ PREDICTION_WINDOW_SECONDS: "9".repeat(400) })).toThrow(ConfigError);
+    expect(() => loadServerConfig({ ENABLE_AUTONOMOUS_EXECUTION: "true" })).toThrow(ConfigError);
+    try {
+      loadServerConfig({ ENABLE_TESTNET_EXECUTION: "sensitive-value" });
+    } catch (error) {
+      expect(String(error)).not.toContain("sensitive-value");
+    }
   });
 
   it("normalizes valid APP_ORIGIN and defines indexes for every core collection", async () => {

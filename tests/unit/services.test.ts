@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET as getHealth } from "@/app/api/health/route";
 import { ServiceUnavailableError } from "@/lib/errors";
 import { createServiceRegistry } from "@/lib/services";
@@ -17,6 +17,13 @@ import {
 } from "../fixtures/contracts";
 
 describe("BASE-01 service factory and health endpoint", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it("does not expose configuration values in health errors", async () => {
+    vi.stubEnv("ENABLE_TESTNET_EXECUTION", "sensitive-value");
+    const response = await getHealth();
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain("sensitive-value");
+  });
   it("fails closed on unconfigured AI, ENS, and Web3 adapters without mock outputs", async () => {
     const services = createServiceRegistry({ env: {} });
 
@@ -58,6 +65,8 @@ describe("BASE-01 service factory and health endpoint", () => {
     };
     expect(body.status).toBe("ok");
     expect(body.environment).toBe("testnet-only");
+    expect(body).toMatchObject({ readinessBasis: "CONFIGURATION_ONLY", liveVerification: "NOT_PERFORMED" });
+    expect(response.headers.get("cache-control")).toBe("no-store");
     expect(body.readiness.testnetExecutionEnabled).toBe(false);
     expect(body.readiness.autonomousExecutionEnabled).toBe(false);
     expect(JSON.stringify(body)).not.toContain("SECRET");

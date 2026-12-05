@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { getIntegrationReadiness, loadServerConfig } from "@/lib/config";
-import { ConfigError } from "@/lib/errors";
 
 export const runtime = "nodejs";
 
@@ -12,12 +11,15 @@ export async function GET() {
       {
         status: "ok",
         environment: "testnet-only",
+        readinessBasis: "CONFIGURATION_ONLY",
+        liveVerification: "NOT_PERFORMED",
         readiness,
       },
-      { status: 200 },
+      { status: 200, headers: { "Cache-Control": "no-store" } },
     );
-  } catch (error) {
-    const message = error instanceof ConfigError ? error.message : "Invalid server configuration";
-    return NextResponse.json({ status: "error", error: message }, { status: 503 });
+  } catch {
+    return NextResponse.json({ status: "error", error: "Invalid server configuration" }, {
+      status: 503, headers: { "Cache-Control": "no-store" },
+    });
   }
 }

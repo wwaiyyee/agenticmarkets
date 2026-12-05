@@ -30,6 +30,8 @@ function mount() {
 }
 
 beforeEach(() => {
+  // Vitest 4 preserves an existing mock's call history when spyOn wraps it.
+  vi.mocked(fetch).mockClear();
   signedIn = false;
   challengeDomain = window.location.host;
   historyMode = "unavailable";

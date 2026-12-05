@@ -40,7 +40,8 @@
     "jsdom": "31.0.1",
     "lint-staged": "15.5.2",
     "typescript": "5.9.3",
-    "vitest": "3.2.7"
+    "vite": "7.3.8",
+    "vitest": "4.1.12"
   },
   "packageManager": "npm@10.9.9",
   "engines": {

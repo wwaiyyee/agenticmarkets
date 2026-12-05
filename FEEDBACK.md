@@ -170,3 +170,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Live / browser verification: `next start -p 3002` booted cleanly (server stopped after check); Chrome DevTools browser verification NOT RUN (`DevToolsActivePort` unavailable because Chrome remote debugging was not active). Real browser wallet extension approval and live WalletConnect pairing remain human acceptance steps.
 - Contract change: none. Immutable baseline files match `22b8716`.
 - Next task: human visual/wallet check in browser, then signed nonce login (`/api/auth/nonce`, `/api/auth/verify`, `/api/auth/logout`) and MongoDB foundation.
+
+### 2026-12-05 — Person 1 (WY scope) — BASE-01 visible Connect Wallet button
+- Status: IN_REVIEW for `ConnectWallet` SSR/initial visibility fix.
+- Finding: RainbowKit's built-in `ConnectButton` rendered `null` during SSR (`!ready`) and `opacity: 0; pointer-events: none` prior to mount, leaving `.wallet-control` empty in initial HTML and hidden until two client effects completed.
+- Delivered / files: `src/components/ConnectWallet.tsx` (`ConnectButton.Custom` rendering a visible `.button.button-primary` `"Connect Wallet"` button immediately in the top-right `.header-wallet` slot, plus connected address and wrong-network buttons bound to RainbowKit's `openConnectModal`, `openAccountModal`, and `openChainModal`), `src/app/globals.css`, `tests/shell.test.tsx` (SSR markup check via `renderToString`).
+- Evidence / commit: `e7712ff`.
+- Tests run and results: `npm run lint` PASS; `npm run typecheck` PASS; `npm test` PASS (4 files, 14 tests); `npm run build` PASS (verified `<button ...>Connect Wallet</button>` present in `.next/server/app/index.html` header).
+- Contract change: none. Frozen baseline files match `22b8716`.
+- Next task: human browser review on `http://localhost:3000` (restart local dev/preview server if running an older build), then signed login.

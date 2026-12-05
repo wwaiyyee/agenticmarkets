@@ -17,10 +17,12 @@ it("visualizes genuine response values, keeps unknown risk unplotted and offers 
   expect(screen.getByRole("img", { name: /Observed price from/ })).toBeTruthy();
   expect(screen.getByText("4/6 complete · 2 need more evidence")).toBeTruthy();
   expect(screen.getAllByText("Not computed")).toHaveLength(2);
+  expect(screen.getByText(/2 PASS · 98 FAIL/)).toBeTruthy();
+  expect(screen.getByText(/Decision readiness: FAIL/)).toBeTruthy();
   expect(screen.getByText(/Observed fixture source/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: /Simulation.*Partial analysis/ }));
   expect(screen.getByText("Quote costs missing")).toBeTruthy();
   fireEvent.change(screen.getByLabelText("Show stress questions"), { target: { value: "UNAVAILABLE" } });
   expect(screen.queryByText(/S1 · PASS/)).toBeNull();
-  expect(screen.getByText(/S3 · Needs inputs/)).toBeTruthy();
+  expect(screen.getByText(/S3 · FAIL.*Missing evidence/)).toBeTruthy();
 });

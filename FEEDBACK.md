@@ -271,3 +271,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: dependency install blocker resolved. Prepare and test the exact HCS setup operation before requesting paid-action authorization. Native HCS proof, MongoDB/ENS integration and both swap lanes remain unverified.
 - Contract change: none. Frozen Markdown and private environment files unchanged by this checkpoint.
 - Next task: WEB-01 exact mirror proof verification, then capped restricted-topic/message setup with durable attempt records.
+
+### 2026-12-06 — FY / Web3 — WEB-01 mirror proof checkpoint
+- Status: IN_REVIEW for the mirror verifier; WEB-01 live acceptance BLOCKED pending an authorized HCS setup operation.
+- Delivered / files: `src/modules/web3/hedera/mirror.ts`, `tests/unit/hcs-mirror.test.ts`. Testnet-only transaction and message reads; exact successful top-level transaction, topic, payer, sequence (when supplied), UTF-8 bytes and nanosecond timestamp matching. Single-chunk metadata is validated; multi-chunk messages fail closed. Duplicate transaction records cannot produce multiple successes. Missing, failed, malformed and unavailable evidence remain distinct errors without raw provider details or automatic retries.
+- Tests run and results: PASS 29 focused tests, project typecheck and focused lint. Tests use fixtures only; no HCS live submission or live message proof was performed. Previous complete suite passed 90 tests before this addition.
+- Evidence / sanitized references: official Mirror Node documentation for transaction-by-ID and topic-message-by-consensus-timestamp endpoints; installed SDK 2.91.0 inspected for receipt/transaction APIs. Mirror proof alone does not authorize execution, establish forecast timeliness, verify ENS, or prove topic permissions.
+- Blocker / owner / next action: build the restricted topic/message setup with durable attempt records, validate actual unsigned SDK bodies, then ask FY for the specific paid-action authorization required by AGENTS.md section 3. No paid operation is prepared or approved yet.
+- Contract change: none; module internal functions only, no service-factory/API integration or shared schema changes.
+- Next task: finish WEB-01 setup/reconciliation before WEB-02 commitment persistence and reveal.

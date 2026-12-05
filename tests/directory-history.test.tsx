@@ -18,6 +18,7 @@ it("shows planned roles with unavailable identities and scores", () => {
 it("gates private history on signed login rather than fabricating an empty result", () => {
   render(<Providers><HistoryWorkspace /></Providers>);
   expect(screen.getByRole("heading", { name: "Sign in to view your history" })).toBeTruthy();
-  expect(screen.getByText(/private history service are not available yet/)).toBeTruthy();
+  expect(screen.getByText(/Private history requires signed login/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Sign in with wallet" }).hasAttribute("disabled")).toBe(true);
   expect(screen.getByRole("textbox", { name: "Search history" }).hasAttribute("disabled")).toBe(true);
 });

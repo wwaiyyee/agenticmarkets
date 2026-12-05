@@ -10,12 +10,12 @@ The specialist baseline uses deterministic TypeScript analytics, not LLM prompts
 2. Market, Security and Liquidity run in parallel. Explicit reducers reject colliding state writes and merge errors without overwriting peers.
 3. Red-team checks source freshness and missing coverage. Differing specialist recommendations are not automatically factual contradictions.
 4. Simulation evaluates every fixed question in `simulation/questions.ts`.
-5. Decision synthesizes all five reports and abstains if a report is unavailable.
+5. Decision synthesizes all five reports. It retains a PARTIAL synthesis when primary evidence exists but trade/scenario inputs are incomplete; no aggregate risk or approval is invented.
 6. Versioned deterministic policy checks validated report slots, source timing, required measurements and risk boundaries. Risk weights use integer units before division. A LOW_RISK analytical recommendation still yields final REVIEW while live identity, signature and audit gates are unconnected; no runtime APPROVE is emitted. Execution eligibility is always false in this internal analysis path.
 
 The node wrapper validates report schemas and role/output ownership, limits each node to one attempt and a bounded timeout, and converts failures to explicit unavailable slots. Provider/inference implementations must honor the supplied AbortSignal; a JavaScript timeout cannot stop arbitrary non-cooperative code. There is no durable workflow, signing, checkpoint persistence or transaction side effect in this graph.
 
-The investigation POST now invokes the graph after signed login, origin validation and persistent rate limiting. Missing provider data fails closed per specialist. Public `/api/analysis-preview` runs native-HBAR diagnostics without private data or authorization; it keeps network protocol rates separate from market evidence. Do not pass observation payloads from a browser directly to this graph. The service factory still has unconfigured adapters; this code does not implement the shared `AIService` contract or claim LIVE provenance.
+The investigation POST now invokes the graph after signed login, origin validation and persistent rate limiting. Missing provider data fails closed per specialist. Public `/api/analysis-preview` analyzes the explicitly identified Testnet wrapped-HBAR token 0.0.15058 using SaucerSwap Testnet hourly/latest candles and Mirror Node HTS controls, without private data or authorization. Native HBAR requests are explicitly labeled as wrapped-market context, not a native swap quote or execution allowlist. Network fee exchange rates are never substituted for market candles. Do not pass observation payloads from a browser directly to this graph. The service factory still has unconfigured adapters; this code does not implement the shared `AIService` contract or claim LIVE provenance.
 
 ## Evidence requirements
 
@@ -23,7 +23,7 @@ The investigation POST now invokes the graph after signed login, origin validati
 
 Market uses observed price/history and optional observed volume. Missing volume is unconfirmed, not zero. Indicators retain valid zero RSI and handle flat bands. All weights remain explicitly heuristic.
 
-Security screens only supplied facts. Missing provider data remains unknown. Source-pattern screening only runs when source is supplied. It does not prove contract safety, and holder/permission checks are not claimed without adapters.
+Security screens only supplied facts. For HTS tokens, a separate control-screen method reports observed admin/freeze/wipe/supply key presence, deletion and pause status without pretending that explorer source verification applies to HTS. Wrapper backing and key ownership remain unverified. Missing provider data remains unknown. Source-pattern screening only runs when source is supplied. It does not prove contract safety, and holder/permission checks are not claimed without adapters.
 
 Liquidity uses observed depth and turnover. It never synthesizes depth, historical TVL or volume history from price. TVL heuristics are not Uniswap V3 executable depth or a real quote. Missing trend or quote measurements stay unavailable. Provider quote integration belongs to the Web3 owner.
 
@@ -44,7 +44,7 @@ The economic evaluator uses integer USD micro-units and BigInt:
 - Pool-withdrawal questions test trade/remaining-TVL sensitivity, not recomputed concentrated-liquidity slippage.
 - Quote-delay checks require expiry strictly after hypothetical execution time.
 
-Every question returns PASS, FAIL or UNAVAILABLE with reasons, assumptions and exact economic metrics where calculable. All 100 results are retained even when observations are missing. Simulation abstains if any question is unavailable; its available risk score is the fraction of failed sensitivity checks, not the probability or magnitude of financial loss. No outcome is a guarantee of benefit or real-world profit, and testnet valuations do not establish realizable profit.
+Every question returns PASS, FAIL or UNAVAILABLE with reasons, assumptions and exact economic metrics where calculable. All 100 results are retained even when observations are missing. Simulation retains a PARTIAL report when some checks are evaluated and others need inputs, and abstains if no question can be evaluated; its available risk score is the fraction of failed sensitivity checks, not the probability or magnitude of financial loss. No outcome is a guarantee of benefit or real-world profit, and testnet valuations do not establish realizable profit.
 
 ## Pretrained integration boundary
 
@@ -63,3 +63,5 @@ Run `npx vitest run tests/unit/ai-*.test.ts` or `npm test` from the repository r
 Before enabling the API: connect authenticated/rate-limited orchestration, trusted network-specific provider adapters, approved shared-schema mapping and persistence. Then integrate ENS discovery/signing/historical verification through the injected shared service, HCS commitments and independent durable evaluation. None of those proofs can be replaced by a graph state flag.
 
 Implementation references: [LangGraph Graph API](https://docs.langchain.com/oss/javascript/langgraph/graph-api). The installed package declarations and executable tests also verify the Annotation/StateGraph API used here.
+
+The analysis UI plots actual USD candle observations against UTC timestamps, known heuristic risk scores, and evaluated/missing stress coverage. Unknown scores are never plotted as zero. Daily volume requires 24 contiguous closed hourly candles, not a partial sum labeled as a full day. Source acquisition completes before the graph timestamps and validates observations, so fresh provider evidence is not rejected as future-dated.

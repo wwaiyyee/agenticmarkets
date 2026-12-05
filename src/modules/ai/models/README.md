@@ -65,3 +65,11 @@ Before enabling the API: connect authenticated/rate-limited orchestration, trust
 Implementation references: [LangGraph Graph API](https://docs.langchain.com/oss/javascript/langgraph/graph-api). The installed package declarations and executable tests also verify the Annotation/StateGraph API used here.
 
 The analysis UI plots actual USD candle observations against UTC timestamps, known heuristic risk scores, and evaluated/missing stress coverage. Unknown scores are never plotted as zero. Daily volume requires 24 contiguous closed hourly candles, not a partial sum labeled as a full day. Source acquisition completes before the graph timestamps and validates observations, so fresh provider evidence is not rejected as future-dated.
+
+## Stress validation and decision readiness
+
+Every case now has a separate binary `validationStatus`. PASS means the required observation/check satisfies its requirement. FAIL is explicitly classified as MISSING_EVIDENCE or SCENARIO_LIMIT. Underlying financial `status` stays UNAVAILABLE when it cannot be calculated; validation failure does not manufacture a loss, fee, quote or benefit value. Evidence-presence questions themselves return FAIL when the required observation is absent. HTS controls count as security evidence, without pretending they are explorer source verification.
+
+`stressResults.validation` exposes passed/failed totals, missing-evidence failures, measured breaches and `decisionReady` (required evidence completeness). Completeness is not a safety or profitability guarantee. Simulation/Decision report these counts. Analysis policy 2.1.0 withholds a favorable assessment for measured breaches even at low weighted specialist risk, and missing stress evidence blocks readiness. Critical observed violations can still reject; no stress result bypasses ENS/HCS/intent authorization.
+
+The public token-level analysis has no proposed trade amount, executable quote or itemized costs. It therefore fails the relevant validation gates while leaving economic outcomes unknown. Supplying a user-selected amount/pair and real quote/cost evidence is required to turn those outcomes into genuine economic passes/failures. No default trade or manufactured fee is supplied merely to populate a chart.

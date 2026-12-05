@@ -247,3 +247,9 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Delivered: Live roster on /agents (6860797); EIP-712 report verifier (149533b). Local HTTP check returned all six names. Full Vitest suite passed 64 tests on Node 26 with web storage disabled and a 20-second timeout. Typecheck and focused lint passed. Baseline check still flags the earlier ownership edit.
 - Remaining: Integrate the verifier into the investigation flow with trusted commitment timing and nonce deduplication, configure secure automated signers, and verify the deployed app.
 - Contract change: None.
+
+### 2026-12-06 — Person 2 — ENS service handoff
+- Status: IN_REVIEW. GET /api/agents returned six live profiles on local AURA. Independent QA confirmed live historical lookup through the service.
+- Delivered: Public discovery endpoint (c7e98ec) and report-only ENSService (92d6b83). Nine focused tests, focused lint, and typecheck PASS. Signing tested with test fixtures. Live signing NOT RUN.
+- Blocker / next: Person 1 connects createEnsService to the investigation workflow and supplies trusted commitment timing and replay protection. Configure dedicated Sepolia signers through server-side secrets and match their public addresses with ENS. Agree on the forecast payload integration before signing forecast-bearing reports.
+- Contract change: None.

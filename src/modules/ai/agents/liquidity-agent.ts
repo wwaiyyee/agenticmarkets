@@ -1,15 +1,16 @@
 /**
  * Liquidity Agent - Analyzes DEX liquidity and trading volume
  * 
- * Uses:
+ * Uses SPECIALIZED LIQUIDITY MODEL (not generic GPT-4):
  * - Uniswap V3 Subgraph (or Binance fallback)
- * - GPT-4 for liquidity risk assessment
+ * - AMM slippage prediction math
+ * - Liquidity depth scoring
  */
 
-import { ChatOpenAI } from '@langchain/openai';
 import type { InvestigationState, AgentReport, AgentEvidence } from './types';
 import { getPoolLiquidity } from '../tools/dex-tools';
 import { getCurrentPrice } from '../tools/price-tools';
+import { LiquidityModel, type PoolData } from '../models/liquidity-model';
 
 /**
  * Liquidity agent node - analyzes pool liquidity and volume
@@ -65,50 +66,39 @@ export async function liquidityAgentNode(state: InvestigationState): Promise<Par
       }
     }
     
-    // 2. Use GPT-4 to assess liquidity risk
-    const llm = new ChatOpenAI({
-      modelName: 'gpt-4',
-      temperature: 0.3,
-      openAIApiKey: process.env.OPENAI_API_KEY
+    // 2. Use SPECIALIZED LIQUIDITY MODEL (not GPT-4)
+    const model = new LiquidityModel();
+    const poolDataForModel: PoolData = {
+      tvl: poolLiquidity,
+      volume24h: volume24h
+    };
+    
+    const liquidityScore = model.predict(poolDataForModel);
+    
+    // Add metrics to evidence
+    evidence.push({
+      type: 'liquidity',
+      value: `${liquidityScore.liquidityRating}: ${liquidityScore.slippageRisk}% slippage risk`,
+      source: 'Liquidity Model',
+      observedAt: new Date().toISOString()
     });
     
-    const prompt = `You are a DeFi liquidity analyst. Analyze the liquidity for ${state.tokenSymbol}:
-
-Pool Liquidity (TVL): $${poolLiquidity.toLocaleString()}
-24h Trading Volume: $${volume24h.toLocaleString()}
-Volume/TVL Ratio: ${poolLiquidity > 0 ? (volume24h / poolLiquidity * 100).toFixed(2) : 'N/A'}%
-
-Provide a concise liquidity assessment (2-3 sentences):
-1. Liquidity depth (Deep / Moderate / Shallow / Very Low)
-2. Trading activity level
-3. Slippage risk (Low / Medium / High)
-
-Be direct and conservative. Consider that:
-- TVL < $100k = Very Low liquidity (high slippage risk)
-- TVL $100k-$1M = Low liquidity (moderate slippage)
-- TVL $1M-$10M = Moderate liquidity
-- TVL > $10M = Deep liquidity`;
-
-    const response = await llm.invoke(prompt);
-    const reasoning = typeof response.content === 'string' 
-      ? response.content 
-      : JSON.stringify(response.content);
+    // Build reasoning from model output
+    const reasoning = buildLiquidityReasoning(liquidityScore, poolLiquidity, volume24h);
     
-    // 3. Calculate liquidity risk score
-    const riskScore = calculateLiquidityRisk(poolLiquidity, volume24h);
-    
-    // 4. Build liquidity report
+    // 3. Build liquidity report
     const liquidityReport: AgentReport = {
       role: 'liquidity',
-      recommendation: riskScore < 40 ? 'APPROVE' : riskScore < 70 ? 'INVESTIGATE' : 'REJECT',
-      confidence: poolData.success ? 85 : 60, // Lower confidence for fallback
-      riskScore,
+      recommendation: liquidityScore.slippageRisk < 30 ? 'APPROVE' : 
+                     liquidityScore.slippageRisk < 60 ? 'INVESTIGATE' : 'REJECT',
+      confidence: liquidityScore.confidence,
+      riskScore: liquidityScore.slippageRisk,
       reasoning,
       evidence,
       timestamp: new Date().toISOString()
     };
     
-    console.log(`🟢 Liquidity Agent: ${liquidityReport.recommendation} (TVL: $${poolLiquidity.toLocaleString()})`);
+    console.log(`🟢 Liquidity Agent: ${liquidityReport.recommendation} (${liquidityScore.liquidityRating}, TVL: $${poolLiquidity.toLocaleString()})`);
     
     return {
       poolLiquidity,
@@ -130,31 +120,34 @@ Be direct and conservative. Consider that:
 }
 
 /**
- * Calculate liquidity risk score (0-100, higher = riskier)
+ * Build detailed liquidity reasoning from model output
  */
-function calculateLiquidityRisk(tvl: number, volume24h: number): number {
-  let risk = 50; // Start neutral
+function buildLiquidityReasoning(
+  score: ReturnType<LiquidityModel['predict']>,
+  tvl: number,
+  volume: number
+): string {
+  const parts: string[] = [];
   
-  // TVL-based risk
-  if (tvl < 100_000) {
-    risk += 40; // Very low liquidity
-  } else if (tvl < 1_000_000) {
-    risk += 25; // Low liquidity
-  } else if (tvl < 10_000_000) {
-    risk += 10; // Moderate liquidity
-  } else {
-    risk -= 20; // Deep liquidity (reduce risk)
+  // Liquidity depth
+  parts.push(`Liquidity Depth: ${score.liquidityRating} (TVL: $${(tvl / 1000).toFixed(1)}k)`);
+  
+  // Trading activity
+  const volTvlRatio = tvl > 0 ? (volume / tvl * 100).toFixed(1) : '0';
+  parts.push(`Volume/TVL Ratio: ${volTvlRatio}% (24h volume: $${(volume / 1000).toFixed(1)}k)`);
+  
+  // Slippage estimates
+  parts.push(`Est. Slippage: ${score.metrics.estimatedSlippage1k.toFixed(2)}% ($1k), ${score.metrics.estimatedSlippage10k.toFixed(2)}% ($10k)`);
+  
+  // Recommended trade size
+  parts.push(`Max Recommended Trade: $${(score.recommendedMaxTrade / 1000).toFixed(1)}k (< 0.5% slippage)`);
+  
+  // Warnings
+  if (score.warnings.length > 0) {
+    parts.push(`⚠️ ${score.warnings.join('; ')}`);
   }
   
-  // Volume/TVL ratio
-  const volumeRatio = tvl > 0 ? (volume24h / tvl) : 0;
-  if (volumeRatio < 0.05) {
-    risk += 15; // Very low trading activity
-  } else if (volumeRatio > 1) {
-    risk += 10; // Unusually high volume (possible manipulation)
-  }
-  
-  return Math.min(100, Math.max(0, risk));
+  return parts.join('. ');
 }
 
 /**

@@ -1,16 +1,14 @@
 /**
  * Decision Agent - Final recommendation based on all agent reports
  * 
- * Synthesizes:
- * - Market Agent report
- * - Security Agent report
- * - Liquidity Agent report
- * 
- * Uses GPT-4 for final reasoning and decision
+ * Uses SPECIALIZED DECISION MODEL (not generic GPT-4):
+ * - Multi-criteria decision analysis (MCDA)
+ * - Fuzzy logic decision engine
+ * - Weighted ensemble voting
  */
 
-import { ChatOpenAI } from '@langchain/openai';
 import type { InvestigationState, AgentReport, AgentEvidence } from './types';
+import { DecisionModel, type AgentInputs } from '../models/decision-model';
 
 /**
  * Decision agent node - makes final recommendation
@@ -32,128 +30,73 @@ export async function decisionAgentNode(state: InvestigationState): Promise<Part
       };
     }
     
-    // 2. Calculate weighted risk score
-    const weights = {
-      market: 0.35,
-      security: 0.40, // Security is most important
-      liquidity: 0.25
+    // 2. Prepare inputs for decision model
+    const inputs: AgentInputs = {
+      market: {
+        action: marketReport.recommendation === 'APPROVE' ? 'BUY' : 
+                marketReport.recommendation === 'REJECT' ? 'SELL' : 'HOLD',
+        confidence: marketReport.confidence,
+        momentum: state.technicalSignal?.rsi ? (state.technicalSignal.rsi - 50) : 0,
+        volatility: 50 // Default
+      },
+      security: {
+        recommendation: securityReport.riskScore < 30 ? 'SAFE' :
+                       securityReport.riskScore < 70 ? 'CAUTION' : 'DANGER',
+        overallRisk: securityReport.riskScore,
+        confidence: securityReport.confidence
+      },
+      liquidity: {
+        liquidityRating: state.poolLiquidity && state.poolLiquidity > 10_000_000 ? 'EXCELLENT' :
+                        state.poolLiquidity && state.poolLiquidity > 1_000_000 ? 'GOOD' :
+                        state.poolLiquidity && state.poolLiquidity > 100_000 ? 'FAIR' :
+                        state.poolLiquidity && state.poolLiquidity > 10_000 ? 'POOR' : 'CRITICAL',
+        slippageRisk: liquidityReport.riskScore,
+        confidence: liquidityReport.confidence
+      }
     };
     
-    const weightedRisk = 
-      marketReport.riskScore * weights.market +
-      securityReport.riskScore * weights.security +
-      liquidityReport.riskScore * weights.liquidity;
+    // 3. Use SPECIALIZED DECISION MODEL (not GPT-4)
+    const model = new DecisionModel();
+    const decision = model.decide(inputs);
     
-    // 3. Calculate weighted confidence
-    const weightedConfidence = 
-      marketReport.confidence * weights.market +
-      securityReport.confidence * weights.security +
-      liquidityReport.confidence * weights.liquidity;
-    
-    // 4. Add summary evidence
+    // 4. Add evidence from decision model
     evidence.push({
       type: 'reasoning',
-      value: `Market: ${marketReport.recommendation} (${marketReport.confidence}%)`,
-      source: 'Market Agent',
-      observedAt: marketReport.timestamp
+      value: `Scores: M${decision.scores.marketScore} S${decision.scores.securityScore} L${decision.scores.liquidityScore}`,
+      source: 'Decision Model',
+      observedAt: new Date().toISOString()
     });
     
-    evidence.push({
-      type: 'reasoning',
-      value: `Security: ${securityReport.recommendation} (risk ${securityReport.riskScore}/100)`,
-      source: 'Security Agent',
-      observedAt: securityReport.timestamp
+    decision.criticalIssues.forEach(issue => {
+      evidence.push({
+        type: 'reasoning',
+        value: issue,
+        source: 'Critical Issue Detection',
+        observedAt: new Date().toISOString()
+      });
     });
     
-    evidence.push({
-      type: 'reasoning',
-      value: `Liquidity: ${liquidityReport.recommendation} (TVL $${state.poolLiquidity?.toLocaleString() || 'N/A'})`,
-      source: 'Liquidity Agent',
-      observedAt: liquidityReport.timestamp
-    });
+    // Build detailed reasoning
+    const reasoning = decision.reasoning.join(' | ');
     
-    // 5. Use GPT-4 for final synthesis
-    const llm = new ChatOpenAI({
-      modelName: 'gpt-4',
-      temperature: 0.1, // Very low temperature for final decision
-      openAIApiKey: process.env.OPENAI_API_KEY
-    });
-    
-    const prompt = `You are the final decision-maker in a DeFi trade investigation system. Synthesize these agent reports into a final recommendation:
-
-TOKEN: ${state.tokenSymbol} (${state.tokenAddress})
-CURRENT PRICE: $${state.currentPrice || 'N/A'}
-
-MARKET AGENT:
-Recommendation: ${marketReport.recommendation}
-Confidence: ${marketReport.confidence}%
-Risk Score: ${marketReport.riskScore}/100
-Reasoning: ${marketReport.reasoning}
-
-SECURITY AGENT:
-Recommendation: ${securityReport.recommendation}
-Confidence: ${securityReport.confidence}%
-Risk Score: ${securityReport.riskScore}/100
-Reasoning: ${securityReport.reasoning}
-
-LIQUIDITY AGENT:
-Recommendation: ${liquidityReport.recommendation}
-Confidence: ${liquidityReport.confidence}%
-Risk Score: ${liquidityReport.riskScore}/100
-Reasoning: ${liquidityReport.reasoning}
-
-WEIGHTED METRICS:
-Overall Risk Score: ${weightedRisk.toFixed(1)}/100
-Overall Confidence: ${weightedConfidence.toFixed(1)}%
-
-Provide your final decision (2-3 sentences):
-1. Overall recommendation (APPROVE / REJECT / NEEDS MORE INVESTIGATION)
-2. Key deciding factors
-3. Any critical warnings or caveats
-
-Be conservative. If ANY agent shows high risk (>70), lean toward REJECT or further investigation.`;
-
-    const response = await llm.invoke(prompt);
-    const reasoning = typeof response.content === 'string' 
-      ? response.content 
-      : JSON.stringify(response.content);
-    
-    // 6. Determine final recommendation
-    // Conservative logic: reject if any major red flags
-    let finalRecommendation: AgentReport['recommendation'];
-    
-    if (weightedRisk > 70) {
-      finalRecommendation = 'REJECT';
-    } else if (weightedRisk > 50 || weightedConfidence < 60) {
-      finalRecommendation = 'INVESTIGATE';
-    } else if (
-      securityReport.recommendation === 'REJECT' ||
-      securityReport.riskScore > 70
-    ) {
-      finalRecommendation = 'REJECT'; // Security veto power
-    } else if (
-      marketReport.recommendation === 'APPROVE' &&
-      securityReport.riskScore < 50 &&
-      liquidityReport.riskScore < 50
-    ) {
-      finalRecommendation = 'APPROVE';
-    } else {
-      finalRecommendation = 'INVESTIGATE';
-    }
-    
-    // 7. Build decision report
+    // 5. Build decision report
     const decisionReport: AgentReport = {
       role: 'decision',
-      recommendation: finalRecommendation,
-      confidence: Math.round(weightedConfidence),
-      riskScore: Math.round(weightedRisk),
+      recommendation: decision.finalDecision,
+      confidence: decision.confidence,
+      riskScore: decision.overallRisk,
       reasoning,
       evidence,
       timestamp: new Date().toISOString()
     };
     
-    console.log(`🔵 Decision Agent: FINAL DECISION = ${finalRecommendation}`);
-    console.log(`   Risk: ${decisionReport.riskScore}/100 | Confidence: ${decisionReport.confidence}%`);
+    console.log(`🔵 Decision Agent: FINAL DECISION = ${decision.finalDecision}`);
+    console.log(`   Risk: ${decision.overallRisk}/100 | Confidence: ${decision.confidence}%`);
+    console.log(`   Scores: Market ${decision.scores.marketScore}, Security ${decision.scores.securityScore}, Liquidity ${decision.scores.liquidityScore}`);
+    
+    if (decision.criticalIssues.length > 0) {
+      console.log(`   ⚠️ Critical Issues: ${decision.criticalIssues.length}`);
+    }
     
     return {
       decisionReport,

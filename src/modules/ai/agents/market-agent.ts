@@ -1,16 +1,16 @@
 /**
  * Market Agent - Analyzes price data and technical indicators
  * 
- * Uses:
+ * Uses SPECIALIZED MARKET MODEL (not generic GPT-4):
  * - Multi-source price fetcher
  * - Technical indicators (RSI, MACD, Bollinger Bands)
- * - GPT-4 for natural language reasoning about market conditions
+ * - Ensemble indicator weighting model
  */
 
-import { ChatOpenAI } from '@langchain/openai';
 import type { InvestigationState, AgentReport, AgentEvidence } from './types';
 import { getCurrentPrice, getHistoricalPrices } from '../tools/price-tools';
-import { calculateTechnicalIndicators, generateTradingSignal, type TechnicalAnalysis } from '../analysis/indicators';
+import { calculateIndicators, type TechnicalAnalysis } from '../analysis/indicators';
+import { MarketModel } from '../models/market-model';
 
 /**
  * Market agent node - analyzes current market conditions
@@ -51,7 +51,7 @@ export async function marketAgentNode(state: InvestigationState): Promise<Partia
     }
     
     // 3. Calculate technical indicators
-    const indicators = calculateTechnicalIndicators(priceHistory);
+    const indicators = calculateIndicators(priceHistory.map(p => p.price));
     
     evidence.push({
       type: 'technical',
@@ -67,54 +67,25 @@ export async function marketAgentNode(state: InvestigationState): Promise<Partia
       observedAt: new Date().toISOString()
     });
     
-    // 4. Generate trading signal
-    const signal = generateTradingSignal(indicators, currentPrice);
+    // 4. Use SPECIALIZED MARKET MODEL (not GPT-4)
+    const model = new MarketModel();
+    const signal = model.predict(indicators, currentPrice);
     
     evidence.push({
       type: 'technical',
-      value: signal.recommendation,
-      source: 'Multi-indicator signal',
+      value: signal.action,
+      source: 'Market Model Ensemble',
       observedAt: new Date().toISOString()
     });
     
-    // 5. Use GPT-4 to explain the market conditions
-    const llm = new ChatOpenAI({
-      modelName: 'gpt-4',
-      temperature: 0.3,
-      openAIApiKey: process.env.OPENAI_API_KEY
-    });
-    
-    const prompt = `You are a DeFi market analyst. Analyze the following market data for ${state.tokenSymbol}:
-
-Current Price: $${currentPrice}
-RSI: ${indicators.rsi.toFixed(2)}
-MACD: ${indicators.macd.MACD.toFixed(2)}
-MACD Signal: ${indicators.macd.signal.toFixed(2)}
-MACD Histogram: ${indicators.macd.histogram.toFixed(2)}
-Bollinger Upper: $${indicators.bollinger.upper.toFixed(2)}
-Bollinger Middle: $${indicators.bollinger.middle.toFixed(2)}
-Bollinger Lower: $${indicators.bollinger.lower.toFixed(2)}
-
-Technical Signal: ${signal.recommendation} (${signal.confidence}% confidence)
-Reasoning: ${signal.reasoning}
-
-Provide a concise market analysis (2-3 sentences) that explains:
-1. Current market momentum
-2. Key technical patterns
-3. Market risk level (Low/Medium/High)
-
-Be direct and evidence-based. Use actual numbers from the data.`;
-
-    const response = await llm.invoke(prompt);
-    const reasoning = typeof response.content === 'string' 
-      ? response.content 
-      : JSON.stringify(response.content);
+    // Build detailed reasoning from model signals
+    const reasoning = buildReasoning(signal);
     
     // 6. Build market report
     const marketReport: AgentReport = {
       role: 'market',
-      recommendation: signal.recommendation === 'BUY' ? 'APPROVE' : 
-                     signal.recommendation === 'SELL' ? 'REJECT' : 'INVESTIGATE',
+      recommendation: signal.action === 'BUY' ? 'APPROVE' : 
+                     signal.action === 'SELL' ? 'REJECT' : 'INVESTIGATE',
       confidence: signal.confidence,
       riskScore: calculateMarketRisk(indicators, signal),
       reasoning,
@@ -122,12 +93,19 @@ Be direct and evidence-based. Use actual numbers from the data.`;
       timestamp: new Date().toISOString()
     };
     
-    console.log(`🔵 Market Agent: ${marketReport.recommendation} (${marketReport.confidence}% confidence)`);
+    console.log(`🔵 Market Agent: ${marketReport.recommendation} (${marketReport.confidence}% confidence, ${signal.trend} trend)`);
     
     return {
       currentPrice,
       priceHistory,
-      technicalSignal: signal,
+      technicalSignal: {
+        recommendation: signal.action,
+        confidence: signal.confidence,
+        reasoning: signal.signals.map(s => `${s.indicator}: ${s.signal}`).join(', '),
+        rsi: indicators.rsi,
+        macd: indicators.macd,
+        bollinger: indicators.bollinger
+      },
       marketReport,
       errors
     };
@@ -149,7 +127,7 @@ Be direct and evidence-based. Use actual numbers from the data.`;
  */
 function calculateMarketRisk(
   indicators: TechnicalAnalysis,
-  signal: ReturnType<typeof generateTradingSignal>
+  signal: ReturnType<MarketModel['predict']>
 ): number {
   let risk = 50; // Start neutral
   
@@ -161,10 +139,43 @@ function calculateMarketRisk(
   const macdDiv = Math.abs(indicators.macd.MACD - indicators.macd.signal);
   if (macdDiv > 10) risk += 10;
   
+  // High volatility increases risk
+  if (signal.volatility > 60) risk += 15;
+  
   // Low confidence increases risk
   if (signal.confidence < 50) risk += 20;
   
   return Math.min(100, Math.max(0, risk));
+}
+
+/**
+ * Build detailed reasoning from model signals
+ */
+function buildReasoning(
+  signal: ReturnType<MarketModel['predict']>
+): string {
+  const parts: string[] = [];
+  
+  // Trend analysis
+  parts.push(`Market Trend: ${signal.trend} (momentum: ${signal.momentum > 0 ? '+' : ''}${signal.momentum.toFixed(0)})`);
+  
+  // Key indicators
+  const topSignals = signal.signals
+    .sort((a, b) => (b.weight * b.confidence) - (a.weight * a.confidence))
+    .slice(0, 3);
+  
+  parts.push(`Top Signals: ${topSignals.map(s => 
+    `${s.indicator} ${s.signal} (${s.confidence.toFixed(0)}%)`
+  ).join(', ')}`);
+  
+  // Risk assessment
+  const riskLevel = signal.volatility > 60 ? 'HIGH' : signal.volatility > 30 ? 'MEDIUM' : 'LOW';
+  parts.push(`Volatility: ${signal.volatility.toFixed(0)}/100 (${riskLevel} risk)`);
+  
+  // Action recommendation
+  parts.push(`Recommendation: ${signal.action} with ${signal.confidence}% confidence`);
+  
+  return parts.join('. ');
 }
 
 /**

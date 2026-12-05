@@ -1,14 +1,15 @@
 /**
  * Security Agent - Analyzes contract security and vulnerabilities
  * 
- * Uses:
+ * Uses SPECIALIZED SECURITY MODEL (not generic GPT-4):
  * - Etherscan contract verification check
- * - GPT-4 for security reasoning
+ * - Pattern-based risk scoring engine
+ * - Historical exploit pattern matching
  */
 
-import { ChatOpenAI } from '@langchain/openai';
 import type { InvestigationState, AgentReport, AgentEvidence } from './types';
 import { analyzeContract } from '../tools/contract-tools';
+import { SecurityModel, type ContractData } from '../models/security-model';
 
 /**
  * Security agent node - analyzes contract security
@@ -51,52 +52,47 @@ export async function securityAgentNode(state: InvestigationState): Promise<Part
       }
     }
     
-    // 2. Use GPT-4 to assess security risk
-    const llm = new ChatOpenAI({
-      modelName: 'gpt-4',
-      temperature: 0.2, // Lower temperature for security analysis
-      openAIApiKey: process.env.OPENAI_API_KEY
+    // 2. Use SPECIALIZED SECURITY MODEL (not GPT-4)
+    const model = new SecurityModel();
+    const contractData: ContractData = {
+      isVerified: contractAnalysis.isVerified,
+      compiler: contractAnalysis.compilerVersion,
+      sourceCode: undefined, // Would need full source from Etherscan API
+      abi: undefined,
+      contractAge: undefined, // Would need deployment timestamp
+      transactionCount: undefined // Would need tx count from Etherscan
+    };
+    
+    const riskScore = model.predict(contractData);
+    
+    // Add risk factors to evidence
+    riskScore.riskFactors.forEach(factor => {
+      if (factor.detected) {
+        evidence.push({
+          type: 'contract',
+          value: `${factor.severity}: ${factor.description}`,
+          source: 'Security Model',
+          observedAt: new Date().toISOString()
+        });
+      }
     });
     
-    const verificationStatus = contractAnalysis.success 
-      ? (contractAnalysis.isVerified ? 'VERIFIED' : 'UNVERIFIED')
-      : 'UNKNOWN';
+    // Build reasoning from model output
+    const reasoning = buildSecurityReasoning(riskScore, contractAnalysis);
     
-    const prompt = `You are a smart contract security analyst. Analyze the security of this token:
-
-Token Address: ${state.tokenAddress}
-Chain ID: ${state.chainId}
-Contract Verification: ${verificationStatus}
-${contractAnalysis.compilerVersion ? `Compiler: ${contractAnalysis.compilerVersion}` : ''}
-${contractAnalysis.warnings.length > 0 ? `Warnings: ${contractAnalysis.warnings.join(', ')}` : ''}
-
-Provide a concise security assessment (2-3 sentences):
-1. Contract verification status and what it means
-2. Key security risks or concerns
-3. Overall security rating (Low Risk / Medium Risk / High Risk / Critical Risk)
-
-Be direct and conservative. If verification is unavailable, note that as a limitation.`;
-
-    const response = await llm.invoke(prompt);
-    const reasoning = typeof response.content === 'string' 
-      ? response.content 
-      : JSON.stringify(response.content);
-    
-    // 3. Calculate security risk score
-    const riskScore = calculateSecurityRisk(contractAnalysis, verificationStatus);
-    
-    // 4. Build security report
+    // 3. Build security report
     const securityReport: AgentReport = {
       role: 'security',
-      recommendation: riskScore < 40 ? 'APPROVE' : riskScore < 70 ? 'INVESTIGATE' : 'REJECT',
-      confidence: contractAnalysis.success ? 80 : 50, // Lower confidence if we can't verify
-      riskScore,
+      recommendation: riskScore.recommendation === 'SAFE' ? 'APPROVE' : 
+                     riskScore.recommendation === 'DANGER' ? 'REJECT' : 'INVESTIGATE',
+      confidence: riskScore.confidence,
+      riskScore: riskScore.overallRisk,
       reasoning,
       evidence,
       timestamp: new Date().toISOString()
     };
     
-    console.log(`🟡 Security Agent: ${securityReport.recommendation} (risk: ${riskScore}/100)`);
+    console.log(`🟡 Security Agent: ${securityReport.recommendation} (risk: ${riskScore.overallRisk}/100, ${riskScore.recommendation})`);
     
     return {
       contractVerified: contractAnalysis.isVerified,
@@ -118,30 +114,36 @@ Be direct and conservative. If verification is unavailable, note that as a limit
 }
 
 /**
- * Calculate security risk score (0-100, higher = riskier)
+ * Build detailed security reasoning from model output
  */
-function calculateSecurityRisk(
-  analysis: Awaited<ReturnType<typeof analyzeContract>>,
-  verificationStatus: string
-): number {
-  let risk = 30; // Start with low-moderate risk
+function buildSecurityReasoning(
+  riskScore: ReturnType<SecurityModel['predict']>,
+  contractAnalysis: Awaited<ReturnType<typeof analyzeContract>>
+): string {
+  const parts: string[] = [];
   
   // Verification status
-  if (verificationStatus === 'UNVERIFIED') {
-    risk += 40; // Major risk flag
-  } else if (verificationStatus === 'UNKNOWN') {
-    risk += 20; // Can't verify, moderate risk
+  if (contractAnalysis.isVerified) {
+    parts.push('Contract source code verified on Etherscan');
+  } else {
+    parts.push('⚠️ Contract NOT verified - cannot audit source code');
   }
   
-  // Warnings
-  risk += analysis.warnings.length * 10;
+  // Risk assessment
+  parts.push(`Overall Security: ${riskScore.recommendation} (risk score: ${riskScore.overallRisk}/100)`);
   
-  // Optimization disabled can be a red flag
-  if (analysis.isOptimized === false) {
-    risk += 10;
+  // Critical issues
+  const criticalIssues = riskScore.riskFactors.filter(r => r.severity === 'CRITICAL' && r.detected);
+  if (criticalIssues.length > 0) {
+    parts.push(`CRITICAL ISSUES: ${criticalIssues.map(r => r.description).join('; ')}`);
   }
   
-  return Math.min(100, Math.max(0, risk));
+  // Safety checks passed
+  const passedChecks = riskScore.safetyChecks.filter(c => c.passed && c.importance === 'CRITICAL').length;
+  const totalCriticalChecks = riskScore.safetyChecks.filter(c => c.importance === 'CRITICAL').length;
+  parts.push(`Passed ${passedChecks}/${totalCriticalChecks} critical safety checks`);
+  
+  return parts.join('. ');
 }
 
 /**

@@ -1,13 +1,13 @@
 /**
  * Foundation Test Script
- * Tests all data sources with real APIs
- * Run with: npx tsx src/modules/ai/test-foundation.ts
+ * Legacy exploratory script with real providers AND test-only stubs; not live acceptance evidence
+ * Run with: npx tsx tests/manual/legacy-foundation.ts
  */
 
-import { fetchPrice, fetchPriceHistory, calculateVolatility } from './tools/price-tools';
-import { calculateIndicators } from './analysis/indicators';
-import { getContractInfo, analyzeContractSecurity } from './tools/contract-tools';
-import { findPoolBySymbols, analyzeLiquidity } from './tools/dex-tools';
+import { fetchPrice, fetchPriceHistory, calculateVolatility } from '@/modules/ai/tools/price-tools';
+import { calculateIndicators } from '@/modules/ai/analysis/indicators';
+import { getContractInfo, analyzeContractSecurity } from '@/modules/ai/tools/contract-tools';
+import { findPoolBySymbols, analyzeLiquidity } from '@/modules/ai/tools/dex-tools';
 
 async function testPriceData() {
   console.log('\n=== Testing Price Data Sources ===\n');
@@ -118,8 +118,8 @@ async function testDEXLiquidity() {
 async function testStubServices() {
   console.log('\n=== Testing Stub Services ===\n');
   
-  const { stubENSService } = await import('./stubs/ens-stub');
-  const { stubWeb3Service } = await import('./stubs/web3-stub');
+  const { stubENSService } = await import('../fixtures/legacy-providers/ens-stub');
+  const { stubWeb3Service } = await import('../fixtures/legacy-providers/web3-stub');
   
   try {
     console.log('Testing ENS stub...');
@@ -190,6 +190,7 @@ async function runAllTests() {
 
 // Run tests if executed directly
 if (require.main === module) {
+  if (process.env.AURA_RUN_LEGACY_SMOKE !== "true") throw new Error("Legacy exploratory script disabled; not acceptance evidence");
   runAllTests();
 }
 

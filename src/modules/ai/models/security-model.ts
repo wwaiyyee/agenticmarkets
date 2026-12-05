@@ -34,6 +34,13 @@ export interface ContractData {
   abi?: string;
   contractAge?: number; // days since deployment
   transactionCount?: number;
+  holderConcentration?: {
+    topHolderPercent: number;
+    top10Percent: number;
+    totalHolders: number;
+  };
+  liquidityLocked?: boolean;
+  hasMaxTransaction?: boolean;
 }
 
 /**
@@ -48,7 +55,11 @@ export class SecurityModel {
     recentDeployment: 25,    // Medium - no track record
     lowActivity: 15,         // Low - possible honeypot
     suspiciousFunctions: 50, // High - dangerous patterns
-    proxy: 20                // Medium - upgrade risk
+    proxy: 20,               // Medium - upgrade risk
+    highConcentration: 40,   // High - whale control
+    extremeConcentration: 60,// Critical - single owner
+    noLiquidityLock: 25,     // Medium - rug pull risk
+    maxTransaction: 15       // Low - trading restrictions
   };
 
   // Known dangerous patterns (from real exploit analysis)
@@ -149,6 +160,42 @@ export class SecurityModel {
     if (contract.compiler) {
       const compilerCheck = this.checkCompiler(contract.compiler);
       safetyChecks.push(compilerCheck);
+    }
+
+    // 6. Holder Concentration Check (NEW - Whale Detection)
+    if (contract.holderConcentration) {
+      const concentrationResult = this.checkHolderConcentration(contract.holderConcentration);
+      safetyChecks.push(...concentrationResult.checks);
+      riskFactors.push(...concentrationResult.risks);
+      overallRisk += concentrationResult.totalRisk;
+    }
+
+    // 7. Liquidity Lock Check (NEW - Rug Pull Prevention)
+    if (contract.liquidityLocked !== undefined) {
+      const liquidityCheck = this.checkLiquidityLock(contract.liquidityLocked);
+      safetyChecks.push(liquidityCheck);
+      if (!liquidityCheck.passed) {
+        riskFactors.push({
+          category: 'FUNCTIONALITY',
+          severity: 'MEDIUM',
+          description: 'Liquidity is not locked - possible rug pull risk',
+          impact: this.riskWeights.noLiquidityLock,
+          detected: true
+        });
+        overallRisk += this.riskWeights.noLiquidityLock;
+      }
+    }
+
+    // 8. Max Transaction Limit Check (NEW - Trading Restriction)
+    if (contract.hasMaxTransaction) {
+      riskFactors.push({
+        category: 'FUNCTIONALITY',
+        severity: 'LOW',
+        description: 'Contract has max transaction limits',
+        impact: this.riskWeights.maxTransaction,
+        detected: true
+      });
+      overallRisk += this.riskWeights.maxTransaction;
     }
 
     // Cap risk at 100
@@ -291,7 +338,102 @@ export class SecurityModel {
     if (contract.sourceCode) confidence += 20;
     if (contract.contractAge !== undefined) confidence += 10;
     if (contract.transactionCount !== undefined) confidence += 10;
+    if (contract.holderConcentration) confidence += 15;
+    if (contract.liquidityLocked !== undefined) confidence += 5;
 
     return Math.min(100, confidence);
+  }
+
+  /**
+   * NEW: Check holder concentration for whale/centralization risk
+   */
+  private checkHolderConcentration(concentration: {
+    topHolderPercent: number;
+    top10Percent: number;
+    totalHolders: number;
+  }): {
+    risks: RiskFactor[];
+    checks: SafetyCheck[];
+    totalRisk: number;
+  } {
+    const risks: RiskFactor[] = [];
+    const checks: SafetyCheck[] = [];
+    let totalRisk = 0;
+
+    // Check if single wallet owns too much (>50% = extreme centralization)
+    if (concentration.topHolderPercent > 50) {
+      risks.push({
+        category: 'DEPLOYMENT',
+        severity: 'CRITICAL',
+        description: `Top holder owns ${concentration.topHolderPercent.toFixed(1)}% - extreme centralization risk`,
+        impact: this.riskWeights.extremeConcentration,
+        detected: true
+      });
+      totalRisk += this.riskWeights.extremeConcentration;
+    } else if (concentration.topHolderPercent > 20) {
+      risks.push({
+        category: 'DEPLOYMENT',
+        severity: 'HIGH',
+        description: `Top holder owns ${concentration.topHolderPercent.toFixed(1)}% - whale control risk`,
+        impact: this.riskWeights.highConcentration,
+        detected: true
+      });
+      totalRisk += this.riskWeights.highConcentration;
+    }
+
+    checks.push({
+      check: 'No Whale Control (Top Holder < 20%)',
+      passed: concentration.topHolderPercent <= 20,
+      importance: 'HIGH'
+    });
+
+    // Check if top 10 holders own too much (>80% = oligarchy)
+    if (concentration.top10Percent > 80) {
+      risks.push({
+        category: 'DEPLOYMENT',
+        severity: 'HIGH',
+        description: `Top 10 holders own ${concentration.top10Percent.toFixed(1)}% - oligarchy risk`,
+        impact: 20,
+        detected: true
+      });
+      totalRisk += 20;
+    }
+
+    checks.push({
+      check: 'Distributed Ownership (Top 10 < 80%)',
+      passed: concentration.top10Percent <= 80,
+      importance: 'MEDIUM'
+    });
+
+    // Check total holder count (too few = not widely distributed)
+    if (concentration.totalHolders < 100) {
+      risks.push({
+        category: 'DEPLOYMENT',
+        severity: 'MEDIUM',
+        description: `Only ${concentration.totalHolders} holders - limited distribution`,
+        impact: 10,
+        detected: true
+      });
+      totalRisk += 10;
+    }
+
+    checks.push({
+      check: 'Wide Distribution (100+ Holders)',
+      passed: concentration.totalHolders >= 100,
+      importance: 'LOW'
+    });
+
+    return { risks, checks, totalRisk };
+  }
+
+  /**
+   * NEW: Check if liquidity is locked (prevents rug pulls)
+   */
+  private checkLiquidityLock(isLocked: boolean): SafetyCheck {
+    return {
+      check: 'Liquidity Locked',
+      passed: isLocked,
+      importance: 'HIGH'
+    };
   }
 }

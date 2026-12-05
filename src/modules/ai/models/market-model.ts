@@ -14,6 +14,9 @@ export interface MarketSignal {
   momentum: number; // -100 to 100
   volatility: number; // 0-100
   trend: 'BULLISH' | 'BEARISH' | 'NEUTRAL';
+  volumeConfirmed: boolean; // NEW: Is price move backed by volume?
+  dataQuality: 'HIGH' | 'MEDIUM' | 'LOW'; // NEW: Data freshness/reliability
+  warnings: string[]; // NEW: Specific warnings
 }
 
 export interface SignalComponent {
@@ -48,8 +51,17 @@ export class MarketModel {
 
   /**
    * Generate market signal from technical analysis
+   * @param indicators Technical analysis results
+   * @param currentPrice Current market price
+   * @param volume24h Optional 24h volume for validation
+   * @param priceHistory Optional price history for trend analysis
    */
-  predict(indicators: TechnicalAnalysis, currentPrice: number): MarketSignal {
+  predict(
+    indicators: TechnicalAnalysis, 
+    currentPrice: number,
+    volume24h?: number,
+    priceHistory?: number[]
+  ): MarketSignal {
     const signals: SignalComponent[] = [];
 
     // 1. RSI Signal (Mean Reversion Strategy)
@@ -105,13 +117,42 @@ export class MarketModel {
     // Determine trend
     const trend = this.determineTrend(indicators, currentPrice);
 
+    // NEW: Volume validation
+    const volumeConfirmed = this.validateVolume(volume24h, priceHistory);
+    const warnings: string[] = [];
+    
+    if (!volumeConfirmed && volume24h !== undefined) {
+      warnings.push('Low trading volume - price signals may be unreliable');
+      confidence *= 0.8; // Reduce confidence by 20%
+    }
+
+    // NEW: Data quality check
+    const dataQuality = this.assessDataQuality(indicators, priceHistory);
+    
+    if (dataQuality === 'MEDIUM') {
+      confidence *= 0.9;
+      warnings.push('Limited historical data - reduced confidence');
+    } else if (dataQuality === 'LOW') {
+      confidence *= 0.7;
+      warnings.push('Insufficient data for reliable analysis');
+    }
+
+    // NEW: Volatility adjustment (high volatility = less reliable)
+    if (volatility > 50) {
+      confidence *= 0.85;
+      warnings.push(`High volatility (${volatility}) - increased uncertainty`);
+    }
+
     return {
       action,
       confidence: Math.round(confidence),
       signals,
       momentum: Math.round(momentum),
       volatility: Math.round(volatility),
-      trend
+      trend,
+      volumeConfirmed,
+      dataQuality,
+      warnings
     };
   }
 
@@ -268,5 +309,36 @@ export class MarketModel {
     if (bullishSignals >= 2) return 'BULLISH';
     if (bullishSignals === 0) return 'BEARISH';
     return 'NEUTRAL';
+  }
+
+  /**
+   * SMART: Validate volume supports price move
+   */
+  private validateVolume(volume24h?: number, priceHistory?: number[]): boolean {
+    if (!volume24h || !priceHistory || priceHistory.length < 7) return true;
+    const recentPrices = priceHistory.slice(-24);
+    const avgPrice = recentPrices.reduce((a, b) => a + b, 0) / recentPrices.length;
+    const priceVolatility = Math.abs(priceHistory[priceHistory.length - 1] - avgPrice) / avgPrice;
+    if (priceVolatility > 0.05) return volume24h > 10000;
+    return true;
+  }
+
+  /**
+   * SMART: Assess data quality
+   */
+  private assessDataQuality(indicators: TechnicalAnalysis, priceHistory?: number[]): 'HIGH' | 'MEDIUM' | 'LOW' {
+    let quality = 0;
+    if (indicators.rsi > 0) quality += 20;
+    if (indicators.macd.MACD !== 0) quality += 20;
+    if (indicators.bollinger.upper > 0) quality += 20;
+    if (indicators.sma20 > 0) quality += 20;
+    if (indicators.ema50 > 0) quality += 20;
+    if (priceHistory) {
+      if (priceHistory.length >= 168) quality += 20;
+      else if (priceHistory.length >= 72) quality += 10;
+    }
+    if (quality >= 80) return 'HIGH';
+    if (quality >= 50) return 'MEDIUM';
+    return 'LOW';
   }
 }

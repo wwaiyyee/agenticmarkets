@@ -30,6 +30,8 @@ export interface PoolData {
   token0Price?: number;
   token1Price?: number;
   liquidity?: string;
+  tvl7daysAgo?: number; // SMART: Track liquidity trend
+  volumeHistory?: number[]; // SMART: Historical volumes
 }
 
 /**
@@ -111,6 +113,20 @@ export class LiquidityModel {
     } else if (volumeToTvlRatio > 5) {
       slippageRisk += this.slippageWeights.highVolatility;
       warnings.push('Extremely high volume/TVL ratio (high volatility)');
+    }
+
+    // SMART: Check liquidity trend (rug pull detection)
+    const liquidityTrend = this.checkLiquidityTrend(pool);
+    if (liquidityTrend.isDraining) {
+      slippageRisk += 30;
+      warnings.push(`WARNING: Liquidity draining ${liquidityTrend.changePercent.toFixed(1)}% in 7 days - possible rug pull!`);
+    }
+
+    // SMART: Check volume health
+    const volumeHealth = this.checkVolumeHealth(pool);
+    if (!volumeHealth.isHealthy) {
+      slippageRisk += 15;
+      warnings.push(`Volume ${volumeHealth.trend} - interest fading`);
     }
 
     // Cap risk at 100
@@ -235,4 +251,33 @@ export class LiquidityModel {
       recommendation
     };
   }
+
+  /**
+   * SMART: Detect liquidity draining (rug pull warning)
+   */
+  private checkLiquidityTrend(pool: PoolData): { isDraining: boolean; changePercent: number } {
+    if (!pool.tvl7daysAgo || pool.tvl7daysAgo === 0) {
+      return { isDraining: false, changePercent: 0 };
+    }
+    const changePercent = ((pool.tvl - pool.tvl7daysAgo) / pool.tvl7daysAgo) * 100;
+    const isDraining = changePercent < -20; // 20% drop in 7 days = warning
+    return { isDraining, changePercent };
+  }
+
+  /**
+   * SMART: Check if volume is declining (interest fading)
+   */
+  private checkVolumeHealth(pool: PoolData): { isHealthy: boolean; trend: string } {
+    if (!pool.volumeHistory || pool.volumeHistory.length < 7) {
+      return { isHealthy: true, trend: 'UNKNOWN' };
+    }
+    const recentAvg = pool.volumeHistory.slice(-3).reduce((a, b) => a + b, 0) / 3;
+    const olderAvg = pool.volumeHistory.slice(0, 3).reduce((a, b) => a + b, 0) / 3;
+    const change = ((recentAvg - olderAvg) / olderAvg) * 100;
+    
+    if (change < -30) return { isHealthy: false, trend: 'DECLINING' };
+    if (change > 30) return { isHealthy: true, trend: 'GROWING' };
+    return { isHealthy: true, trend: 'STABLE' };
+  }
 }
+

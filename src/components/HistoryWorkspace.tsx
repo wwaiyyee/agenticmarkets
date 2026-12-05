@@ -15,7 +15,7 @@ export function HistoryWorkspace() {
         <div className="history-toolbar"><span>All investigations</span><div className="history-search"><Icon name="search" size={16} /><input aria-label="Search history" placeholder="Search investigations" disabled /></div></div>
         <div className="history-empty">
           <span className="empty-icon"><Icon name="lock" size={28} /></span><h2>Sign in to view your history</h2>
-          <p>{walletReady ? "Your wallet is connected on Hedera Testnet. Signed login and the private history service are not available yet." : "Connect MetaMask on Hedera Testnet first. Signed login and the private history service are not available yet."}</p>
+          <p>{walletReady ? "Your wallet is connected on Hedera Testnet. Signed login and the private history service are not available yet." : "Connect a wallet on Hedera Testnet first. Signed login and the private history service are not available yet."}</p>
           <span className="subtle-badge">Signed login required</span>
         </div>
         <div className="review-note"><Icon name="shield" size={15} />History is loaded only for an authenticated wallet owner.</div>

@@ -11,7 +11,7 @@ it("keeps investigation disabled while allowing an honest local trade draft", ()
   fireEvent.change(amount, { target: { value: "1.25" } });
   expect(amount.value).toBe("1.25");
   expect(screen.getByRole("button", { name: "Investigate trade" }).hasAttribute("disabled")).toBe(true);
-  expect(screen.getByText("Connect MetaMask on Hedera Testnet to begin.")).toBeTruthy();
+  expect(screen.getByText("Connect a wallet on Hedera Testnet to begin.")).toBeTruthy();
   expect(screen.getByText("Not eligible")).toBeTruthy();
   expect(screen.getByText("Not committed")).toBeTruthy();
 });

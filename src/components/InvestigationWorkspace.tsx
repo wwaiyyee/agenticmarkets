@@ -66,7 +66,7 @@ export function InvestigationWorkspace() {
             </div>
             <div className="form-separator" />
             <button type="submit" className="button button-primary investigate-button" disabled aria-describedby="investigate-reason"><Icon name="search" size={17} />Investigate trade</button>
-            <p className="form-help" id="investigate-reason"><Icon name="lock" size={14} />{walletReady ? "Signed login and live investigation services are required." : "Connect MetaMask on Hedera Testnet to begin."}</p>
+            <p className="form-help" id="investigate-reason"><Icon name="lock" size={14} />{walletReady ? "Signed login and live investigation services are required." : "Connect a wallet on Hedera Testnet to begin."}</p>
           </form>
         </section>
         <ReviewPanel />

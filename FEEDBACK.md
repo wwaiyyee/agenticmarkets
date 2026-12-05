@@ -156,3 +156,8 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Browser: observed the RainbowKit account control and then its Connect MetaMask state in the top-right header; desktop screenshot reviewed. User interaction overlapped native automation, so full manual modal/approval acceptance remains NOT RUN by the agent. The seven wallet tests render real RainbowKit dialogs; no RPC/runtime fixture is imported by the app.
 - Contract change: none. Frozen planning files match 22b8716. No signature, transaction, deployment or external message performed.
 - Next: human RainbowKit approval/network review, then the separate signed-login milestone.
+
+### 2026-12-05 — Person 1 (WY scope) — BASE-01 wallet picker refinement
+- Status: IN_PROGRESS. User explicitly requested RainbowKit `getDefaultConfig`, supplied a public WalletConnect project ID, a wallet list rather than a MetaMask-only picker, the label "Connect Wallet", and Hedera Testnet only. This supersedes the prior injected-only/no-project-ID restriction for this connection UI; immutable baseline files remain unchanged.
+- First small change: rename the shared wallet button and related frontend text/tests. Wallet-list configuration follows only after this checkpoint is committed.
+- Contract change: none; no mainnet, signature, transaction or deployment added.

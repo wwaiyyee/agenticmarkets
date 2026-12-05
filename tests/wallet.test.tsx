@@ -73,7 +73,7 @@ afterEach(() => {
 });
 
 async function openMetaMask() {
-  fireEvent.click(await screen.findByRole("button", { name: "Connect MetaMask" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Connect Wallet" }));
   fireEvent.click(await screen.findByTestId("rk-wallet-option-metaMask"));
 }
 
@@ -86,7 +86,7 @@ describe("RainbowKit MetaMask wallet", () => {
 
   it("opens the actual RainbowKit dialog with only MetaMask", async () => {
     mountWallet();
-    fireEvent.click(await screen.findByRole("button", { name: "Connect MetaMask" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Connect Wallet" }));
     expect(await screen.findByRole("dialog")).toBeTruthy();
     expect(await screen.findByTestId("rk-wallet-option-metaMask")).toBeTruthy();
     expect(screen.queryByTestId("rk-wallet-option-walletConnect")).toBeNull();
@@ -107,7 +107,7 @@ describe("RainbowKit MetaMask wallet", () => {
     await waitFor(() => expect(getAccount(config).chainId).toBe(296));
     fireEvent.click(await screen.findByTestId("rk-account-button"));
     fireEvent.click(await screen.findByRole("button", { name: /disconnect/i }));
-    expect(await screen.findByRole("button", { name: "Connect MetaMask" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Connect Wallet" })).toBeTruthy();
     expect(getAccount(config).isConnected).toBe(false);
     expect(provider.request.mock.calls.some(([request]) => request.method === "wallet_switchEthereumChain" && (request.params?.[0] as { chainId: string }).chainId === "0x128")).toBe(true);
   });
@@ -148,6 +148,6 @@ describe("RainbowKit MetaMask wallet", () => {
     act(() => provider.emit("accountsChanged", [secondAccount]));
     await waitFor(() => expect(screen.getByTestId("rk-account-button").textContent).toContain("222"));
     act(() => provider.emit("accountsChanged", []));
-    expect(await screen.findByRole("button", { name: "Connect MetaMask" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Connect Wallet" })).toBeTruthy();
   });
 });

@@ -20,14 +20,14 @@ Status: TODO / IN_PROGRESS / BLOCKED / IN_REVIEW / DONE. DONE requires reviewed 
 
 | Task | Target | Owner | Priority | Status | Evidence / blocker |
 |---|---|---|---|---|---|
-| BASE-01 | D1 H0–2 | WY | P0 | IN_PROGRESS | Root npm and wallet foundation; remaining auth/DB/CI acceptance pending. |
+| BASE-01 | D1 H0–2 | WY | P0 | IN_REVIEW | Root npm, RainbowKit wallet, config/MongoDB indexes, nonce/signature auth routes, service factory, health route, and CI frozen-file guard ready; live DB/auth/browser smoke pending env credentials. |
 | SKILL-01 | D1 H0–1 | All (Wendy leads) | P0 | TODO | — |
-| F-01 | D1 H0–2 | WY | P0 | IN_PROGRESS | Wallet/frontend checks recorded below; signed login and other live integrations pending. |
+| F-01 | D1 H0–2 | WY | P0 | IN_PROGRESS | Root build/lint/typecheck/tests pass; live MongoDB, OpenAI, Workflow sleep, and browser wallet login smoke pending credentials. |
 | F-02 | D1 H0–2 | FY | P0 | TODO | — |
 | F-03 | D1 H0–2 | Wendy | P0 | TODO | — |
 | F-04 | D1 H0–2 | Wendy | P0 | TODO | — |
 | F-05 | D1 H1–3 | WY/Wendy | P0 | TODO | — |
-| BASE-02 | D1 H0–2 | All (WY leads) | P0 | TODO | — |
+| BASE-02 | D1 H0–2 | All (WY leads) | P0 | IN_REVIEW | `src/shared/` Zod schemas, TS types, RFC 8785 canonical commitment helper, `AIService`/`ENSService`/`Web3Service` interfaces, `tests/fixtures/contracts.ts`, `docs/interfaces.md`, and contract tests ready for P2/P3 review. |
 | ENS-01 | D1 H1–3 | FY | P0 | TODO | — |
 | ENS-02 | D1 H2–5 | FY | P0 | TODO | — |
 | ENS-03 | D1 H3–6 | FY | P0 | TODO | — |
@@ -187,3 +187,13 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Tests run and results: `npm run lint` PASS; `npm run typecheck` PASS; `npm test` PASS (4 files, 13 tests); clean `npm run build` PASS.
 - Contract change: none. Frozen baseline files match `22b8716`.
 - Next task: restart local dev/preview server if an older process is running, verify `<ConnectButton />` in the browser, then proceed to signed login.
+
+### 2026-12-05 — Person 1 (WY scope) — BASE-01 & BASE-02 foundation complete (IN_REVIEW)
+- Status: IN_REVIEW for `BASE-01` and `BASE-02` on `wy`.
+- Delivered / files:
+  - `BASE-02`: `src/shared/canonical.ts`, `src/shared/schemas.ts`, `src/shared/types.ts`, `src/shared/interfaces.ts`, `tests/fixtures/contracts.ts`, `tests/contracts/shared-contracts.test.ts`, `docs/interfaces.md`.
+  - `BASE-01`: `src/lib/errors.ts`, `src/lib/config.ts`, `src/lib/mongodb.ts`, `src/lib/auth.ts`, `src/lib/services.ts`, `.env.example`, `src/app/api/auth/{nonce,verify,logout,session}/route.ts`, `src/app/api/health/route.ts`, `tests/unit/{config-mongodb,auth,services}.test.ts`, `docs/feasibility.md`, `.github/workflows/lint.yaml` (adds frozen-file diff check against `22b8716`).
+- Evidence / commits: `3541a2c` (deps), `629331e` (BASE-02 shared contracts), `5a77199` (config + MongoDB), `1879fac` (auth routes + tests), `c29e2b8` (service factory + health route).
+- Tests run and results: `npm run lint`, `npm run typecheck`, `npm test` (8 files, 24 tests), and clean `npm run build` PASS. Live MongoDB, OpenAI, Workflow, and browser wallet login smoke checks remain `NOT RUN` (awaiting runtime env credentials in `.env`).
+- Contract change: initial `BASE-02` contract freeze (`SCHEMA_VERSION = "1.0.0"`) ready for P2/P3 sign-off.
+- Next task: `F-01` live smoke once credentials are configured, P2/P3 review of `BASE-02`, and branching `fy` / `wendy` from shared foundation.

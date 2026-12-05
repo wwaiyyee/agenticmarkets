@@ -10,6 +10,8 @@ npm run dev
 
 Open http://localhost:3000. The application lives in `src/`; root npm scripts own the app. Read the immutable `AGENTS.md` and `IMPLEMENTATION.md` before changes, and use `FEEDBACK.md` for actual status. Set `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` in `.env` to override the configured public WalletConnect project ID.
 
+Development uses `.next-dev/`; production builds and `npm start` use `.next/`. You can run verification builds without overwriting the CSS and JavaScript served by `npm run dev`. Restart any older dev server once after pulling this configuration change.
+
 For signed login and private history, copy `.env.example` to `.env.local` (keep it untracked), configure `MONGODB_URI`, `MONGODB_DATABASE`, a randomly generated `AUTH_SECRET` of at least 32 characters, and `APP_ORIGIN=http://localhost:3000`. Use the exact browser origin, including its port; deployed authentication requires HTTPS. Restart the server after environment changes. The database account must be able to create the documented collections/indexes and read/write auth records. No provider credentials are needed for lint, unit tests or build. Leave both execution flags false.
 
 Connect on Hedera Testnet, open History, and click **Sign in with wallet**. Approve only the login message for your current wallet, this site's domain and chain 296. The browser verifies these bindings before asking for a signature. A verified signature creates an HTTP-only, expiring server session. **Sign out** revokes it; disconnecting while History is mounted also attempts revocation. Server routes must always check the session and filter by its owner; client connection state is never authorization. Missing database/auth configuration produces an unavailable error, not a simulated login.

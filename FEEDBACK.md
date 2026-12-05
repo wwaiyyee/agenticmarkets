@@ -224,3 +224,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: WY supplies F-01 configuration and live wallet/provider evidence; FY handles F-02; Wendy handles SKILL-01/F-03/F-04; WY/Wendy agree F-05. OpenAI/LangGraph/Workflow are not implemented or installed yet, so durable sleep/resume remains NOT RUN for code as well as deployment.
 - Contract change: none. Existing approved RainbowKit multi-wallet/Hedera entry decisions remain unchanged.
 - Next task: complete actual live feasibility and joint review; keep execution disabled and full MVP release NO-GO meanwhile.
+
+### 2026-12-05 — Person 1 (WY scope) — BASE-01 frontend asset repair
+- Status: IN_REVIEW. User requested a simple frontend fix so feature implementation can continue; branch `wy` and clean starting worktree confirmed.
+- Delivered / files: `next.config.ts` isolates development output in `.next-dev/` while production builds/start keep `.next/`; `.gitignore` excludes the development cache; `tsconfig.json` includes development-generated types; `README.md` documents the folders and one-time restart. The existing local dev server detected the configuration change and restarted automatically.
+- Tests run and results: PASS `npm run check` (frozen baseline, lint, strict TypeScript, 13 test files / 46 tests, production build). Before the fix, the home HTML returned 200 while its stylesheet and five JavaScript bundles returned 404. After the fix, all three pages and their linked CSS/JavaScript returned 200 with the development server still running after a production build; application CSS content was checked. No new fixture tests were added for this small configuration fix.
+- Evidence / PR / sanitized references: local preview at http://localhost:3000. Native Chrome initially confirmed the unstyled page and absent wallet control. Final visual/wallet verification NOT RUN to completion because user browser interaction overlapped automation; HTTP asset verification completed independently. No wallet signatures, transactions, deployment or other-site actions were performed.
+- Blocker / owner / next action: frontend asset-loading blocker resolved locally. Refresh the preview to load the repaired assets. Existing provider/contract acceptance blockers remain as recorded above; they do not require further frontend redesign.
+- Contract change: none; no module, API, wallet configuration or frozen baseline changes.
+- Next task: resume the owner-reviewed BASE-02 / AI-01 feature implementation path.

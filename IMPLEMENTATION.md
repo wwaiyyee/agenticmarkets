@@ -28,8 +28,8 @@ Build a single full-stack Next.js application that investigates a proposed DeFi 
 | Owner | Responsibility | Primary paths | GitHub branch |
 |---|---|---|---|
 | WY — Person 1 (experienced) | AI, graph, policy, predictions, evaluation, workflow, shared foundation and integration lead | `src/modules/ai/`, `src/workflows/`, investigation API and result UI | `wy` |
-| FY — Person 2 (beginner) | ENS only: parent/subnames, records, permission isolation, EIP-712 signing and identity verification | `src/modules/ens/`, `scripts/ens/`, agents API and `/agents` | `fy` |
-| Wendy — Person 3 (experienced) | Uniswap and all Hedera: quotes, swap builders, guarded execution, HCS, mirror, commitments, receipts and optional payments | `src/modules/web3/`, `scripts/hedera/`, quote/audit/execution APIs and UI | `wendy` |
+| Wendy — Person 2 (beginner) | ENS only: parent/subnames, records, permission isolation, EIP-712 signing and identity verification | `src/modules/ens/`, `scripts/ens/`, agents API and `/agents` | `wendy` |
+| FY — Person 3 (experienced) | Uniswap and all Hedera: quotes, swap builders, guarded execution, HCS, mirror, commitments, receipts and optional payments | `src/modules/web3/`, `scripts/hedera/`, quote/audit/execution APIs and UI | `fy` |
 | All | Shared contracts, tests, review, documentation and final demo | `src/shared/`, `tests/fixtures/`, `docs/` | `wy`, `fy`, `wendy` via reviewed PRs to `main` |
 
 Branch names refer to actual Git branches on GitHub, not modules. Use exact lowercase names `wy`, `fy`, `wendy`; `main` is the protected integration/release branch. Working assignment assumes the names were listed in Person 1/2/3 order; confirm this at kickoff in `FEEDBACK.md` before writes. If the mapping differs, stop affected work and obtain a replacement baseline from the team outside implementation. Each developer creates or checks out their branch from the same foundation commit, pushes only their own branch and opens small reviewed PRs. WY merges approved PRs to `main`; sync frequently without rewriting shared history. No direct main pushes or force pushes.

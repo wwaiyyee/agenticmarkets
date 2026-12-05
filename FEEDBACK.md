@@ -41,10 +41,10 @@ Status: TODO / IN_PROGRESS / BLOCKED / IN_REVIEW / DONE. DONE requires reviewed 
 | AI-05 | D1 H7–D2 H2 | WY | P0 | TODO | — |
 | AI-06 | D2 H0–4 | WY | P0 | TODO | — |
 | WEB-01 | D1 H2–4 | FY (user-confirmed Web3) | P0 | IN_REVIEW | Live topic `0.0.11750180` + setup message mirror-VERIFIED; application HCS submit client/outbox and replay-safe event storage remain. |
-| WEB-02 | D1 H3–6 | Wendy | P0 | TODO | — |
+| WEB-02 | D1 H3–6 | FY (user-confirmed Web3) | P0 | IN_PROGRESS | Commit/reveal service, MongoDB store and tests done (`d381749`, `bba58ab`); live commitment needs MongoDB, a real signed forecast (ENS) and BASE-02 agreement. |
 | WEB-03 | D1 H5–10 | Wendy | P0 | TODO | — |
-| WEB-04 | D1 H7–D2 H3 | Wendy | P0 | TODO | — |
-| WEB-05 | D1 H5–D2 H4 | Wendy | P0 | TODO | — |
+| WEB-04 | D1 H7–D2 H3 | FY (user-confirmed Web3) | P0 | IN_PROGRESS | Verified Testnet V1 contracts; live read-only quote 1 HBAR -> 55689035 raw SAUCE (`a2d2355`). Swap execution needs a separate funded trading account and authorization. |
+| WEB-05 | D1 H5–D2 H4 | FY (user-confirmed Web3) | P0 | IN_PROGRESS | Autonomous-lane intent guard done (`bac11a6`); atomic budget reservation, receipt verification and user-lane guard remain. |
 | WEB-06 | D2 H2–5 | Wendy | P0 | TODO | — |
 | INT-01 | D1 H8–10 | All (WY leads) | P0 | TODO | — |
 | INT-02 | D2 H4–6 | All | P0 | TODO | — |
@@ -330,3 +330,23 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: FY adds public `HEDERA_TOPIC_ID=0.0.11750180` to `.env.local`. Next: bounded mirror re-check in `--apply`, then application HCS submit client and WEB-02 commitment/reveal.
 - Contract change: none.
 - Next task: WEB-01 application HCS client; WEB-02.
+
+### 2026-12-06 — FY / Web3 — WEB-01 app layer, WEB-02, WEB-04 quote, WEB-05 guard
+- Status: IN_REVIEW for the code below; live acceptance of WEB-02/04/05 remains BLOCKED on the dependencies listed.
+- Delivered / commits (one behavior each):
+  - `628210c` strict canonical public HCS event v1 (`src/modules/web3/hedera/events.ts`): identifiers and digests only, unknown/private fields rejected, single 1024-byte chunk.
+  - `c5c970b` reserve-first HCS publisher (`hedera/publisher.ts`): transaction ID stored before signing; bounded free mirror re-reads; a new paid attempt only when every earlier attempt is provably unable to execute (failed, or unindexed 15 min after its 120 s validity); max 3 attempts; logical event dedupe; earliest consensus wins.
+  - `db803d9` MongoDB `audit_events` store with conditional updates; `d6232ba` SDK submitter: unsigned frozen single-chunk message, 0.05 HBAR cap, one node, no SDK retries, key never logged.
+  - `d381749` WEB-02 commitment service (`src/modules/web3/commitment.ts`): private signed forecast + random 32-byte salt persisted before publishing only the commitment hash; LIVE provenance required; deadline/observation ordering; resume reuses the stored salt; late consensus becomes INVALID (`LATE_COMMIT`), never backdated; reveal only after `observationEnd`, recomputes the hash and re-checks the exact HCS message; `signatureValid` stays null for P1's ENS check, so a passing reveal is PENDING. `bba58ab` MongoDB `predictions` store with immutable payload/salt/hash.
+  - `6585755` / `9805eba` `src/modules/web3/service.ts`: Web3Service with live commit/reveal/decision/evaluation anchoring and Hedera quotes from a separate trading account. Uniswap quote and both swap lanes still throw ServiceUnavailableError. Not wired into `src/lib/services.ts` (P1-owned factory).
+  - `a2d2355` SaucerSwap V1 Testnet quote (`src/modules/web3/saucerswap/`): verified allowlist (router 0.0.19264, factory 0.0.9959, WHBAR 0.0.15058, SAUCE 0.0.1183558), HBAR input only, router output must agree with constant-product reserve math within 50 bps or fail closed.
+  - `bac11a6` autonomous-lane guard (`src/modules/web3/guard.ts`): flags, kill switch, trading actor/recipient, router/token allowlists, 5 HBAR/100 bps caps, expiry, stored LIVE quote match (minOut never relaxed), verified DECISION_FINALIZED audit digest.
+- Tests run and results: PASS full suite 268 tests across 28 files (+1 opt-in live test skipped by default); PASS strict typecheck; PASS eslint on src, tests and scripts. Node 22.23.4. Build/dev NOT RUN (frozen-file regeneration issue unchanged).
+- Live evidence (read-only, free): mirror shows all five documented SaucerSwap Testnet contracts present, not deleted, with bytecode; WHBAR 8 decimals, SAUCE 6 decimals. Pair `0.0.2656382` reserves 7617960132954 WHBAR / 4255189622689 SAUCE (raw). `AURA_LIVE=1` quote test PASS: 1 HBAR -> expectedOut 55689035, minOut 55132144 (100 bps), priceImpactBps 0, routeDigest `f18b8c02d88f20c345f936d86ed09ef3bf341a1a497d89815f1ca72750c209a2`. No application HCS event was published live: there is no smoke event type and a dummy audit event would be fake evidence; the first real event belongs to INT-01.
+- Contract notes for BASE-02 review (no shared schema changed):
+  1. `CommitmentReceipt` requires sequence/consensus even in state SUBMITTED, which are unknown while pending. Web3 throws `CommitmentError("PENDING")` / `AuditPendingError` instead of returning an unverified receipt.
+  2. `decisionHash` = lowercase SHA-256 of RFC 8785 canonical `PolicyDecision`; the DECISION_FINALIZED digest uses the same, and the guard requires equality. `auditProofRef` = HCS logical event ID (e.g. `decision-finalized:<investigationId>`).
+  3. `predictionHash` in fixtures is an arbitrary constant; its definition is P1/P2's. Web3 commits the whole signed envelope plus salt and does not depend on it.
+  4. For Hedera quotes, `SwapQuote.actor` is the separate trading account ID.
+- Blocker / owner / next action: (a) FY: add public `HEDERA_TOPIC_ID=0.0.11750180`, create and fund a separate trading account (`HEDERA_AGENT_ACCOUNT_ID`/`_PRIVATE_KEY`, ECDSA, a few HBAR), MongoDB URI, Sepolia RPC and Uniswap API key; (b) WY: wire `createHederaWeb3Service` into the service factory and agree the contract notes; (c) Wendy: ENS signing for real forecasts.
+- Next task: atomic daily budget reservation and SaucerSwap swap builder/receipt verification (needs trading account), then Uniswap quote (needs API key).

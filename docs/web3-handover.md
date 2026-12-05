@@ -19,7 +19,12 @@ Updated 2026-12-06, Asia/Kuala_Lumpur. This is a continuation guide, not a compl
 | `f195678` | `scripts/hedera/preflight.mjs`, 29 tests, staged plan | Public Testnet RPC/mirror/account connectivity verified. No signing. |
 | `fcf2f57` | `scripts/hedera/verify-signer.mjs`, 15 tests | Local ECDSA public-key derivation/current-key comparison. Live result is a matching **hollow account alias**, not a completed native account. |
 | `7b65ce3` | Approved compatible SDK/wallet dependency graph | SDK 2.91.0, wagmi 2.19.5, RainbowKit 2.2.11; clean npm ci and original 90 tests passed on Node 22. |
-| `72e3f65` | `src/modules/web3/hedera/mirror.ts`, 29 tests | Exact HCS transaction/message verification implemented; fixture tested, not yet exercised with an AURA live HCS message. |
+| `72e3f65` | `src/modules/web3/hedera/mirror.ts`, 29 tests | Exact HCS transaction/message verification; exercised live by the setup message (VERIFIED). |
+| `628210c`–`d6232ba` | `hedera/events.ts`, `publisher.ts`, `audit-store.ts`, `submitter.ts` | Application HCS outbox: canonical public events, reserve-before-sign, bounded mirror re-reads, provably-dead-only retries, MongoDB store, capped SDK submitter. Unit tested; no live app event yet (first real one is INT-01). |
+| `d381749`, `bba58ab` | `src/modules/web3/commitment.ts`, `prediction-store.ts` | WEB-02 commit/reveal with private salt, timing, tamper and resume rules. Needs MongoDB + real signed forecast for live proof. |
+| `6585755`, `9805eba` | `src/modules/web3/service.ts` | `createHederaWeb3Service(...)` implements Web3Service HCS lanes and Hedera quotes; swaps/Uniswap fail closed. Not wired into `src/lib/services.ts` (P1). |
+| `a2d2355` | `src/modules/web3/saucerswap/` | Verified Testnet allowlist; live read-only quote PASS (`AURA_LIVE=1 npx vitest run tests/live`). |
+| `bac11a6` | `src/modules/web3/guard.ts` | Autonomous-lane intent guard (caps, allowlists, quote and audit binding). |
 
 The existing application foundation contains wallet/auth/config/database/history/service contracts. AI, ENS and full Web3 service implementations are not complete. The new mirror module is not connected to routes, UI or the service factory. **Hedera is partially initialized for diagnostics and SDK development; the application's end-to-end Hedera integration is not operational yet.**
 
@@ -114,6 +119,15 @@ Immediate next step is authorization, then actual live proof. The implementation
 5. Test crash gaps, repeat invocation, unknown response, fee caps and wrong account/network. SDK methods verified to exist include `setMaxAttempts`, `setRegenerateTransactionId(false)`, `setMaxTransactionFee`, `setMaxChunks(1)`, `setRequestTimeout`, and transaction serialization. Verify how each behaves in the actual builder. Receipt queries are free; do not accidentally switch to paid record/topic queries.
 6. Commit this coherent change. Then present FY the exact payer, operations, permission effects, fee caps and hollow-account completion effect, and ask for explicit paid-action authorization. **No concrete amount has been approved yet.**
 7. After authorization, submit within caps, reconcile receipts, verify restricted topic configuration and exact message with the new mirror verifier. Recheck account current key after completion. Record only sanitized real topic/transaction/sequence/timestamp/fee references. Missing mirror indexing is pending, not success. Commit evidence; retain IN_REVIEW until human acceptance.
+
+## Current next steps (after 2026-12-06 build session)
+
+WEB-01 live setup is VERIFIED and the HCS application layer, WEB-02 service, SaucerSwap quote and agent guard are committed (see FEEDBACK entry "WEB-01 app layer, WEB-02, WEB-04 quote, WEB-05 guard", including four BASE-02 contract notes). Remaining Web3 work, in order:
+
+1. Atomic daily budget reservation (fee-inclusive, UTC day, 20 HBAR) and execution record for the agent lane. Needs a storage decision: `src/lib/mongodb.ts` (shared) has no budget collection; coordinate with WY before adding one.
+2. SaucerSwap swap builder (`swapExactETHForTokens`-style call through RouterV3 with HBAR value, token association check for SAUCE on the trading account), receipt verification against intent (sender, router, actual SAUCE received), reconciliation of unknown submissions. **Blocked** on a separate funded trading account and a specific live-swap authorization from FY.
+3. Uniswap Sepolia quote and user-signed action builder plus user-lane guard. **Blocked** on `UNISWAP_API_KEY` and `SEPOLIA_RPC_URL`.
+4. Quote/audit/execution API routes and UI (WEB-06) once WY wires the service factory and MongoDB is configured.
 
 ## Remaining stages after that checkpoint
 

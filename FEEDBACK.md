@@ -25,7 +25,7 @@ Status: TODO / IN_PROGRESS / BLOCKED / IN_REVIEW / DONE. DONE requires reviewed 
 | F-01 | D1 H0–2 | WY | P0 | BLOCKED | Local credentials absent; real MongoDB/OpenAI/Workflow/browser signing smoke NOT RUN. Workflow/OpenAI stack still needs implementation. |
 | F-02 | D1 H0–2 | FY | P0 | TODO | — |
 | F-03 | D1 H0–2 | Wendy | P0 | TODO | — |
-| F-04 | D1 H0–2 | Wendy | P0 | TODO | — |
+| F-04 | D1 H0–2 | FY (user-confirmed Web3) | P0 | BLOCKED | Stage 1 public testnet connectivity/account reads verified; fresh dedicated signer, authorized HCS proof and SaucerSwap feasibility remain pending. See docs/hedera-stages.md. |
 | F-05 | D1 H1–3 | WY/Wendy | P0 | TODO | — |
 | BASE-02 | D1 H0–2 | All (WY leads) | P0 | BLOCKED | Draft shapes/fixtures exist; public invariants and WY/FY/Wendy approval remain outstanding. See docs/interfaces.md before treating contracts as frozen. |
 | ENS-01 | D1 H1–3 | FY | P0 | TODO | — |
@@ -242,3 +242,14 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: P1 reviews root configuration and dependency compatibility. AGENTS.md and IMPLEMENTATION.md disagree on FY/Wendy ownership; no role-dependent module work attempted or mapping inferred.
 - Contract change: none; no transactions, deployment or live provider verification.
 - Next task: repair/review wallet dependency upgrade and resolve baseline drift before full verification.
+
+### 2026-12-06 — FY (user-confirmed Web3/Hedera owner) — F-04 stage 1
+- Status: IN_REVIEW for read-only preflight implementation; F-04 remains BLOCKED for a fresh dedicated project signer, authorized HCS proof and SaucerSwap feasibility.
+- Ownership / plan: user explicitly confirmed FY owns Web3/Hedera on `fy` and requested incremental stages with checkpoint reporting. This supersedes the conflicting FY/ENS assignment for this work; other contributors' assignments are not inferred. Frozen baselines were not edited. The staged plan and acceptance gates are in `docs/hedera-stages.md`.
+- Delivered / files: `scripts/hedera/preflight.mjs`, `tests/unit/hedera-preflight.test.ts`, `docs/hedera-stages.md`. Testnet-only public RPC/mirror probes, account existence/deletion/balance validation, credential-presence-only reporting, separate account check, execution-off requirement, bounded requests without redirects/retries and sanitized errors. No new dependency, service-interface, signer or runtime application changes.
+- Tests run and results: PASS 29 focused preflight tests; PASS root lint, explicit script/test lint, strict project typecheck, and separate JavaScript checkJs validation. Full suite FAIL: 72 PASS / 3 existing wallet tests FAIL (same failures as before this stage). Independent read-only review found contradictory RPC result/error acceptance; fixed and regression-tested before commit. npm ci/build/dev NOT RUN: existing dependency edits and Next agent-file generation/frozen-baseline drift remain unresolved. Supported Node 22 execution NOT RUN; available shell is Node 24.13.0/npm 11.21.3.
+- Evidence / sanitized references: public Testnet RPC returned chain 296; mirror supply schema passed. User-provided public EVM address resolved to `0.0.11749638`, deleted=false, mirror balance `51000000000` tinybars at `1796494215.348925244`. `HEDERA_ACCOUNT_ID=0.0.11749638 node scripts/hedera/preflight.mjs` passed public connectivity/account checks and exited 1/BLOCKED for missing private key, as intended. No key was supplied to this command. Initial sandbox network access failed; authorized public read-only retry succeeded.
+- Blocker / owner / next action: the key shared in chat was not stored, used or repeated; FY should replace it and configure a fresh dedicated project audit account privately in `.env.local`. This public account lookup does not select a user's wallet as the backend signer. HCS submission, key ownership/permissions and trading signer verification remain NOT RUN. P1 owns existing wallet dependency/startup/baseline repair; shared BASE-02 acceptance remains pending.
+- Skills: installed HCS and Hiero CLI instructions inspected; official endpoint/response documentation verified. No fresh skills install or CLI installation performed; SKILL-01 discovery is not SDK evidence.
+- Contract change: none. No signing, paid requests, transactions, permissions changes, deployment or execution enablement.
+- Next task: after private signer setup, stage 2 starts with version-matched SDK/key-account verification, then a separately authorized capped restricted-topic/message operation and exact mirror proof. Do not skip to swaps.

@@ -25,7 +25,7 @@ Status: TODO / IN_PROGRESS / BLOCKED / IN_REVIEW / DONE. DONE requires reviewed 
 | F-01 | D1 H0–2 | WY | P0 | BLOCKED | Local credentials absent; real MongoDB/OpenAI/Workflow/browser signing smoke NOT RUN. Workflow/OpenAI stack still needs implementation. |
 | F-02 | D1 H0–2 | FY | P0 | TODO | — |
 | F-03 | D1 H0–2 | Wendy | P0 | TODO | — |
-| F-04 | D1 H0–2 | FY (user-confirmed Web3) | P0 | BLOCKED | Stage 1 public testnet connectivity/account reads verified; fresh dedicated signer, authorized HCS proof and SaucerSwap feasibility remain pending. See docs/hedera-stages.md. |
+| F-04 | D1 H0–2 | FY (user-confirmed Web3) | P0 | IN_PROGRESS | HCS half verified live: restricted topic `0.0.11750180` and setup message seq 1 mirror-VERIFIED (see 2026-12-06 WEB-01 live entry). Separate trading signer and SaucerSwap feasibility remain pending. |
 | F-05 | D1 H1–3 | WY/Wendy | P0 | TODO | — |
 | BASE-02 | D1 H0–2 | All (WY leads) | P0 | BLOCKED | Draft shapes/fixtures exist; public invariants and WY/FY/Wendy approval remain outstanding. See docs/interfaces.md before treating contracts as frozen. |
 | ENS-01 | D1 H1–3 | FY | P0 | TODO | — |
@@ -40,7 +40,7 @@ Status: TODO / IN_PROGRESS / BLOCKED / IN_REVIEW / DONE. DONE requires reviewed 
 | AI-04 | D1 H6–9 | WY | P0 | TODO | — |
 | AI-05 | D1 H7–D2 H2 | WY | P0 | TODO | — |
 | AI-06 | D2 H0–4 | WY | P0 | TODO | — |
-| WEB-01 | D1 H2–4 | Wendy | P0 | TODO | — |
+| WEB-01 | D1 H2–4 | FY (user-confirmed Web3) | P0 | IN_REVIEW | Live topic `0.0.11750180` + setup message mirror-VERIFIED; application HCS submit client/outbox and replay-safe event storage remain. |
 | WEB-02 | D1 H3–6 | Wendy | P0 | TODO | — |
 | WEB-03 | D1 H5–10 | Wendy | P0 | TODO | — |
 | WEB-04 | D1 H7–D2 H3 | Wendy | P0 | TODO | — |
@@ -316,3 +316,17 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: FY authorizes or declines this concrete Testnet operation. Only after authorization run apply, reconcile exact live proof, verify completed native key and record actual topic/transaction/sequence/timestamps. No new ID after ambiguous results.
 - Contract change: none; no shared service schema or API/UI wiring.
 - Next task: authorized HCS smoke evidence, then WEB-02 persistence/reveal subject to MongoDB/ENS/BASE-02 dependencies.
+
+### 2026-12-06 — FY / Web3 — WEB-01 / F-04 live HCS setup
+- Status: IN_REVIEW. Restricted topic and single setup message verified live on Hedera Testnet; awaiting human acceptance review.
+- Authorization: FY explicitly authorized using the dev Testnet account `0.0.11749638` (configured privately in `.env.local`) for this setup. Topic creation was submitted by `--apply` at 02:52 (local); its post-submit mirror read returned NOT_INDEXED (indexing lag) and the run stopped before messaging, as designed. Read-only `--reconcile` later returned `TOPIC_VERIFIED_MESSAGE_NOT_SUBMITTED`. After FY's explicit instruction, `--apply` was run again: it reused the existing creation record and submitted only the message, then returned NOT_INDEXED; read-only reconcile then returned VERIFIED. No attempt record was deleted, regenerated or retried.
+- Evidence (public, sanitized):
+  - Topic `0.0.11750180`; create tx `0.0.11749638@1796496756.321986529`, SUCCESS, consensus `1796496760.913224104`, fee `66226139` tinybars (cap 200000000). Mirror topic state: admin and submit key = plan ECDSA public key, auto-renew account `0.0.11749638`, period 7776000 s, memo `AURA HCS 4a637c1d-dea9-4132-8e1a-9efb9cc48cd6`, no custom fees, no fee-schedule key.
+  - The create transaction also completed the hollow account (child `CRYPTOUPDATEACCOUNT`, nonce 1). `verify-signer.mjs` now returns PASS / `CURRENT_KEY_MATCH`.
+  - Message tx `0.0.11749638@1796497585.776220649`, sequence `1`, consensus `1796497591.959407432`, exact UTF-8 bytes matched, message SHA-256 `d6e8516834733223706ff80b2f6468e17b8edaacebed389c81ad0e0828d09fb5`, fee `476282` tinybars (cap 100000000).
+  - Plan hash `1b0e94b0d24f42863c5b34dbe932b62773ac9e4f0a3316582f0fb00d3dd49ea8`, event `4a637c1d-dea9-4132-8e1a-9efb9cc48cd6`. Post-setup balance `50933297579` tinybars.
+- Tests run and results: live reconcile VERIFIED (above). Unit suite not re-run for this evidence-only update (no code change).
+- Limits: this proves a restricted topic and one exact public setup message. It is not a prediction commitment, does not prove forecast timing and authorizes no trade. The topic admin/submit key is the audit payer key (single dev account); key separation for production is out of scope. Future topic renewal charges are not capped by the setup limits.
+- Blocker / owner / next action: FY adds public `HEDERA_TOPIC_ID=0.0.11750180` to `.env.local`. Next: bounded mirror re-check in `--apply`, then application HCS submit client and WEB-02 commitment/reveal.
+- Contract change: none.
+- Next task: WEB-01 application HCS client; WEB-02.

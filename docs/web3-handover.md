@@ -45,7 +45,7 @@ Earlier read-only checks observed chain ID 296, a non-deleted account, and 510 t
 - Sepolia RPC and Uniswap API credentials.
 - SaucerSwap API credential; public contract read-only quoting may avoid this dependency for the feasibility check.
 
-There is no receipt, topic ID, live forecast commitment, real quote or swap proof to reuse. Never invent one. A real public setup plan now exists in ignored `.env.hcs-setup/plan.json`; no attempt record or signed transaction has been created.
+Live HCS setup is VERIFIED (2026-12-06): restricted topic `0.0.11750180`, create tx `0.0.11749638@1796496756.321986529`, setup message tx `0.0.11749638@1796497585.776220649`, sequence `1`, consensus `1796497591.959407432`. The create transaction also completed the hollow account; `verify-signer.mjs` now returns CURRENT_KEY_MATCH. Attempt records are in ignored `.env.hcs-setup/`; never delete them. There is still no live forecast commitment, real quote or swap proof. Never invent one.
 
 ## Workspace and verification
 
@@ -95,7 +95,7 @@ Commit `15ec4e2` adds `scripts/hedera/setup-journal.mjs`: exclusive immutable at
 
 The runner `scripts/hedera/hcs-setup.mjs` is now implemented. Default/`--plan` verifies account binding and saves only a public plan; `--apply <hash>` requires that exact plan and durably reserves each action before signing; `--reconcile` reads existing references without reading keys or submitting. Creation must be successful and the actual topic's keys, creation timestamp, memo, renewal payer/period and absence of fees must match before the message can be sent. A current native account key is required for the message; a matching hollow alias is accepted only for creation. No automatic payment retries. Repeated `--apply` reconciles existing attempts and may submit the other planned action only if it has never been reserved.
 
-Read-only `--plan` succeeded on 2026-12-06 with account `0.0.11749638`, matching hollow alias and sufficient observed balance for the caps. Public plan hash: `1b0e94b0d24f42863c5b34dbe932b62773ac9e4f0a3316582f0fb00d3dd49ea8`; event ID: `4a637c1d-dea9-4132-8e1a-9efb9cc48cd6`. The public plan is saved in `.env.hcs-setup/plan.json` (ignored, directory 0700/file 0600). No key or signed bytes are in it. No creation/message attempt has been reserved. **Paid authorization is still pending; do not run apply based on this document alone.**
+Read-only `--plan` succeeded on 2026-12-06 with account `0.0.11749638`, matching hollow alias and sufficient observed balance for the caps. Public plan hash: `1b0e94b0d24f42863c5b34dbe932b62773ac9e4f0a3316582f0fb00d3dd49ea8`; event ID: `4a637c1d-dea9-4132-8e1a-9efb9cc48cd6`. The public plan is saved in `.env.hcs-setup/plan.json` (ignored, directory 0700/file 0600). No key or signed bytes are in it. No creation/message attempt has been reserved. **Update:** FY authorized the operation; both actions were applied once and reconcile returned VERIFIED. See the FEEDBACK entry "WEB-01 / F-04 live HCS setup". Do not run `--apply` again.
 
 ```sh
 # Public review / read-only reconciliation:

@@ -43,10 +43,28 @@ export const LiquidityObservationSchema = OriginSchema.extend({
   // A current provider quote is required for actual price-impact analysis.
   quotePriceImpactBps: z.number().int().min(0).max(10000).optional(),
 }).strict();
+const usdMicros = z.string().regex(/^(0|[1-9]\d{0,29})$/);
+export const StressObservationSchema = OriginSchema.extend({
+  // All valuations share USD and the source timestamp. Quote output is BEFORE
+  // the explicitly itemized costs; adapters must not double-count quote fees.
+  amountInRaw: z.string().regex(/^[1-9]\d{0,77}$/),
+  tokenIn: z.string().min(1), tokenOut: z.string().min(1),
+  principalUsdMicros: usdMicros.refine(value => BigInt(value) > 0n),
+  grossOutputUsdMicros: usdMicros,
+  gasUsdMicros: usdMicros,
+  protocolFeeUsdMicros: usdMicros,
+  serviceFeeUsdMicros: usdMicros,
+  transferFeeUsdMicros: usdMicros,
+  exitFeeUsdMicros: usdMicros,
+  quoteExpiresAt: z.string().datetime({ offset: true }),
+  maxLossBps: z.number().int().min(0).max(10000),
+  maxPoolShareBps: z.number().int().min(1).max(10000),
+}).strict();
 export const ObservationSetSchema = z.object({
   market: MarketObservationSchema.optional(),
   security: SecurityObservationSchema.optional(),
   liquidity: LiquidityObservationSchema.optional(),
+  stress: StressObservationSchema.optional(),
 }).strict();
 export type ObservationSet = z.infer<typeof ObservationSetSchema>;
 export type ObservationOrigin = z.infer<typeof OriginSchema>;
@@ -67,6 +85,10 @@ export function validateObservations(raw: unknown, input: { tokenSymbol: string;
   const observations = ObservationSetSchema.parse(raw);
   for (const observation of Object.values(observations)) {
     if (observation) validateOrigin(observation, request, now);
+  }
+  const stress = observations.stress;
+  if (stress && (stress.tokenOut.toLowerCase() !== request.tokenAddress.toLowerCase() || stress.tokenIn.toLowerCase() === stress.tokenOut.toLowerCase() || Date.parse(stress.quoteExpiresAt) <= now)) {
+    throw new Error("Stress quote token or expiry mismatch");
   }
   const market = observations.market;
   if (market) {

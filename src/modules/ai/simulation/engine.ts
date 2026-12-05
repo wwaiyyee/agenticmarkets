@@ -1,0 +1,93 @@
+import type { InvestigationState } from "../agents/types";
+import { validateObservations, type ObservationSet } from "../evidence";
+import { STRESS_CATALOG_VERSION, STRESS_QUESTIONS, type StressQuestion } from "./questions";
+import { analysisTime } from "../agents/report";
+
+export interface StressResult {
+  id: string; question: string; category: StressQuestion["category"];
+  status: "PASS" | "FAIL" | "UNAVAILABLE";
+  reason: string; assumptions: string[];
+  metrics?: Record<string, string>;
+  sources: string[];
+}
+export interface StressSummary {
+  catalogVersion: string; total: number; passed: number; failed: number; unavailable: number;
+  results: StressResult[];
+}
+const BPS = 10000n;
+const ceilDivide = (value: bigint, denominator: bigint) => (value + denominator - 1n) / denominator;
+
+function evaluate(question: Readonly<StressQuestion>, observations: ObservationSet, now: number): StressResult {
+  const base = { id: question.id, question: question.question, category: question.category, assumptions: [] as string[], sources: [] as string[] };
+  const unknown = (reason: string): StressResult => ({ ...base, status: "UNAVAILABLE", reason });
+  if (question.category === "coverage") {
+    const m = observations.market, s = observations.security, l = observations.liquidity;
+    const fields: Record<string, unknown> = { market: m, history: m?.history, volume: m?.volume24hUsd, security: s,
+      source: s?.sourceCode, verified: s?.verified, liquidity: l?.tvlUsd, liquidityHistory: l?.tvl7daysAgoUsd,
+      volumeHistory: l?.volumeHistoryUsd, impact: l?.quotePriceImpactBps };
+    const value = fields[question.check!];
+    if (value === undefined) return unknown(`Required ${question.check} observation is unavailable.`);
+    return { ...base, status: value === false ? "FAIL" : "PASS", reason: value === false ? "Observed source verification is false." : "Required observation is present and passed origin validation.", sources: Object.values(observations).filter(Boolean).map(v => v.source) };
+  }
+  const trade = observations.stress;
+  if (!trade) return unknown("Trade valuation, itemized costs, quote deadline and declared budgets are required; no defaults supplied.");
+  base.sources = [trade.source];
+  if (question.category === "expiry") {
+    const deadline = now + question.delaySeconds! * 1000;
+    return { ...base, status: deadline < Date.parse(trade.quoteExpiresAt) ? "PASS" : "FAIL",
+      reason: "Quote must remain valid strictly after the hypothetical execution time; this does not model inclusion probability.",
+      assumptions: [`Execution delayed by ${question.delaySeconds} seconds`], metrics: { hypotheticalExecutionAt: new Date(deadline).toISOString(), quoteExpiresAt: trade.quoteExpiresAt } };
+  }
+  const principal = BigInt(trade.principalUsdMicros);
+  if (question.category === "liquidity") {
+    const pool = observations.liquidity;
+    if (!pool) return unknown("Observed TVL is required for pool-share sensitivity.");
+    // Only use TVL if it can be converted to integer micro-USD without unsafe number magnitudes.
+    if (pool.tvlUsd * 1e6 > Number.MAX_SAFE_INTEGER) return unknown("TVL exceeds exact analytical conversion range.");
+    const tvlMicros = BigInt(Math.floor(pool.tvlUsd * 1e6));
+    const remaining = tvlMicros * BigInt(10000 - question.withdrawalBps!) / BPS;
+    const share = remaining > 0n ? ceilDivide(principal * BPS, remaining) : undefined;
+    return { ...base, status: share !== undefined && share <= BigInt(trade.maxPoolShareBps) ? "PASS" : "FAIL",
+      reason: "Pool-share sensitivity only; remaining TVL is not executable depth and does not establish slippage.",
+      assumptions: [`TVL withdrawal ${question.withdrawalBps} bps; no replacement liquidity`], sources: [trade.source, pool.source],
+      metrics: { remainingTvlUsdMicros: remaining.toString(), poolShareBps: share?.toString() ?? "undefined-empty-pool", poolShareLimitBps: String(trade.maxPoolShareBps) } };
+  }
+  const priceBps = question.priceBps ?? 0;
+  const slippageBps = question.slippageBps ?? 0;
+  const gasMultiplier = question.gasMultiplierBps ?? 10000;
+  const feeMultiplier = question.feeMultiplierBps ?? 10000;
+  const gross = BigInt(trade.grossOutputUsdMicros) * BigInt(10000 + priceBps) / BPS * BigInt(10000 - slippageBps) / BPS;
+  const gas = ceilDivide(BigInt(trade.gasUsdMicros) * BigInt(gasMultiplier), BPS);
+  const nonGas = [trade.protocolFeeUsdMicros, trade.serviceFeeUsdMicros, trade.transferFeeUsdMicros, trade.exitFeeUsdMicros].reduce((sum, value) => sum + BigInt(value), 0n);
+  const fees = ceilDivide(nonGas * BigInt(feeMultiplier), BPS);
+  const paid = principal + gas + fees;
+  const net = gross - paid;
+  const loss = net < 0n ? -net : 0n;
+  const limit = question.lossLimitBps ?? trade.maxLossBps;
+  const pass = question.category === "benefit" ? net > 0n : loss * BPS <= principal * BigInt(limit);
+  return { ...base, status: pass ? "PASS" : "FAIL",
+    reason: question.category === "benefit" ? "Scenario gross output value must strictly exceed principal plus all declared costs. This is conditional value, not realized profit or a forecast."
+      : "Scenario loss is compared with the stated fraction of principal; no probability is assigned to the shock.",
+    assumptions: [`Output price change ${priceBps} bps`, `Additional output reduction ${slippageBps} bps`,
+      `Gas multiplier ${gasMultiplier}/10000`, `Non-gas cost multiplier ${feeMultiplier}/10000`,
+      "Common USD valuation timestamp; gross quote excludes every itemized cost; unmodeled costs remain outside this calculation"],
+    metrics: { principalUsdMicros: principal.toString(), grossOutputUsdMicros: gross.toString(), gasUsdMicros: gas.toString(), nonGasCostsUsdMicros: fees.toString(),
+      totalPaidUsdMicros: paid.toString(), netBenefitUsdMicros: net.toString(), lossBps: ceilDivide(loss * BPS, principal).toString(), lossLimitBps: String(limit) } };
+}
+
+/** Evaluates every fixed question once. A question is not an LLM prompt or a fixture. */
+export function runStressSuite(state: InvestigationState): StressSummary {
+  const now = Date.parse(analysisTime(state));
+  let results: StressResult[];
+  try {
+    const observations = validateObservations(state.observations ?? {}, state, now);
+    results = STRESS_QUESTIONS.map(question => evaluate(question, observations, now));
+  } catch {
+    results = STRESS_QUESTIONS.map(question => ({ id: question.id, question: question.question, category: question.category,
+      status: "UNAVAILABLE", reason: "Observation shape, network, token or timestamp validation failed.", assumptions: [], sources: [] }));
+  }
+  return { catalogVersion: STRESS_CATALOG_VERSION, total: results.length,
+    passed: results.filter(result => result.status === "PASS").length,
+    failed: results.filter(result => result.status === "FAIL").length,
+    unavailable: results.filter(result => result.status === "UNAVAILABLE").length, results };
+}

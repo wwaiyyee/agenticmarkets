@@ -4,6 +4,7 @@
  * Each agent produces a structured report with evidence and confidence
  */
 
+import type { StressSummary } from '../simulation/engine';
 import type { ObservationSet } from '../evidence';
 import type { TechnicalSignal } from '../analysis/indicators';
 
@@ -39,6 +40,7 @@ export interface InvestigationState {
   
   // Simulation
   simulationReport?: AgentReport;
+  stressResults?: StressSummary;
   
   // Final decision
   decisionReport?: AgentReport;

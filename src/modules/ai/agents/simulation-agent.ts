@@ -1,6 +1,17 @@
 import type { InvestigationState } from "./types";
-import { unavailable } from "./report";
+import { analysisTime, unavailable } from "./report";
+import { runStressSuite } from "../simulation/engine";
 
 export async function simulationAgentNode(state: InvestigationState): Promise<Partial<InvestigationState>> {
-  return { simulationReport: unavailable("simulation", "Trade-specific stress inputs unavailable. No default trade size, price, gas or scenario likelihood is substituted.", state) };
+  const stress = runStressSuite(state);
+  const summary = `${stress.total} fixed stress checks: ${stress.passed} pass, ${stress.failed} fail, ${stress.unavailable} unavailable. Hypothetical shocks are not predicted event probabilities.`;
+  const simulationReport = stress.unavailable > 0 ? unavailable("simulation", summary, state) : {
+    role: "simulation" as const, status: "AVAILABLE" as const, method: stress.catalogVersion,
+    // Breach fraction is a deterministic sensitivity score, not financial loss probability.
+    riskScore: Math.round(stress.failed / stress.total * 100), confidence: 0,
+    recommendation: "INVESTIGATE" as const, reasoning: summary,
+    evidence: stress.results.map(result => ({ type: "simulation" as const, value: `${result.id}: ${result.status}; ${result.question}; ${result.reason}`,
+      source: stress.catalogVersion, observedAt: analysisTime(state) })), timestamp: analysisTime(state),
+  };
+  return { simulationReport, stressResults: stress };
 }

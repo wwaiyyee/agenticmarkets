@@ -50,7 +50,7 @@ const ownedOutputs: Record<Role, string[]> = {
   market: ["marketReport", "currentPrice", "priceHistory", "technicalSignal"],
   security: ["securityReport", "contractVerified", "securityWarnings"],
   liquidity: ["liquidityReport", "poolLiquidity", "volume24h"],
-  redteam: ["redteamReport"], simulation: ["simulationReport"], decision: ["decisionReport"],
+  redteam: ["redteamReport"], simulation: ["simulationReport", "stressResults"], decision: ["decisionReport"],
 };
 
 export function createInvestigationGraph(deps: InvestigationDependencies = {}) {

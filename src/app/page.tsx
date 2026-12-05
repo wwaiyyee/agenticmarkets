@@ -1,11 +1,14 @@
+import { InvestigationWorkspace } from "@/components/InvestigationWorkspace";
+import { Icon } from "@/components/Icon";
+
 export default function Home() {
   return (
-    <div>
-      <section className="intro">
-        <p className="eyebrow">WALLET FOUNDATION</p>
-        <h1>Your wallet.<br />Your connection.</h1>
-        <p>Connect on Hedera Testnet to prepare your investigation. Sepolia is the later swap target.</p>
-      </section>
-    </div>
+    <>
+      <div className="breadcrumb">Workspace <span>/</span> New investigation</div>
+      <section className="page-intro"><div><p className="eyebrow">EVIDENCE BEFORE EXECUTION</p><h1>A clearer view.<br /><span>A more informed trade.</span></h1><p>Six specialist perspectives. Verifiable evidence.<br className="desktop-break" /> One place to investigate before you execute.</p></div><span className="environment-label"><Icon name="shield" size={15} />Testnet workspace</span></section>
+      <div className="workflow-overview" aria-label="Planned investigation flow"><div><span className="flow-symbol">ℏ</span><p><strong>Connect on Hedera</strong><span>Wallet connection &amp; audit trail</span></p></div><span className="flow-line" /><div><span className="flow-symbol"><Icon name="agents" size={19} /></span><p><strong>Investigate with six agents</strong><span>Evidence, challenge &amp; policy</span></p></div><span className="flow-line" /><div><span className="flow-symbol"><Icon name="swap" size={19} /></span><p><strong>Review before execution</strong><span>A separate, authorized swap step</span></p></div></div>
+      <div className="availability-notice"><Icon name="clock" size={16} /><p><strong>Live investigations are not available yet.</strong> You can prepare a trade draft below. Quotes, agent findings and audit records will appear when the live services are connected.</p></div>
+      <InvestigationWorkspace />
+    </>
   );
 }

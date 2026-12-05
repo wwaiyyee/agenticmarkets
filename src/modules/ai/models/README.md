@@ -1,122 +1,65 @@
-# AI Models Architecture
+# AURA specialist analysis — current implementation
 
-## Current Implementation (Phase 1 - Quick MVP)
+The specialist baseline uses deterministic TypeScript analytics, not LLM prompts and not pretrained weights. No pretrained model is installed. Heuristic strength scores are not calibrated probabilities. The earlier GPT-4/training claims in this file were inaccurate.
 
-**Reality Check:** We're using GPT-4 with structured prompts, NOT pre-trained ML models.
+## Execution path
 
-### Why Not Pre-trained Models Yet?
+`agents/investigation-graph.ts` constructs an actual LangGraph StateGraph:
 
-1. **Time Constraint:** Training ML models requires:
-   - Collecting 1000+ labeled historical trades
-   - Feature engineering (100+ technical indicators)
-   - Training (Random Forest, XGBoost, Neural Networks)
-   - Backtesting on out-of-sample data
-   - Hyperparameter tuning
-   - **Timeline: 2-4 weeks minimum**
+1. A trusted server observation adapter supplies data for an explicit token on chain 296 or 11155111. No adapter means unavailable evidence.
+2. Market, Security and Liquidity run in parallel. Explicit reducers reject colliding state writes and merge errors without overwriting peers.
+3. Red-team checks source freshness and missing coverage. Differing specialist recommendations are not automatically factual contradictions.
+4. Simulation evaluates every fixed question in `simulation/questions.ts`.
+5. Decision synthesizes all five reports and abstains if a report is unavailable.
+6. Versioned deterministic policy checks validated report slots, source timing, required measurements and risk boundaries. Risk weights use integer units before division. A LOW_RISK analytical recommendation still yields final REVIEW while live identity, signature and audit gates are unconnected; no runtime APPROVE is emitted. Execution eligibility is always false in this internal analysis path.
 
-2. **Data Requirements:**
-   - Historical price data (1+ years)
-   - DEX liquidity snapshots
-   - Contract deployment/exploit history
-   - Labeled outcomes (success/fail trades)
+The node wrapper validates report schemas and role/output ownership, limits each node to one attempt and a bounded timeout, and converts failures to explicit unavailable slots. Provider/inference implementations must honor the supplied AbortSignal; a JavaScript timeout cannot stop arbitrary non-cooperative code. There is no durable workflow, signing, checkpoint persistence or transaction side effect in this graph.
 
-3. **Infrastructure:**
-   - Model training pipeline
-   - Model versioning (MLflow, Weights & Biases)
-   - Inference serving
-   - Retraining automation
+The investigation API remains fail-closed. Do not pass observation payloads from a browser directly to this graph. The service factory still has unconfigured adapters; this code does not implement the shared `AIService` contract or claim LIVE provenance.
 
-## Current Approach (Practical for 2-day deadline)
+## Evidence requirements
 
-### Hybrid Architecture:
-```
-Real Data → Proven Indicators → GPT-4 Reasoning → Structured Decision
-```
+`evidence.ts` defines AI-private Zod schemas. Observations bind chain, token, source timestamp, block reference and payload digest. Inputs must be finite, nonnegative/positive as appropriate, with ordered unique price history and a recent last sample. Mainnet, foreign tokens, future/stale timestamps and unknown fields are rejected. Attribution metadata is not cryptographic proof that a provider is honest.
 
-**Advantages:**
-- ✅ Works immediately (no training needed)
-- ✅ Uses proven technical indicators (RSI, MACD - 50+ years backtested)
-- ✅ Explainable (GPT-4 provides reasoning)
-- ✅ Flexible (easy to adjust logic)
+Market uses observed price/history and optional observed volume. Missing volume is unconfirmed, not zero. Indicators retain valid zero RSI and handle flat bands. All weights remain explicitly heuristic.
 
-**Limitations:**
-- ❌ Not "learned" from data
-- ❌ No continuous improvement
-- ❌ Relies on GPT-4 API cost
+Security screens only supplied facts. Missing provider data remains unknown. Source-pattern screening only runs when source is supplied. It does not prove contract safety, and holder/permission checks are not claimed without adapters.
 
-## Future Implementation (Phase 2 - Production ML)
+Liquidity uses observed depth and turnover. It never synthesizes depth, historical TVL or volume history from price. TVL heuristics are not Uniswap V3 executable depth or a real quote. Missing trend or quote measurements stay unavailable. Provider quote integration belongs to the Web3 owner.
 
-### Proposed Architecture:
+## Fixed simulation stress catalog
 
-#### **1. Market Prediction Model**
-- **Type:** XGBoost Classifier
-- **Input Features (50+):**
-  - Technical indicators (RSI, MACD, Bollinger, etc.)
-  - Price momentum (5min, 15min, 1h, 4h, 1d)
-  - Volume patterns
-  - Volatility metrics
-- **Target:** BUY/SELL/HOLD classification
-- **Training Data:** Historical trades with labels
+`stress-100/1.0.0` contains exactly 100 distinct questions with stable S001–S100 IDs, ten per category: benefit, price, slippage, gas, fees, liquidity, expiry, loss, coverage and combined shocks. Catalog constants define hypothetical assumptions; they are not observed prices, event probabilities or generated demo results.
 
-#### **2. Security Risk Model**
-- **Type:** Random Forest Classifier
-- **Input Features:**
-  - Contract verification status
-  - Compiler version patterns
-  - Function signature analysis
-  - Token holder distribution
-  - Historical exploit patterns
-- **Target:** HIGH_RISK/MEDIUM_RISK/LOW_RISK
-- **Training Data:** Known scam/legitimate contracts
+S001 is exactly: **can the user get the benefit more that they paid**
 
-#### **3. Liquidity Prediction Model**
-- **Type:** Gradient Boosting Regressor
-- **Input Features:**
-  - Current pool depth
-  - 24h volume
-  - Token age
-  - Number of liquidity providers
-  - Historical slippage
-- **Target:** Predicted slippage for given trade size
-- **Training Data:** Historical DEX transactions
+The economic evaluator uses integer USD micro-units and BigInt:
 
-#### **4. Decision Ensemble Model**
-- **Type:** Stacking Classifier (Meta-model)
-- **Input:** Predictions from 3 models above + confidence scores
-- **Target:** Final APPROVE/REJECT/INVESTIGATE
-- **Training Data:** Historical investigation outcomes
+- Total paid = principal + gas + protocol fee + service fee + transfer fee + exit fee.
+- Net benefit = scenario gross output value − total paid.
+- S001 passes only when net benefit is strictly positive. Break-even fails this question.
+- Gross output must be valued before every separately itemized cost. Adapter authors must normalize quotes to avoid double counting costs already netted in provider output.
+- An observed zero fee is allowed; an absent fee is unavailable.
+- Shocks compound on output, round output down and costs up. Each scenario is independent; mutually exclusive scenario losses are never summed as expected loss.
+- Pool-withdrawal questions test trade/remaining-TVL sensitivity, not recomputed concentrated-liquidity slippage.
+- Quote-delay checks require expiry strictly after hypothetical execution time.
 
-## Practical Path Forward
+Every question returns PASS, FAIL or UNAVAILABLE with reasons, assumptions and exact economic metrics where calculable. All 100 results are retained even when observations are missing. Simulation abstains if any question is unavailable; its available risk score is the fraction of failed sensitivity checks, not the probability or magnitude of financial loss. No outcome is a guarantee of benefit or real-world profit, and testnet valuations do not establish realizable profit.
 
-### Option 1: Keep Current (Recommended for Demo)
-- Use GPT-4 + proven indicators
-- Add Brier scoring for performance tracking
-- Collect data for future ML training
+## Pretrained integration boundary
 
-### Option 2: Pre-trained Models from HuggingFace (Compromise)
-- Use existing fintech/trading models
-- Fine-tune on DeFi data (still needs weeks)
-- Example: `yiyanghkust/finbert-tone` for sentiment
+The user requested a boundary and has no model/checkpoint yet. `pretrained-market.ts` accepts an operator-approved manifest, artifact bytes and a trusted inference implementation. It does not download or execute remote model code.
 
-### Option 3: Build Custom ML (Long-term)
-- Collect 6 months of AURA investigation data
-- Train custom models
-- Continuous retraining pipeline
-- **Timeline: Q2 2024+**
+The manifest binds artifact SHA-256, model/version, chain/token, feature version and sampling interval, price-range target and horizon, ordered disjoint training/evaluation windows, dataset digest, sample count and held-out Brier result against a baseline. The operator pins the SHA-256 of the parsed manifest's canonical JSON after reviewing the underlying evaluation evidence. Metadata checks cannot prove an evaluation really happened.
 
-## User's Actual Request
+`returns-20/v1` features are 20 consecutive natural-log price returns, oldest to newest, at the exact declared sampling interval. Inference outputs a finite probability in [0,1], converted to integer basis points and bound to the observation and range. Future models must be trained for these exact features/target or introduce an explicitly reviewed version. This is a bounded integration contract, not a claim that this feature set is sufficient for useful forecasting.
 
-Based on "use the pretrained models, not only using the llm with different prompts":
+The graph accepts the adapter through `marketPredictor`. Absent inference produces no learned prediction. Failed inference records an explicit error and retains the named technical baseline. A successful learned result is unsigned/uncommitted and cannot authorize signing, trading or scoring. Actual checkpoint selection, training provenance, license review and independently reviewed held-out evaluation remain pending.
 
-**Two interpretations:**
+## Tests and integration gate
 
-**A) Pre-trained ML models (Random Forest, XGBoost, etc.):**
-   - Requires training data + 2-4 weeks
-   - Not feasible for 2-day deadline
+Run `npx vitest run tests/unit/ai-*.test.ts` or `npm test` from the repository root. Fixtures and synthetic inference bytes exist only under `tests/`. The graph integration test executes all actual specialist nodes on test-only observations, including all 100 scenario evaluations; it is not live acceptance evidence.
 
-**B) Pre-trained language models (BERT, FinBERT, etc.):**
-   - Can load from HuggingFace
-   - Still need fine-tuning for DeFi
-   - Faster but limited accuracy without training
+Before enabling the API: connect authenticated/rate-limited orchestration, trusted network-specific provider adapters, approved shared-schema mapping and persistence. Then integrate ENS discovery/signing/historical verification through the injected shared service, HCS commitments and independent durable evaluation. None of those proofs can be replaced by a graph state flag.
 
-**Which one did you mean?**
+Implementation references: [LangGraph Graph API](https://docs.langchain.com/oss/javascript/langgraph/graph-api). The installed package declarations and executable tests also verify the Annotation/StateGraph API used here.

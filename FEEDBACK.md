@@ -240,3 +240,10 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Verification: 11 resolver tests, focused ESLint, and TypeScript PASS. Independent public RPC smoke resolved ur.integration-tests.eth on Sepolia at finalized block 12276583. AURA roster, delegated writes, report signatures and app integration NOT RUN. Existing frozen baseline check FAIL due to the previously committed ownership edit in IMPLEMENTATION.md.
 - Contract change: None.
 - Next: Register the team-owned Sepolia parent and verify the first agent child.
+
+### 2026-12-06 — Person 2 — F-02 / ENS-01 through ENS-06
+- Status: IN_REVIEW. Six configured identities and delegated capabilities verified. Local Agents page and report verifier implemented.
+- Evidence: All six identities verified at finalized Sepolia block 12277152. At block 12277238, 6 own capability edits simulated successfully and 18 protected edits reverted. No QA transactions submitted.
+- Delivered: Live roster on /agents (6860797); EIP-712 report verifier (149533b). Local HTTP check returned all six names. Full Vitest suite passed 64 tests on Node 26 with web storage disabled and a 20-second timeout. Typecheck and focused lint passed. Baseline check still flags the earlier ownership edit.
+- Remaining: Integrate the verifier into the investigation flow with trusted commitment timing and nonce deduplication, configure secure automated signers, and verify the deployed app.
+- Contract change: None.

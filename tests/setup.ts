@@ -1,5 +1,7 @@
 import { vi } from "vitest";
 
+vi.mock("server-only", () => ({}));
+
 const walletSdkFixtures = vi.hoisted(() => ({
   walletConnectOptions: [] as { projectId: string; optionalChains: number[] }[],
 }));

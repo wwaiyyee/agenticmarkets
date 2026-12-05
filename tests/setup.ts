@@ -1,5 +1,11 @@
 import { vi } from "vitest";
 
+// Install before application imports: SDK initialization can happen before beforeEach.
+// Individual tests may replace fetch with explicit test-only API responses.
+vi.stubGlobal("fetch", vi.fn(async () => {
+  throw new Error("External HTTP requests are disabled in unit tests");
+}));
+
 vi.mock("server-only", () => ({}));
 
 const walletSdkFixtures = vi.hoisted(() => ({

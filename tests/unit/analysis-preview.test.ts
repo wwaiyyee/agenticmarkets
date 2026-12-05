@@ -53,3 +53,17 @@ it("does not label gapped hourly observations as a complete 24-hour volume measu
   expect(result.volume24h).toBeUndefined();
   expect(result.liquidityReport?.status).toBe("UNAVAILABLE");
 });
+
+it("requests finer genuine candles for newly listed tokens instead of padding history or dropping controls", async () => {
+  const mock = providers(), original = mock.getMockImplementation()!;
+  mock.mockImplementation(async (...args) => {
+    const response = await original(...args);
+    if (String(args[0]).includes("interval=HOUR")) return Response.json((await response.json()).slice(-30));
+    return response;
+  });
+  const result = await runInvestigation("WHBAR", "0.0.15058", 296, { loadObservations: loadLiveObservations });
+  expect(mock.mock.calls.some(args => String(args[0]).includes("/prices/") && String(args[0]).includes("&interval=FIVEMIN"))).toBe(true);
+  expect(result.marketReport?.status).toBe("AVAILABLE");
+  expect(result.securityReport?.status).toBe("AVAILABLE");
+  expect(result.errors).toEqual([]);
+});

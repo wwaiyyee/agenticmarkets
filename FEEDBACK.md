@@ -141,3 +141,10 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Tests: 7 focused tests PASS against actual RainbowKit dialogs (wallet allowlist, missing extension download, forced Hedera connection, account-modal disconnect, rejected connection/network requests, external account/network events). Full suite: 13 tests PASS; lint PASS; strict TypeScript PASS. Production/preview checks follow after this UI checkpoint is committed.
 - Limits: live MetaMask prompts and final browser acceptance NOT RUN. No signing, transaction, deployment, service interface or frozen baseline change.
 - Next: commit this small UI checkpoint, then run production/preview verification.
+
+### 2026-12-05 — Person 1 (WY scope) — BASE-01 RainbowKit bundling fix
+- Status: IN_REVIEW. RainbowKit UI checkpoint a8bb82d was committed before this build fix.
+- Finding: RainbowKit's connector barrel caused Webpack to resolve the unused Base wallet SDK, whose missing x402 peers failed the first production build; unused MetaMask SDK and WalletConnect QR implementations also produced optional-peer warnings.
+- Delivered: `next.config.ts` excludes only those unconfigured SDK implementations from this injected-only application bundle. Revisit exclusions before adding connectors. TypeScript/lint/build checks are not disabled.
+- Checks: production build PASS without missing-module warnings; all three pages generated. The actual MetaMask path remains wagmi's injected connector, covered by the 13-test suite recorded above.
+- Contract change: none. Next: clean-lockfile install and local preview verification.

@@ -233,3 +233,10 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: frontend asset-loading blocker resolved locally. Refresh the preview to load the repaired assets. Existing provider/contract acceptance blockers remain as recorded above; they do not require further frontend redesign.
 - Contract change: none; no module, API, wallet configuration or frozen baseline changes.
 - Next task: resume the owner-reviewed BASE-02 / AI-01 feature implementation path.
+
+### 2026-12-05 — Person 2 — F-02 / ENS-05
+- Status: Resolver code IN_REVIEW. Live AURA roster BLOCKED on registering a team-owned Sepolia parent.
+- Delivered: Read-only ENS identity resolver and focused tests (2cd59c4).
+- Verification: 11 resolver tests, focused ESLint, and TypeScript PASS. Independent public RPC smoke resolved ur.integration-tests.eth on Sepolia at finalized block 12276583. AURA roster, delegated writes, report signatures and app integration NOT RUN. Existing frozen baseline check FAIL due to the previously committed ownership edit in IMPLEMENTATION.md.
+- Contract change: None.
+- Next: Register the team-owned Sepolia parent and verify the first agent child.

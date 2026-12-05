@@ -289,3 +289,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: next agent completes/tests the concrete HCS setup and durable attempt handling, then asks FY for the exact paid-action authorization. P1/team owns existing Next startup/frozen-baseline repair; shared BASE-02 and provider dependencies remain open.
 - Contract change: none.
 - Next task: WEB-01 restricted-topic/message setup, followed by actual authorized mirror proof.
+
+### 2026-12-06 — FY / Web3 — WEB-01 unsigned setup builders
+- Status: IN_REVIEW; live setup remains BLOCKED pending complete journal/runner and explicit paid-action authorization.
+- Delivered / files: `scripts/hedera/setup-plan.mjs`, `tests/unit/hcs-setup-plan.test.ts`, updated handover. Strict versioned plan, canonical plan digest, public setup event, real unsigned SDK transactions with fixed 2-HBAR creation / 1-HBAR message caps, restricted admin/submit key, explicit payer renewal (90 days), no custom fees, one chunk/attempt, no ID regeneration and 120-second validity.
+- Tests run and results: PASS 13 focused tests inspecting real SDK serialization; PASS strict project typecheck, script checkJs and focused lint. Message deserialization tested in native Node because jsdom's separate Uint8Array realm fails SDK instanceof checks. No SDK network execution/signature or live transaction performed.
+- Evidence / PR / sanitized references: installed SDK 2.91.0 implementations inspected; official HCS creation/renewal documentation consulted. Immediate fee limits do not cap future renewal charges; plan must disclose this before authorization.
+- Blocker / owner / next action: implement durable reservations/reconciliation and plan-only CLI, then prepare the actual account-specific operation for FY's authorization.
+- Contract change: none.
+- Next task: WEB-01 persistent setup journal and command runner.

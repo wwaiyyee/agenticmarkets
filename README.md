@@ -28,3 +28,13 @@ Connection uses wagmi 3.6.0, viem 2.39.0 and one injected MetaMask connector. Au
 `src/lib/wagmi.ts` owns connector/network configuration, `src/components/Providers.tsx` supplies React context, and `src/components/ConnectWallet.tsx` owns the interactive card. Tests use an isolated EIP-1193 provider under `tests/`; the application always uses the installed browser wallet.
 
 This milestone establishes wallet connection only. Secure nonce/signature login and authenticated backend actions remain separate BASE-01 work. Manual extension approval, refresh/reconnect and both network prompts must still be reviewed in a real MetaMask browser before live acceptance is claimed.
+
+## Frontend workspace
+
+- `/`: trade drafts for user-signed Uniswap Sepolia or restricted-project SaucerSwap Hedera routes; six specialist role slots, evidence/audit views and independent decision/execution/prediction states.
+- `/agents`: the six planned roles; live ENS identities, evaluations and scores are explicitly unavailable.
+- `/history`: private history gated on future verified signed login; wallet connection alone does not grant access.
+
+The shared header contains the MetaMask control at the top right. Entry requests Hedera Testnet (296); returning from an external chain change is explicit. Sepolia is a future same-chain swap target with its own approval and network switch, not an entry-network selector or bridge.
+
+Draft fields and view tabs work locally. Drafts are not submitted or persisted; investigations and execution remain disabled until live authenticated services and guards are connected. No runtime reports, prices, identities, transaction records or scores are fabricated.

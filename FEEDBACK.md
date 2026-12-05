@@ -109,3 +109,13 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Delivered: connection network gate and negative tests; shared frontend follows in separate small commits.
 - Checks: 6 wallet tests PASS, lint PASS, strict TypeScript PASS. Real MetaMask approval/network prompts NOT RUN.
 - Contract change: none; no ENS/Web3 service implementation changed.
+
+### 2026-12-05 — Person 1 (WY scope) — BASE-01 frontend checkpoint
+- Status: IN_REVIEW for the requested frontend; broader BASE-01/F-01 remain IN_PROGRESS.
+- Delivered: shared navigation with top-right wallet/account menu; `/` trade-draft workspace, six role slots, evidence/audit tabs and independent policy/execution/prediction states; `/agents` planned roles with unavailable live identities/scores; `/history` signed-login gate. These are frontend integration surfaces only, with no ENS or Web3 adapter internals implemented.
+- Commits before each next change: edb80fb (Hedera entry gate), 30e9852 (shared header WIP), a11f994 (investigation workspace WIP). Directory/history are the next checkpoint.
+- Tests: 12 tests PASS across wallet, shell, draft/results interactions and directory/history; lint PASS and strict TypeScript PASS. Production build and HTTP route checks pending.
+- Browser: local Chrome screenshot reviewed for the home/header; existing wallet observed on Hedera chain 296 and Evidence tab showed its honest empty state. No connection approval, signature or transaction was performed by the agent. Browser automation became intermittent while checking secondary routes; those pages still need full visual/mobile review.
+- Functional limits: no live auth, quote, agent, ENS, history or execution service is connected; actions fail closed. Trade inputs are local drafts and clear on execution-network changes. No mock runtime data or false success state was introduced.
+- Contract change: none. User-directed Hedera-only entry refinement is recorded above; immutable baseline files remain unchanged.
+- Next: production/route checks, then wire secure signed login and real investigation services in their owner scopes.

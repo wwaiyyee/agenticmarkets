@@ -188,3 +188,14 @@ p { line-height: 1.7; }
 .demo-backend > p { flex-basis: 100%; border-top: 1px solid var(--line); padding-top: 18px; }
 .demo-links { display: flex; gap: 12px; flex-wrap: wrap; }
 @media (max-width: 800px) { .demo-layout { grid-template-columns: 1fr; } .demo-detail { padding: 22px; } .header-inner { flex-wrap: wrap; gap: 12px; } .primary-nav { margin-left: 0; flex-wrap: wrap; } }
+
+.stress-catalog { margin-top: 30px; overflow: hidden; }
+.stress-explanation { margin: 0; padding: 0 28px 24px; font-size: 14px; line-height: 1.8; color: var(--muted); max-width: 900px; }
+.stress-controls { display: flex; flex-wrap: wrap; gap: 18px; padding: 0 28px 18px; }
+.stress-controls label { display: grid; gap: 8px; font-size: 12px; color: var(--muted); flex: 1; min-width: 180px; }
+.stress-controls input, .stress-controls select { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 10px; color: var(--ink); min-width: 0; }
+.stress-count { font-size: 12px; color: var(--muted); padding: 0 28px; }
+.stress-questions { margin: 0; padding: 0; list-style: none; max-height: 440px; overflow-y: auto; }
+.stress-questions li { padding: 16px 28px; border-top: 1px solid var(--line); }
+.stress-questions li > span { font-size: 11px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.stress-questions p { margin: 7px 0 0; font-size: 14px; line-height: 1.65; }

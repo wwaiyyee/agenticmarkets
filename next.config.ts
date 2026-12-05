@@ -3,14 +3,13 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   webpack(config) {
-    // RainbowKit imports wagmi's connector barrel. Only the injected MetaMask
-    // connector is configured; exclude unused SDK/QR fallback implementations.
-    // Revisit these exclusions before enabling any additional connector.
+    // Base is not in the configured wallet list. The other exclusions are
+    // optional native-device storage and server-side pretty logging only.
     config.resolve.alias = {
       ...config.resolve.alias,
       "@base-org/account": false,
-      "@metamask/sdk": false,
-      "@walletconnect/ethereum-provider": false,
+      "@react-native-async-storage/async-storage": false,
+      "pino-pretty": false,
     };
     return config;
   },

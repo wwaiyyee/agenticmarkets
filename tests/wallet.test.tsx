@@ -5,7 +5,8 @@ import { WagmiProvider } from "wagmi";
 import { getAccount } from "wagmi/actions";
 import { RainbowKitProvider } from "@rainbow-me/rainbowkit";
 import { ConnectWallet } from "@/components/ConnectWallet";
-import { createWalletConfig } from "@/lib/wagmi";
+import { createWalletConfig, walletConnectProjectId } from "@/lib/wagmi";
+import { getWalletConnectOptions } from "./setup";
 
 // Test-only EIP-1193 provider: exercise actual wagmi connector state and events.
 const firstAccount = "0x1111111111111111111111111111111111111111";
@@ -16,6 +17,7 @@ function installWallet(initialChain = 296, reject = false, rejectSwitch = false)
   let chainId = initialChain;
   const provider = {
     isMetaMask: true,
+    getChainId() { return `0x${chainId.toString(16)}`; },
     on(event: string, listener: (...args: unknown[]) => void) {
       const registered = listeners.get(event) ?? new Set();
       registered.add(listener);
@@ -77,27 +79,28 @@ async function openMetaMask() {
   fireEvent.click(await screen.findByTestId("rk-wallet-option-metaMask"));
 }
 
-describe("RainbowKit MetaMask wallet", () => {
-  it("only configures MetaMask and Hedera Testnet", () => {
+describe("RainbowKit wallet selection", () => {
+  it("uses the supplied project ID and only Hedera Testnet", async () => {
     const config = createWalletConfig();
     expect(config.chains.map(chain => chain.id)).toEqual([296]);
-    expect(config.connectors.map(connector => connector.id)).toEqual(["metaMask"]);
+    expect(walletConnectProjectId).toBe("10b9d36199b9dabd0d4a197c971f0603");
+    await waitFor(() => expect(getWalletConnectOptions().length).toBeGreaterThan(0));
+    expect(getWalletConnectOptions().every(options => options.projectId === walletConnectProjectId && options.optionalChains.join() === "296")).toBe(true);
   });
 
-  it("opens the actual RainbowKit dialog with only MetaMask", async () => {
+  it("opens a wallet list with MetaMask, Rainbow and WalletConnect", async () => {
     mountWallet();
     fireEvent.click(await screen.findByRole("button", { name: "Connect Wallet" }));
     expect(await screen.findByRole("dialog")).toBeTruthy();
     expect(await screen.findByTestId("rk-wallet-option-metaMask")).toBeTruthy();
-    expect(screen.queryByTestId("rk-wallet-option-walletConnect")).toBeNull();
-    expect(screen.queryByTestId("rk-wallet-option-rainbow")).toBeNull();
+    expect(screen.getByTestId("rk-wallet-option-walletConnect")).toBeTruthy();
+    expect(screen.getByTestId("rk-wallet-option-rainbow")).toBeTruthy();
   });
 
-  it("offers the official download when the MetaMask extension is missing", async () => {
+  it("offers MetaMask's standard QR flow when the extension is missing", async () => {
     mountWallet();
     await openMetaMask();
-    expect(await screen.findByRole("link", { name: /add to browser/i })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /add to browser/i }).getAttribute("href")).toBe("https://metamask.io/download/");
+    expect(await screen.findByText(/scan with metamask/i)).toBeTruthy();
   });
 
   it("connects from Sepolia on Hedera and disconnects through RainbowKit's account dialog", async () => {
@@ -112,7 +115,7 @@ describe("RainbowKit MetaMask wallet", () => {
     expect(provider.request.mock.calls.some(([request]) => request.method === "wallet_switchEthereumChain" && (request.params?.[0] as { chainId: string }).chainId === "0x128")).toBe(true);
   });
 
-  for (const method of ["wallet_requestPermissions", "wallet_switchEthereumChain"]) {
+  for (const method of ["eth_requestAccounts", "wallet_switchEthereumChain"]) {
     it(`keeps ${method} rejections disconnected with a RainbowKit retry action`, async () => {
       const provider = installWallet(method === "wallet_switchEthereumChain" ? 11155111 : 296);
       const original = provider.request.getMockImplementation()!;

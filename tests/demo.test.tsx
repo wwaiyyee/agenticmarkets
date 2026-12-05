@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import DemoPage from "@/app/demo/page";
 
+vi.mock("@/lib/wallet-session", () => ({ useWalletSession: () => ({ authenticated: false, walletReady: false, pending: false, error: null, signIn: vi.fn() }) }));
+
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 it("explains all six prototype stages without inventing live reports", () => {

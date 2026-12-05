@@ -1,5 +1,6 @@
 "use client";
 
+import { LiveAgentRunner } from "@/components/LiveAgentRunner";
 import { useState } from "react";
 import Link from "next/link";
 import { agentRoles } from "@/lib/agentRoles";
@@ -29,10 +30,10 @@ export default function DemoPage() {
     setChecking(true);
     setAvailability(null);
     try {
-      const response = await fetch("/api/investigate", { method: "POST", credentials: "same-origin", cache: "no-store" });
+      const response = await fetch("/api/analysis-preview", { credentials: "same-origin", cache: "no-store" });
       setAvailability(response.status === 503
-        ? "Backend confirmed unavailable (HTTP 503). No investigation, provider call or transaction was started."
-        : `Unexpected backend response (HTTP ${response.status}). No verified investigation is available in this view.`);
+        ? "Backend unavailable (HTTP 503). No transaction was submitted."
+        : response.ok ? "Read-only analysis route reachable (HTTP 200). Use the runner above to view reports." : `Backend returned HTTP ${response.status}.`);
     } catch {
       setAvailability("Could not reach the backend. No investigation result is available.");
     } finally { setChecking(false); }
@@ -41,7 +42,8 @@ export default function DemoPage() {
   return <>
     <div className="breadcrumb">Workspace <span>/</span> Agent walkthrough</div>
     <section className="page-intro"><p className="eyebrow">IMPLEMENTATION WALKTHROUGH</p><h1>Inside the six-agent review.</h1><p>Explore the current code path and the checks still needed for a live testnet investigation.</p></section>
-    <div className="availability-notice"><Icon name="lock" size={18} /><p><strong>Live demo blocked.</strong> The tested graph validates supplied observations, but trusted live adapters, signed identities and accountability services are not connected. This walkthrough shows implementation structure, not generated findings.</p></div>
+    <div className="availability-notice"><Icon name="lock" size={18} /><p><strong>Read-only agent runner available below.</strong> The graph now runs through the authenticated API. Available provider evidence is analyzed; missing market, quote or cost inputs remain explicitly unavailable. ENS and trade authorization remain separate. This walkthrough shows implementation structure, not generated findings.</p></div>
+    <LiveAgentRunner />
     <section className="demo-layout" aria-label="Current agent sequence">
       <div className="panel demo-sequence"><div className="table-heading"><div><h2>Current execution order</h2><p>LangGraph · first three specialists run in parallel</p></div></div>
         <ol>{agentRoles.map((agent, index) => <li key={agent.id}><button type="button" aria-pressed={selected === index} onClick={() => setSelected(index)}><span className="demo-step">{index + 1}</span><Icon name={agent.icon} size={18} /><span>{agent.name}</span><span className="demo-code-label">Inspect</span></button></li>)}</ol>
@@ -61,7 +63,7 @@ export default function DemoPage() {
       <ol className="stress-questions">{questions.map(question => <li key={question.id}><span>{question.id} / {question.category}</span><p>{question.question}</p></li>)}</ol>
       {questions.length === 0 && <p className="stress-explanation">No questions match this filter.</p>}
     </section>
-    <section className="panel demo-backend"><div><h2>Check the actual backend</h2><p>This checks the availability gate. It does not run agents or submit a transaction.</p></div><button className="button button-primary" disabled={checking} onClick={checkAvailability}>{checking ? "Checking…" : "Check availability"}</button>{availability && <p role="status">{availability}</p>}</section>
+    <section className="panel demo-backend"><div><h2>Check the actual backend</h2><p>This checks the public read-only graph and network metadata route. It cannot submit a transaction.</p></div><button className="button button-primary" disabled={checking} onClick={checkAvailability}>{checking ? "Checking…" : "Check availability"}</button>{availability && <p role="status">{availability}</p>}</section>
     <div className="demo-links"><Link className="button button-secondary" href="/">Prepare a trade draft</Link><Link className="button button-secondary" href="/agents">View identity requirements</Link></div>
   </>;
 }

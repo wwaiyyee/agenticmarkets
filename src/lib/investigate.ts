@@ -5,7 +5,7 @@ import { loadServerConfig } from "./config";
 import { mongoRateLimiter } from "./rate-limit";
 import { AnalysisRequestSchema } from "@/modules/ai/evidence";
 import { runInvestigation } from "@/modules/ai/agents/investigation-graph";
-import { loadLiveObservations } from "@/modules/ai/live-observations";
+import { inspectHederaToken, loadLiveObservations } from "@/modules/ai/live-observations";
 
 type Dependencies = {
   origin?: () => string | undefined;
@@ -30,11 +30,12 @@ export function createInvestigationHandler(deps: Dependencies = {}) {
       if (!parsed.success) return reply({ error: "Enter a valid testnet token and network." }, 400);
       const allowed = await (deps.limit ?? (async address => (await mongoRateLimiter.consume(`analysis:${address.toLowerCase()}`, 5, 60000, new Date())).allowed))(session.address);
       if (!allowed) return reply({ error: "Analysis rate limit reached. Try again in a minute." }, 429);
+      const providerFacts = parsed.data.chainId === 296 ? await inspectHederaToken(parsed.data).catch(() => ({ status: "UNAVAILABLE", reason: "Testnet Mirror Node unavailable." })) : null;
       const result = await (deps.run ?? runInvestigation)(parsed.data.tokenSymbol, parsed.data.tokenAddress, parsed.data.chainId, { loadObservations: loadLiveObservations });
       // Public source code need not be duplicated into the browser response.
       const { observations: _observations, ...analysis } = result;
       void _observations;
-      return reply({ ...analysis, mode: "READ_ONLY_UNSIGNED", providerCoverage: { security: Boolean(result.observations?.security), market: Boolean(result.observations?.market), liquidity: Boolean(result.observations?.liquidity), stressEconomics: Boolean(result.observations?.stress) } }, 200);
+      return reply({ ...analysis, providerFacts, mode: "READ_ONLY_UNSIGNED", providerCoverage: { security: Boolean(result.observations?.security), market: Boolean(result.observations?.market), liquidity: Boolean(result.observations?.liquidity), stressEconomics: Boolean(result.observations?.stress) } }, 200);
     } catch { return reply({ error: "Analysis service unavailable. Check authentication, database and provider connectivity." }, 503); }
   };
 }

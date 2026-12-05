@@ -5,7 +5,7 @@ const fixtures = {
   group: ["tests", "tests/**", "**/tests", "**/tests/**", "**/fixtures/**"],
   message: "Runtime code must never import test fixtures.",
 };
-const serverImports = ["auth", "config", "mongodb", "services", "rate-limit"].flatMap(name =>
+const serverImports = ["auth", "config", "mongodb", "services", "rate-limit", "history"].flatMap(name =>
   [`@/lib/${name}`, `@/lib/${name}.*`, `**/lib/${name}`, `**/lib/${name}.*`],
 );
 const compat = new FlatCompat({ baseDirectory: fileURLToPath(new URL(".", import.meta.url)) });

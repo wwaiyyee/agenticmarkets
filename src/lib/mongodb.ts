@@ -27,6 +27,7 @@ export const COLLECTION_INDEXES: Record<CollectionName, IndexDescription[]> = {
   [COLLECTIONS.investigations]: [
     { key: { investigationId: 1 }, name: "uniq_investigation_id", unique: true },
     { key: { userAddress: 1, createdAt: -1 }, name: "idx_owner_created" },
+    { key: { userAddress: 1, createdAt: -1, investigationId: -1 }, name: "idx_owner_history_cursor" },
   ],
   [COLLECTIONS.workflowRuns]: [
     { key: { workflowKey: 1 }, name: "uniq_workflow_key", unique: true },

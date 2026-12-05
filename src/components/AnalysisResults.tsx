@@ -1,9 +1,11 @@
 "use client";
+import { EconomicPanel, ProposalResultSchema } from "./EconomicPanel";
 import { useState } from "react";
 import { z } from "zod";
 import { agentRoles } from "@/lib/agentRoles";
 const Report = z.object({ status: z.enum(["AVAILABLE", "PARTIAL", "UNAVAILABLE"]), recommendation: z.string(), riskScore: z.number().finite().optional(), reasoning: z.string(), evidence: z.array(z.object({ value: z.union([z.string(), z.number()]), source: z.string(), observedAt: z.string() })) });
 export const AnalysisResultSchema = z.object({
+  proposal: ProposalResultSchema.optional(),
   instrument: z.object({ name: z.string(), tokenId: z.string(), network: z.string(), note: z.string() }).optional(),
   providerFacts: z.unknown().optional(), currentPrice: z.number().finite().optional(), poolLiquidity: z.number().finite().optional(), volume24h: z.number().finite().optional(),
   chartHistory: z.array(z.object({ timestamp: z.number(), price: z.number().finite().positive() })).optional(),
@@ -40,6 +42,7 @@ export function AnalysisResults({ result }: { result: AnalysisResult }) {
   const checkPassed = (item: typeof stress.results[number]) => item.validationStatus === "PASS" || (!item.validationStatus && item.status === "PASS");
   const checkMissing = (item: typeof stress.results[number]) => item.failureKind === "MISSING_EVIDENCE" || item.status === "UNAVAILABLE";
   return <section className="analysis-output" aria-label="Analysis results" aria-live="polite">
+    {result.proposal && <EconomicPanel proposal={result.proposal} />}
     <header className="analysis-heading"><div><p className="eyebrow">EVIDENCE-BASED ANALYSIS</p><h2>{result.instrument?.name ?? "Token investigation"}</h2><p>{result.instrument ? `${result.instrument.network} · ${result.instrument.tokenId}` : "Read-only specialist review"}</p></div><span className="subtle-badge">{ready}/6 complete · {6 - ready} need more evidence</span></header>
     {result.instrument && <p>{result.instrument.note}</p>}
     <ol className="analysis-workflow" aria-label="Analysis workflow">{["Collect live sources", "Parallel specialists", "Challenge findings", "Stress assumptions", "Synthesize & review"].map((step, i) => <li key={step}><span>{i + 1}</span>{step}</li>)}</ol>
@@ -54,7 +57,7 @@ export function AnalysisResults({ result }: { result: AnalysisResult }) {
       <label>Show stress questions<select value={filter} onChange={e => setFilter(e.target.value)}><option value="ALL">All checks</option><option value="PASS">Passed validation</option><option value="FAIL">Failed validation</option><option value="UNAVAILABLE">Missing evidence</option></select></label>
       <div className="analysis-stress-list">{stress.results.filter(item => filter === "ALL" || (filter === "UNAVAILABLE" ? checkMissing(item) : filter === "PASS" ? checkPassed(item) : !checkPassed(item))).map(item => <details key={item.id}><summary>{item.id} · {checkPassed(item) ? "PASS" : "FAIL"} — {checkMissing(item) ? "Missing evidence" : "Measured check"} — {item.question}</summary><p>{item.reason}</p>{item.status === "UNAVAILABLE" && <p>Financial outcome: UNKNOWN. Validation failed because required inputs were not supplied; no loss or benefit amount was calculated.</p>}{item.metrics && <dl>{Object.entries(item.metrics).map(([key, value]) => <div key={key}><dt>{key.replace(/([A-Z])/g, " $1")}</dt><dd>{value}{key.endsWith("UsdMicros") ? " micro-USD" : ""}</dd></div>)}</dl>}</details>)}</div>
     </section>
-    <aside className="analysis-verdict"><h3>Analysis conclusion: {result.policy.decision}</h3><p>{result.decisionReport.status === "PARTIAL" ? "Useful findings are available, but quote, trade-size or cost evidence is incomplete. No final trade recommendation is issued." : "Review specialist evidence before drawing a trade conclusion."}</p><details><summary>Execution and identity requirements</summary><ul>{result.policy.executionBlockers.map(item => <li key={item}>{item}</li>)}</ul></details></aside>
+    <aside className="analysis-verdict"><h3>Analysis conclusion: {result.proposal?.economicAssessment.decision ?? result.policy.decision}</h3><p>{result.decisionReport.status === "PARTIAL" ? "Useful findings are available, but quote, trade-size or cost evidence is incomplete. No final trade recommendation is issued." : "Review specialist evidence before drawing a trade conclusion."}</p><details><summary>Execution and identity requirements</summary><ul>{result.policy.executionBlockers.map(item => <li key={item}>{item}</li>)}</ul></details></aside>
     {result.errors.length > 0 && <details><summary>Source diagnostics</summary>{result.errors.map(item => <p key={item}>{item}</p>)}</details>}
     {result.providerFacts != null && <details><summary>Raw provider data (technical details)</summary><pre>{JSON.stringify(result.providerFacts, null, 2)}</pre></details>}
   </section>;

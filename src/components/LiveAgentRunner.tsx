@@ -11,10 +11,10 @@ export function LiveAgentRunner() {
   const [result, setResult] = useState<AnalysisResult | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  async function run(preview = false) {
+  async function run(preview = false, proposal = false) {
     setPending(true); setError(null); setResult(null);
     try {
-      const response = await fetch(preview ? "/api/analysis-preview" : "/api/investigate", preview ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ tokenSymbol: symbol, tokenAddress: token, chainId: Number(chain) }) });
+      const response = await fetch(proposal ? "/api/proposed-trade-analysis" : preview ? "/api/analysis-preview" : "/api/investigate", preview || proposal ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ tokenSymbol: symbol, tokenAddress: token, chainId: Number(chain) }) });
       const body: unknown = await response.json();
       if (!response.ok) throw new Error(z.object({ error: z.string() }).parse(body).error);
       setResult(AnalysisResultSchema.parse(body));
@@ -24,6 +24,7 @@ export function LiveAgentRunner() {
   return <section className="panel demo-detail" aria-labelledby="live-run-title">
     <p className="eyebrow">READ-ONLY · UNSIGNED</p><h2 id="live-run-title">Run the six agents</h2>
     <p>ENS is not required to investigate. No swaps or signatures are submitted by this runner. Both networks use separate same-network trades; cross-network swaps are not supported.</p>
+    <button type="button" className="button button-primary" disabled={pending} onClick={() => void run(false, true)}>Analyze 1,000 HBAR → USDC · 5 HBAR AI tariff</button>
     <button type="button" className="button button-secondary" disabled={pending} onClick={() => void run(true)}>Analyze live HBAR market</button>
     <p>Analyze wrapped HBAR on Hedera Testnet using live SaucerSwap candles and Mirror Node controls. Trade-cost checks remain partial until a quote and amount are supplied.</p>
     <form onSubmit={event => { event.preventDefault(); void run(); }}>

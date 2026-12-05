@@ -1,4 +1,4 @@
-import { RSI, MACD, BollingerBands, SMA, EMA } from 'technicalindicators';
+import { RSI, BollingerBands, SMA, EMA } from 'technicalindicators';
 
 export interface TechnicalAnalysis {
   rsi: number;
@@ -34,25 +34,18 @@ export function calculateIndicators(prices: number[]): TechnicalAnalysis {
   
   // RSI (Relative Strength Index) - 14 period
   const rsiValues = RSI.calculate({ values: prices, period: 14 });
-  const rsi = rsiValues[rsiValues.length - 1];
+  const rsi = prices.every(price => price === prices[0]) ? 50 : rsiValues[rsiValues.length - 1]; // Neutral convention for an entirely constant series
   
-  // MACD (Moving Average Convergence Divergence)
-  const macdValues = MACD.calculate({
-    values: prices,
-    fastPeriod: 12,
-    slowPeriod: 26,
-    signalPeriod: 9,
-    SimpleMAOscillator: false,
-    SimpleMASignal: false
-  });
-  const macdLast = macdValues[macdValues.length - 1];
-  if (macdLast?.MACD === undefined || macdLast.signal === undefined || macdLast.histogram === undefined) throw new Error("MACD unavailable");
-  const macd = {
-    MACD: macdLast.MACD,
-    signal: macdLast.signal,
-    histogram: macdLast.histogram
-  };
-  
+  // EMA signal is computed explicitly because the installed MACD helper
+  // drops a valid zero signal on constant-price series.
+  const fast = EMA.calculate({ values: prices, period: 12 });
+  const slow = EMA.calculate({ values: prices, period: 26 });
+  const macdSeries = slow.map((value, index) => fast[index + 14] - value);
+  let macdSignal = macdSeries.slice(0, 9).reduce((sum, value) => sum + value, 0) / 9;
+  for (const value of macdSeries.slice(9)) macdSignal = macdSignal + (value - macdSignal) * (2 / 10);
+  const macdValue = macdSeries[macdSeries.length - 1];
+  const macd = { MACD: macdValue, signal: macdSignal, histogram: macdValue - macdSignal };
+
   // Bollinger Bands - 20 period, 2 std dev
   const bbValues = BollingerBands.calculate({
     period: 20,
@@ -106,7 +99,7 @@ export function calculateIndicators(prices: number[]): TechnicalAnalysis {
   }
   
   // Strong MACD momentum
-  if (Math.abs(macd.histogram) > 10) {
+  if (Math.abs(macd.histogram / currentPrice) > 0.01) {
     if (macd.histogram > 0) {
       bullishSignals++;
       reasoning.push('Strong bullish MACD momentum');

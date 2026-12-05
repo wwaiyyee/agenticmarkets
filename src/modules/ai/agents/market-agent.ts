@@ -2,7 +2,7 @@
  * Market Agent - Analyzes price data and technical indicators
  * 
  * Uses SPECIALIZED MARKET MODEL (not generic GPT-4):
- * - Multi-source price fetcher
+ * - Validated network-bound price observations
  * - Technical indicators (RSI, MACD, Bollinger Bands)
  * - Ensemble indicator weighting model
  */
@@ -17,10 +17,9 @@ import { MarketModel } from '../models/market-model';
  * Market agent node - analyzes current market conditions
  */
 export async function marketAgentNode(state: InvestigationState): Promise<Partial<InvestigationState>> {
-  console.log('🔵 Market Agent: Starting analysis...');
   
   const evidence: AgentEvidence[] = [];
-  const errors: string[] = [...state.errors];
+  const errors: string[] = [];
   
   try {
     const observation = validateObservations(state.observations ?? {}, state, Date.parse(analysisTime(state))).market;
@@ -46,7 +45,7 @@ export async function marketAgentNode(state: InvestigationState): Promise<Partia
       observedAt: observation.observedAt
     });
     
-    // 4. Fetch volume24h (use pool data or fallback to 0)
+    // Observed volume is optional; missing volume remains unconfirmed.
     const volume24h = observation.volume24hUsd;
     
     // 5. Use SPECIALIZED MARKET MODEL with SMART features
@@ -86,13 +85,12 @@ export async function marketAgentNode(state: InvestigationState): Promise<Partia
       recommendation: signal.action === 'BUY' ? 'APPROVE' : 
                      signal.action === 'SELL' ? 'REJECT' : 'INVESTIGATE',
       confidence: signal.confidence,
-      riskScore: calculateMarketRisk(indicators, signal),
+      riskScore: calculateMarketRisk(indicators, signal, currentPrice),
       reasoning,
       evidence,
       timestamp: analysisTime(state)
     };
     
-    console.log(`🔵 Market Agent: ${marketReport.recommendation} (${marketReport.confidence}% confidence, ${signal.trend} trend)`);
     
     return {
       currentPrice,
@@ -111,7 +109,6 @@ export async function marketAgentNode(state: InvestigationState): Promise<Partia
     
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : String(error);
-    console.error('🔴 Market Agent error:', errorMsg);
     errors.push(`Market Agent: ${errorMsg}`);
     
     return {
@@ -126,7 +123,8 @@ export async function marketAgentNode(state: InvestigationState): Promise<Partia
  */
 function calculateMarketRisk(
   indicators: TechnicalAnalysis,
-  signal: ReturnType<MarketModel['predict']>
+  signal: ReturnType<MarketModel['predict']>,
+  currentPrice: number
 ): number {
   let risk = 50; // Start neutral
   
@@ -136,7 +134,7 @@ function calculateMarketRisk(
   
   // Strong divergence between MACD and signal
   const macdDiv = Math.abs(indicators.macd.MACD - indicators.macd.signal);
-  if (macdDiv > 10) risk += 10;
+  if (macdDiv / currentPrice > 0.01) risk += 10;
   
   // High volatility increases risk
   if (signal.volatility > 60) risk += 15;

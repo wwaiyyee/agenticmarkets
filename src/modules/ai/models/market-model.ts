@@ -44,7 +44,7 @@ export class MarketModel {
   // Configured heuristic thresholds
   private readonly thresholds = {
     rsi: { oversold: 30, overbought: 70 },
-    macd: { strong: 5, weak: 1 },
+    macd: { strong: 0.005, weak: 0.001 },
     bollinger: { lower: 0.02, upper: 0.02 }, // 2% bands
     volatility: { high: 50, medium: 25 }
   };
@@ -69,7 +69,7 @@ export class MarketModel {
     signals.push(rsiSignal);
 
     // 2. MACD Signal (Momentum Strategy)
-    const macdSignal = this.analyzeMacd(indicators.macd);
+    const macdSignal = this.analyzeMacd(indicators.macd, currentPrice);
     signals.push(macdSignal);
 
     // 3. Bollinger Bands Signal (Volatility Breakout)
@@ -182,8 +182,8 @@ export class MarketModel {
     };
   }
 
-  private analyzeMacd(macd: { MACD: number; signal: number; histogram: number }): SignalComponent {
-    const histogram = macd.histogram;
+  private analyzeMacd(macd: { MACD: number; signal: number; histogram: number }, price: number): SignalComponent {
+    const histogram = macd.histogram / price; // Dimensionless; independent of token price scale
     const { strong, weak } = this.thresholds.macd;
 
     let signal: 'BUY' | 'SELL' | 'NEUTRAL';
@@ -307,7 +307,8 @@ export class MarketModel {
     const bullishSignals = [smaAbove, emaAbove, macdPositive].filter(Boolean).length;
 
     if (bullishSignals >= 2) return 'BULLISH';
-    if (bullishSignals === 0) return 'BEARISH';
+    const bearishSignals = [price < indicators.sma20, price < indicators.ema50, indicators.macd.histogram < 0].filter(Boolean).length;
+    if (bearishSignals >= 2) return 'BEARISH';
     return 'NEUTRAL';
   }
 
@@ -328,8 +329,8 @@ export class MarketModel {
    */
   private assessDataQuality(indicators: TechnicalAnalysis, priceHistory?: number[]): 'HIGH' | 'MEDIUM' | 'LOW' {
     let quality = 0;
-    if (indicators.rsi > 0) quality += 20;
-    if (indicators.macd.MACD !== 0) quality += 20;
+    if (Number.isFinite(indicators.rsi) && indicators.rsi >= 0 && indicators.rsi <= 100) quality += 20;
+    if (Number.isFinite(indicators.macd.MACD)) quality += 20;
     if (indicators.bollinger.upper > 0) quality += 20;
     if (indicators.sma20 > 0) quality += 20;
     if (indicators.ema50 > 0) quality += 20;

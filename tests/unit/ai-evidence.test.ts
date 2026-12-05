@@ -5,6 +5,7 @@ import { securityAgentNode } from "@/modules/ai/agents/security-agent";
 import { simulationAgentNode } from "@/modules/ai/agents/simulation-agent";
 import { marketAgentNode } from "@/modules/ai/agents/market-agent";
 import { decisionAgentNode } from "@/modules/ai/agents/decision-agent";
+import { MarketModel } from "@/modules/ai/models/market-model";
 import { calculateIndicators } from "@/modules/ai/analysis/indicators";
 
 const now = Date.parse("2026-12-06T01:00:00Z");
@@ -33,6 +34,20 @@ describe("specialist evidence boundaries", () => {
     expect(result.liquidityReport?.recommendation).toBe("INVESTIGATE");
     const security = await securityAgentNode({ ...state, observations: { security: { ...origin, verified: true, warnings: [] } } });
     expect(security.securityReport?.reasoning).toContain("Source pattern screening unavailable");
+  });
+  it("keeps technical signals invariant to token price scale and flat prices neutral", () => {
+    const prices = Array.from({ length: 100 }, (_, i) => 100 + i + Math.sin(i / 3));
+    const scaled = prices.map(price => price / 10000);
+    const original = new MarketModel().predict(calculateIndicators(prices), prices.at(-1)!, 100000, prices);
+    const rescaled = new MarketModel().predict(calculateIndicators(scaled), scaled.at(-1)!, 100000, scaled);
+    expect(rescaled.action).toBe(original.action);
+    expect(rescaled.confidence).toBe(original.confidence);
+    expect(rescaled.trend).toBe(original.trend);
+    const flat = Array(60).fill(1);
+    const flatIndicators = calculateIndicators(flat);
+    expect(flatIndicators.macd).toEqual({ MACD: 0, signal: 0, histogram: 0 });
+    expect(flatIndicators.rsi).toBe(50);
+    expect(new MarketModel().predict(flatIndicators, 1, 0, flat).trend).toBe("NEUTRAL");
   });
   it("preserves zero RSI and rejects invalid prices", () => {
     expect(calculateIndicators(Array.from({ length: 60 }, (_, i) => 100 - i)).rsi).toBe(0);

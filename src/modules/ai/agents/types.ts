@@ -4,6 +4,7 @@
  * Each agent produces a structured report with evidence and confidence
  */
 
+import type { LearnedPrediction } from '../models/pretrained-market';
 import type { StressSummary } from '../simulation/engine';
 import type { ObservationSet } from '../evidence';
 import type { TechnicalSignal } from '../analysis/indicators';
@@ -24,6 +25,7 @@ export interface InvestigationState {
   priceHistory?: Array<{ timestamp: number; price: number }>;
   technicalSignal?: TechnicalSignal;
   marketReport?: AgentReport;
+  learnedPrediction?: LearnedPrediction;
   
   // Security analysis
   contractVerified?: boolean;

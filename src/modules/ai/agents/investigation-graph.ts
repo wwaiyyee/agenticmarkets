@@ -1,4 +1,5 @@
 import "server-only";
+import { LearnedPredictionSchema, type MarketPredictor } from "../models/pretrained-market";
 import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
 import type { AgentReport, InvestigationState } from "./types";
 import { marketAgentNode } from "./market-agent";
@@ -17,6 +18,7 @@ export interface InvestigationDependencies {
   /** Trusted server adapter only, never a browser-supplied evidence payload. */
   loadObservations?: (request: AnalysisRequest, signal: AbortSignal) => Promise<unknown>;
   nodes?: Partial<Record<Role, Node>>;
+  marketPredictor?: MarketPredictor;
   timeoutMs?: number;
   now?: () => number;
 }
@@ -47,7 +49,7 @@ const GraphState = Annotation.Root({
 const defaults: Record<Role, Node> = { market: marketAgentNode, security: securityAgentNode, liquidity: liquidityAgentNode,
   redteam: redteamAgentNode, simulation: simulationAgentNode, decision: decisionAgentNode };
 const ownedOutputs: Record<Role, string[]> = {
-  market: ["marketReport", "currentPrice", "priceHistory", "technicalSignal"],
+  market: ["marketReport", "currentPrice", "priceHistory", "technicalSignal", "learnedPrediction"],
   security: ["securityReport", "contractVerified", "securityWarnings"],
   liquidity: ["liquidityReport", "poolLiquidity", "volume24h"],
   redteam: ["redteamReport"], simulation: ["simulationReport", "stressResults"], decision: ["decisionReport"],
@@ -60,7 +62,19 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
     const state = { ...graph.input, ...graph.updates, errors: graph.errors };
     const key = `${role}Report` as const;
     try {
-      const output = await bounded(signal => (deps.nodes?.[role] ?? defaults[role])(state, signal), timeout);
+      const output = await bounded(async signal => {
+        const update = await (deps.nodes?.[role] ?? defaults[role])(state, signal);
+        if (role === "market" && deps.marketPredictor && state.observations?.market && update.marketReport?.status === "AVAILABLE") {
+          try {
+            const prediction = LearnedPredictionSchema.parse(await deps.marketPredictor.predict(state.observations.market, signal));
+            const observation = state.observations.market;
+            if (prediction.sourcePayloadDigest !== observation.payloadDigest || prediction.source !== observation.source || prediction.baselinePriceUsd !== observation.priceUsd) throw new Error("Prediction source mismatch");
+            update.learnedPrediction = prediction;
+            update.marketReport = { ...update.marketReport, reasoning: update.marketReport.reasoning + ` Learned range probability: ${prediction.probabilityBps}/10000, model ${prediction.modelId}@${prediction.modelVersion}. Unsigned and uncommitted; not execution evidence.` };
+          } catch { update.errors = [...(update.errors ?? []), "Pretrained inference unavailable; technical baseline retained"]; }
+        }
+        return update;
+      }, timeout);
       const report = InternalReportSchema.parse(output[key]);
       if (report.role !== role) throw new Error("Specialist role mismatch");
       for (const field of Object.keys(output)) if (field !== "errors" && !ownedOutputs[role].includes(field)) throw new Error("Specialist wrote unowned state");

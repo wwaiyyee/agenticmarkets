@@ -3,9 +3,10 @@ import { InternalReportSchema } from "./agents/report";
 import { EVIDENCE_MAX_AGE_MS, validateObservations } from "./evidence";
 
 export const POLICY_VERSION = "analysis-policy/2.0.0";
-export const POLICY_WEIGHTS = Object.freeze({ market: .20, security: .35, liquidity: .20, redteam: .15, simulation: .10 });
+export const POLICY_WEIGHTS = Object.freeze({ market: 20, security: 35, liquidity: 20, redteam: 15, simulation: 10 });
 export interface PolicyDecision {
-  decision: "APPROVE" | "REVIEW" | "REJECT";
+  decision: "REVIEW" | "REJECT";
+  analysisRecommendation: "LOW_RISK" | "REVIEW" | "REJECT";
   score?: number;
   reasons: string[];
   criticalViolations: string[];
@@ -51,11 +52,11 @@ export function evaluatePolicy(state: InvestigationState, now = Date.now()): Pol
   if (!observations?.security?.sourceCode) missingEvidence.push("Source screening unavailable");
   if (!observations?.liquidity) missingEvidence.push("Pool evidence unavailable");
   if (observations?.liquidity?.quotePriceImpactBps === undefined) missingEvidence.push("Trade-specific quote impact unavailable");
-  const score = missingEvidence.length ? undefined : Math.round(weightedRisk * 100) / 100;
-  const decision = criticalViolations.length ? "REJECT" : score === undefined ? "REVIEW"
-    : score > 65 ? "REJECT" : score >= 30 || consensus.reject > 0 ? "REVIEW" : "APPROVE";
+  const score = missingEvidence.length ? undefined : weightedRisk / 100;
+  const analysisRecommendation = criticalViolations.length ? "REJECT" : score === undefined ? "REVIEW"
+    : score > 65 ? "REJECT" : score >= 30 || consensus.reject > 0 ? "REVIEW" : "LOW_RISK";
   return {
-    decision, score, reasons: [...criticalViolations, ...missingEvidence, ...(score === undefined ? [] : [`Weighted risk ${score}/100`])],
+    decision: analysisRecommendation === "REJECT" ? "REJECT" : "REVIEW", analysisRecommendation, score, reasons: [...criticalViolations, ...missingEvidence, ...(score === undefined ? [] : [`Weighted risk ${score}/100`])],
     criticalViolations, missingEvidence, agentConsensus: consensus, policyVersion: POLICY_VERSION,
     timestamp: new Date(now).toISOString(), executionEligible: false,
     executionBlockers: ["ENS identity/signature verification not integrated", "Verified HCS commitment and decision proof not integrated", "Stored intent and live quote authorization not integrated"],

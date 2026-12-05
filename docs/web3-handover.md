@@ -45,7 +45,7 @@ Earlier read-only checks observed chain ID 296, a non-deleted account, and 510 t
 - Sepolia RPC and Uniswap API credentials.
 - SaucerSwap API credential; public contract read-only quoting may avoid this dependency for the feasibility check.
 
-There is no receipt, topic ID, live forecast commitment, real quote or swap proof to reuse. Never invent one.
+There is no receipt, topic ID, live forecast commitment, real quote or swap proof to reuse. Never invent one. A real public setup plan now exists in ignored `.env.hcs-setup/plan.json`; no attempt record or signed transaction has been created.
 
 ## Workspace and verification
 
@@ -70,7 +70,7 @@ node /Users/limfangyee/.npm/_npx/3546100980e2b3bd/node_modules/npm/bin/npm-cli.j
 
 That cache path is session-local convenience, not a portable project setting. Use a normal supported Node installation if unavailable. Calling the npm CLI file directly avoided a broken temporary npm shell shim. `npm exec --offline` could not find registry metadata, even though the binaries existed.
 
-Verified: normal `npm ci` installed 966 packages; final full suite **119/119 tests passed across 16 files**; lint and strict typecheck passed under Node 22.23.4/npm 10.9.9. SDK import/Testnet client construction passed without signing or submission. npm emits a transitive valtio/use-sync-external-store React peer warning and dependency deprecation warnings; do not suppress them with force/legacy flags or claim browser acceptance.
+Verified: earlier normal `npm ci` installed 966 packages; latest full suite **163/163 tests passed across 19 files**; lint, strict project typecheck and separate script checkJs passed under Node 22.23.4. SDK import/Testnet client construction and the actual read-only setup plan passed without signing or submission. npm emits a transitive valtio/use-sync-external-store React peer warning and dependency deprecation warnings; do not suppress them with force/legacy flags or claim browser acceptance.
 
 Useful commands (with supported toolchain):
 
@@ -83,7 +83,7 @@ npm run typecheck
 npm test
 ```
 
-The signer diagnostic intentionally exits 1 for a hollow account. Do not weaken it to get a green result. The new TS module uses a constructor parameter property; plain Node strip-types cannot execute that syntax. Use the project's build/test tooling or make a separately tested erasable-syntax change before importing it directly from a CLI.
+The signer diagnostic intentionally exits 1 for a hollow account. Do not weaken it to get a green result. The mirror module now uses erasable TypeScript syntax so the Node 22 setup CLI can import it directly. Node emits a harmless MODULE_TYPELESS_PACKAGE_JSON warning; do not change the shared package module type merely to hide it.
 
 No new commits were pushed this session. The branch already had many local commits ahead of origin; inspect the full outgoing history and ownership before pushing, preserving atomic history. No force push or deployment.
 
@@ -91,7 +91,21 @@ No new commits were pushed this session. The branch already had many local commi
 
 Latest development checkpoints: commit `bba7554` adds `scripts/hedera/setup-plan.mjs`, frozen unsigned SDK transactions and a versioned public setup plan. It fixes create/message fees at 2/1 HBAR, one chunk, 120-second validity, one submission attempt and no transaction-ID regeneration. Admin/submit key and 90-day renewal payer are explicit; no custom fees or fee-schedule key. Thirteen tests inspect actual SDK serialization, including decoding the message in native Node (jsdom's typed-array realm is incompatible with that SDK decoder). The 3-HBAR immediate fee ceiling is proposed, not authorized, and does not represent a lifetime renewal cap.
 
-`scripts/hedera/setup-journal.mjs` now supplies a private local journal: exclusive immutable attempt records, file/directory fsync before submission, strict plan/payer/hash binding and no resubmission after crashes or ambiguous failures. Eight tests cover concurrent attempts, restart, incomplete writes, changed plans and symlinks. A crash after reservation but before signing intentionally requires reconciliation/manual review; never delete the record to force a retry. This is a single-host smoke journal, not MongoDB application persistence. No real plan/attempt has been persisted and no transaction signed/submitted yet. Next build the command runner and account-specific reviewable plan.
+Commit `15ec4e2` adds `scripts/hedera/setup-journal.mjs`: exclusive immutable attempt records, file/directory fsync before submission, strict plan/payer/hash binding and no resubmission after crashes or ambiguous failures. Eight tests cover concurrent attempts, restart, incomplete writes, changed plans and symlinks. A crash after reservation but before signing intentionally requires reconciliation/manual review; never delete the record to force a retry. This is a single-host smoke journal, not MongoDB application persistence.
+
+The runner `scripts/hedera/hcs-setup.mjs` is now implemented. Default/`--plan` verifies account binding and saves only a public plan; `--apply <hash>` requires that exact plan and durably reserves each action before signing; `--reconcile` reads existing references without reading keys or submitting. Creation must be successful and the actual topic's keys, creation timestamp, memo, renewal payer/period and absence of fees must match before the message can be sent. A current native account key is required for the message; a matching hollow alias is accepted only for creation. No automatic payment retries. Repeated `--apply` reconciles existing attempts and may submit the other planned action only if it has never been reserved.
+
+Read-only `--plan` succeeded on 2026-12-06 with account `0.0.11749638`, matching hollow alias and sufficient observed balance for the caps. Public plan hash: `1b0e94b0d24f42863c5b34dbe932b62773ac9e4f0a3316582f0fb00d3dd49ea8`; event ID: `4a637c1d-dea9-4132-8e1a-9efb9cc48cd6`. The public plan is saved in `.env.hcs-setup/plan.json` (ignored, directory 0700/file 0600). No key or signed bytes are in it. No creation/message attempt has been reserved. **Paid authorization is still pending; do not run apply based on this document alone.**
+
+```sh
+# Public review / read-only reconciliation:
+node --env-file=.env.local scripts/hedera/hcs-setup.mjs --plan
+node scripts/hedera/hcs-setup.mjs --reconcile
+# Only AFTER explicit authorization for the reviewed effects and caps:
+node --env-file=.env.local scripts/hedera/hcs-setup.mjs --apply 1b0e94b0d24f42863c5b34dbe932b62773ac9e4f0a3316582f0fb00d3dd49ea8
+```
+
+Immediate next step is authorization, then actual live proof. The implementation checklist below has now been addressed through the command preparation; retain it as acceptance/review guidance. If the first apply returns NOT_INDEXED, wait and reconcile existing references; do not delete state, regenerate IDs or increase fee caps. Never mark the lane complete from an accepted SDK response alone.
 
 1. Read IMPLEMENTATION, FEEDBACK and the installed HCS skill. Skills were discovered/read; a fresh installer was not run. Existing skills-lock pins official source revision `8b1fccd8ccbbe73e928037b76028caf79900b12e`. Do not run an installer over frozen files.
 2. Implement an opt-in restricted-topic setup/smoke tool, with a plan-only default. Use the installed SDK APIs, not guessed signatures. Topic admin and submit keys must be explicit. Decide and document auto-renew behavior: SDK 2.91.0 defaults the auto-renew account to the payer during freeze. Do not silently promise a one-time total lifetime cost.
@@ -125,4 +139,4 @@ BASE-02 is still blocked for joint review; read `docs/interfaces.md`. Do not alt
 
 ## Copyable continuation prompt
 
-> Read AGENTS.md, IMPLEMENTATION.md, FEEDBACK.md and docs/web3-handover.md without modifying the frozen files. FY confirmed Web3/Hedera on fy. Continue WEB-01 from commit 72e3f65: prepare/test/commit the capped restricted-topic and single-message setup with durable uncertain-outcome reconciliation, then obtain explicit authorization for that exact paid operation. Dependencies are repaired; do not ask to approve them again. Preserve all listed dirty startup files and private environment values. Keep one small verified behavior per commit and report each checkpoint. Then progress through the documented remaining stages without claiming unverified live success. Keep this handover current.
+> Read AGENTS.md, IMPLEMENTATION.md, FEEDBACK.md and docs/web3-handover.md without modifying the frozen files. FY confirmed Web3/Hedera on fy. The capped restricted-topic/message CLI, journal, topic permission checks and exact mirror verifier are implemented. Check whether FY has explicitly authorized the saved 3-HBAR immediate-fee plan; if not, request that specific authorization before apply. Then execute/reconcile without replacing attempt records and record real evidence. Dependencies are repaired; do not ask to approve them again. Preserve all listed dirty startup files and private environment values. Keep one small verified behavior per commit and report each checkpoint. Continue remaining stages only within their dependencies and authorization. Keep this handover current.

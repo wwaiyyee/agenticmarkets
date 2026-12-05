@@ -69,3 +69,18 @@ This diagnostic supports raw 32-byte ECDSA keys with an optional `0x` prefix. It
 On 2026-12-06 FY configured the supplied account/key locally and explicitly asked to continue. The diagnostic returned `HOLLOW_ALIAS_MATCH` for `0.0.11749638`: the local key derives the account's EVM alias, but the mirror reports `key: null`. Its BLOCKED exit is intentional, not an incorrect-key diagnosis. An authorized first transaction paying from and signed by this ECDSA account can complete it; that state change has not been performed. This does not verify HCS permissions.
 
 Sources: [Hollow account completion](https://docs.hedera.com/evm/development/accounts#how-completion-works), [Hedera compressed ECDSA keys](https://docs.hedera.com/reference/protobuf/basic-types/key).
+
+## Stage 2b — restricted setup command
+
+Run from repository root with Node 22.23.4:
+
+```sh
+node --env-file=.env.local scripts/hedera/hcs-setup.mjs --plan
+node scripts/hedera/hcs-setup.mjs --reconcile
+```
+
+Default mode is `--plan`: public read-only checks and a local public plan, no signing. The private `.env.hcs-setup/` journal is already covered by `.gitignore`; keep it across restarts. Creation and message reservation files must never be deleted to retry a payment. A crash before signing still leaves a blocking reservation because the next process cannot safely infer what happened.
+
+`--apply <approved-plan-hash>` is available only after explicit authorization. It creates one restricted topic (maximum 2 HBAR fee) and sends one public setup message (maximum 1 HBAR fee), on Testnet only. Keys and fees are fixed; the payer is explicitly the 90-day topic renewal account. The combined 3-HBAR limit covers these transactions, not future renewal charges. Creation may complete the configured hollow account. There are no swaps or approvals in this command.
+
+Before the message, actual mirror topic state must match the creation and plan; its admin/submit keys must be restricted and custom fees/fee-schedule key absent. Unknown submissions are reconciled by their saved transaction IDs without fresh paid attempts. A VERIFIED result includes exact topic, transaction, message, sequence and timestamp evidence, but is not forecast or trade authorization. See `web3-handover.md` for the saved public plan and current authorization state.

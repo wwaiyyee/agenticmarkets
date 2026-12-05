@@ -29,10 +29,37 @@ const Expectation = z.object({
 }).strict();
 
 export class HcsProofError extends Error {
-  constructor(readonly code: "NOT_INDEXED" | "UNAVAILABLE" | "INVALID_PROOF" | "TRANSACTION_NOT_SUCCESSFUL") {
+  readonly code: "NOT_INDEXED" | "UNAVAILABLE" | "INVALID_PROOF" | "TRANSACTION_NOT_SUCCESSFUL";
+  constructor(code: HcsProofError["code"]) {
     super(`HCS proof ${code.toLowerCase().replaceAll("_", " ")}`);
     this.name = "HcsProofError";
+    this.code = code;
   }
+}
+
+const RestrictedTopicExpectation = z.object({
+  topicId: EntityId, publicKey: z.string().regex(/^(02|03)[a-f0-9]{64}$/),
+  payerAccountId: EntityId, memo: z.string().max(100), createdTimestamp: Timestamp,
+}).strict();
+const TopicKey = z.object({ _type: z.literal("ECDSA_SECP256K1"), key: z.string() });
+const RestrictedTopic = z.object({
+  topic_id: EntityId, deleted: z.literal(false), admin_key: TopicKey, submit_key: TopicKey,
+  auto_renew_account: EntityId, auto_renew_period: z.literal(7776000), memo: z.string(),
+  created_timestamp: Timestamp, fee_schedule_key: z.null(), fee_exempt_key_list: z.array(z.unknown()).length(0),
+  custom_fees: z.object({ fixed_fees: z.array(z.unknown()).length(0) }),
+});
+
+/** Validate the actual new topic before permitting its single setup message. */
+export async function verifyRestrictedSetupTopic(expected: z.input<typeof RestrictedTopicExpectation>, fetchFn: typeof fetch = fetch) {
+  const input = RestrictedTopicExpectation.safeParse(expected);
+  if (!input.success) throw new HcsProofError("INVALID_PROOF");
+  const data = RestrictedTopic.safeParse(await readJson(`/api/v1/topics/${input.data.topicId}`, fetchFn));
+  if (!data.success) throw new HcsProofError("INVALID_PROOF");
+  const topic = data.data;
+  if (topic.topic_id !== input.data.topicId || topic.admin_key.key.toLowerCase() !== input.data.publicKey ||
+      topic.submit_key.key.toLowerCase() !== input.data.publicKey || topic.auto_renew_account !== input.data.payerAccountId ||
+      topic.memo !== input.data.memo || topic.created_timestamp !== input.data.createdTimestamp) throw new HcsProofError("INVALID_PROOF");
+  return { topicId: topic.topic_id, restricted: true as const, customFees: false as const };
 }
 
 async function readJson(path: string, fetchFn: typeof fetch): Promise<unknown> {

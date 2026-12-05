@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { HCS_TESTNET_MIRROR, readHcsMessageProof } from "@/modules/web3/hedera/mirror";
+import { HCS_TESTNET_MIRROR, readHcsMessageProof, verifyRestrictedSetupTopic } from "@/modules/web3/hedera/mirror";
 
 const expected = { transactionId: "0.0.123@1700000000.123456789", topicId: "0.0.456", message: '{"eventId":"fixture-event"}', sequenceNumber: "7" };
 const transaction = {
@@ -69,5 +69,23 @@ describe("HCS mirror proof", () => {
     const fetchFn = provider();
     await expect(readHcsMessageProof({ ...expected, ...patch }, fetchFn)).rejects.toMatchObject({ code: "INVALID_PROOF" });
     expect(fetchFn).not.toHaveBeenCalled();
+  });
+});
+
+describe("restricted setup topic verification", () => {
+  const publicKey = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
+  const expectedTopic = { topicId: "0.0.456", publicKey, payerAccountId: "0.0.123", memo: "AURA HCS fixture", createdTimestamp: "1700000000.123456789" };
+  const key = { _type: "ECDSA_SECP256K1", key: publicKey };
+  const topic = { topic_id: "0.0.456", deleted: false, admin_key: key, submit_key: key, auto_renew_account: "0.0.123", auto_renew_period: 7776000, memo: expectedTopic.memo, created_timestamp: expectedTopic.createdTimestamp, fee_schedule_key: null, fee_exempt_key_list: [], custom_fees: { fixed_fees: [] } };
+  it("verifies the actual restricted topic", async () => {
+    await expect(verifyRestrictedSetupTopic(expectedTopic, vi.fn<typeof fetch>().mockResolvedValue(response(topic)))).resolves.toMatchObject({ restricted: true, customFees: false });
+  });
+  it.each([
+    { admin_key: null }, { submit_key: null }, { submit_key: { ...key, key: "03" + "a".repeat(64) } },
+    { fee_schedule_key: key }, { custom_fees: { fixed_fees: [{ amount: 1 }] } },
+    { auto_renew_account: "0.0.999" }, { deleted: true }, { memo: "unrelated" },
+    { created_timestamp: "1700000000.123456788" }, { topic_id: "0.0.999" },
+  ])("rejects changed permissions or creation identity %j", async patch => {
+    await expect(verifyRestrictedSetupTopic(expectedTopic, vi.fn<typeof fetch>().mockResolvedValue(response({ ...topic, ...patch })))).rejects.toMatchObject({ code: "INVALID_PROOF" });
   });
 });

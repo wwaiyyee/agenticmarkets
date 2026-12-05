@@ -307,3 +307,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: finish CLI and topic-permission verification, create a public account-specific plan, then request explicit authorization for its paid effects.
 - Contract change: none.
 - Next task: WEB-01 setup CLI/reconciliation and live authorization checkpoint.
+
+### 2026-12-06 — FY / Web3 — WEB-01 setup command ready for authorization
+- Status: IN_REVIEW for implementation; live HCS acceptance BLOCKED pending explicit paid-action authorization.
+- Delivered / files: `scripts/hedera/hcs-setup.mjs`, extended mirror topic verification and tests, `tests/unit/hcs-setup-cli.test.ts`, updated stages/handover. Plan-only default; apply requires exact saved hash, configured signer/preflight, fee sufficiency and durable attempt reservation. Actual topic keys/memo/creation/renewal/no-fee state must pass before messaging; hollow completion is allowed only during creation. Reconcile reads existing IDs without keys or signatures. Mirror error class now uses erasable TS syntax for direct Node 22 CLI use.
+- Tests run and results: PASS full suite 163/163 tests across 19 files; PASS lint (including Hedera scripts), strict project typecheck and script checkJs. Real plan-only CLI PASS after sandbox network retry; initial restricted-network run BLOCKED as expected. Existing npm ci evidence retained; no dependency change since then. Build/dev NOT RUN due existing Next/frozen-file issue. No signature, paid submission, permission mutation or swap performed.
+- Evidence / PR / sanitized references: account `0.0.11749638` still matches the configured hollow alias. Public plan hash `1b0e94b0d24f42863c5b34dbe932b62773ac9e4f0a3316582f0fb00d3dd49ea8`, event `4a637c1d-dea9-4132-8e1a-9efb9cc48cd6`, saved in ignored `.env.hcs-setup/plan.json`; no attempt files. Proposed immediate caps: 2 HBAR topic creation plus 1 HBAR message. Payer is also explicit 90-day renewal account; caps are not a lifetime renewal limit.
+- Blocker / owner / next action: FY authorizes or declines this concrete Testnet operation. Only after authorization run apply, reconcile exact live proof, verify completed native key and record actual topic/transaction/sequence/timestamps. No new ID after ambiguous results.
+- Contract change: none; no shared service schema or API/UI wiring.
+- Next task: authorized HCS smoke evidence, then WEB-02 persistence/reveal subject to MongoDB/ENS/BASE-02 dependencies.

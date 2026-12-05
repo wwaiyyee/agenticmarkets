@@ -1,11 +1,11 @@
 "use client";
 
-import { useConnection } from "wagmi";
+import { useAccount } from "wagmi";
 import { connectionChain } from "@/lib/wagmi";
 import { Icon } from "./Icon";
 
 export function HistoryWorkspace() {
-  const { isConnected, chainId } = useConnection();
+  const { isConnected, chainId } = useAccount();
   const walletReady = isConnected && chainId === connectionChain.id;
 
   return (

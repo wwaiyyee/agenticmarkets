@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { BaseError } from "viem";
-import { useConnect, useConnection, useConnectors, useDisconnect, useSwitchChain } from "wagmi";
+import { useConnect, useAccount, useConnectors, useDisconnect, useSwitchChain } from "wagmi";
 import { Icon } from "./Icon";
 import { connectionChain } from "@/lib/wagmi";
 import { truncateIdentity } from "@/utils/scaffold-hbar/identity";
@@ -15,11 +15,11 @@ function errorMessage(error: unknown): string {
 }
 
 export function ConnectWallet() {
-  const { address, chainId, isConnected, isConnecting, isReconnecting } = useConnection();
+  const { address, chainId, isConnected, isConnecting, isReconnecting } = useAccount();
   const connectors = useConnectors();
-  const { mutateAsync: connect } = useConnect();
-  const { mutateAsync: disconnect } = useDisconnect();
-  const { mutateAsync: switchChain } = useSwitchChain();
+  const { connectAsync: connect } = useConnect();
+  const { disconnectAsync: disconnect } = useDisconnect();
+  const { switchChainAsync: switchChain } = useSwitchChain();
   const [action, setAction] = useState<Action | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [missingWallet, setMissingWallet] = useState(false);

@@ -128,3 +128,9 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Browser limit: initial desktop home/header and an existing real chain-296 wallet were observed, and the Evidence empty-state interaction was checked. Later native browser accessibility/capture became unreliable. Full final visual/mobile review and actual new MetaMask approval/network-rejection flows remain NOT RUN; automated provider tests do not replace that acceptance.
 - Contract change: none. No signatures, network transactions, deployment or external messages were performed.
 - Next: human frontend/network review; secure signed login and live investigation adapters.
+
+### 2026-12-05 — Person 1 (WY scope) — BASE-01 RainbowKit compatibility checkpoint
+- Status: IN_PROGRESS. User requested RainbowKit and a direct commit after each small change.
+- Scope: pin RainbowKit 2.2.11 and wagmi 2.19.5; migrate the existing wallet/readiness hooks to wagmi 2 APIs before changing the UI. Published RainbowKit peer metadata requires wagmi ^2.9.0, so keeping wagmi 3 would require an unsupported dependency bypass.
+- Checks: 12 tests PASS, lint PASS, strict TypeScript PASS. Existing custom wallet UI is intentionally retained for this compatibility checkpoint; RainbowKit UI follows only after this change is committed.
+- Contract change: none. MetaMask-only injected connection and the Hedera entry requirement remain in force. No transactions or deployment.

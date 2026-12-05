@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useConnection } from "wagmi";
+import { useAccount } from "wagmi";
 import { agentRoles } from "@/lib/agentRoles";
 import { connectionChain } from "@/lib/wagmi";
 import { Icon, type IconName } from "./Icon";
@@ -36,7 +36,7 @@ function ReviewPanel() {
 }
 
 export function InvestigationWorkspace() {
-  const { isConnected, chainId } = useConnection();
+  const { isConnected, chainId } = useAccount();
   const walletReady = isConnected && chainId === connectionChain.id;
   const [route, setRoute] = useState<Route>("user");
   const [draft, setDraft] = useState({ tokenIn: "", tokenOut: "", amount: "", slippage: "0.5" });

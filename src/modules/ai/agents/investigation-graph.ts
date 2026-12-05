@@ -1,16 +1,24 @@
 /**
  * LangGraph Investigation Workflow
  * 
- * Orchestrates the 3 core agents sequentially:
- * START → Market → Security → Liquidity → Decision → END
+ * Orchestrates all 6 agents sequentially:
+ * START → Market → Security → Liquidity → Red-team → Simulation → Decision → END
  * 
- * Note: LangGraph.js parallel execution is complex, so we run sequentially for now
+ * Flow:
+ * 1. Market Agent: Technical analysis and price prediction
+ * 2. Security Agent: Contract verification and risk assessment
+ * 3. Liquidity Agent: Pool depth and slippage analysis
+ * 4. Red-team Agent: Cross-validation and contradiction detection
+ * 5. Simulation Agent: Downside scenarios and max loss calculation
+ * 6. Decision Agent: Final recommendation synthesis
  */
 
 import type { InvestigationState } from './types';
 import { marketAgentNode } from './market-agent';
 import { securityAgentNode } from './security-agent';
 import { liquidityAgentNode } from './liquidity-agent';
+import { redteamAgentNode } from './redteam-agent';
+import { simulationAgentNode } from './simulation-agent';
 import { decisionAgentNode } from './decision-agent';
 
 /**
@@ -48,7 +56,15 @@ export async function runInvestigation(
     const liquidityResult = await liquidityAgentNode(state);
     state = { ...state, ...liquidityResult };
 
-    // 4. Final decision
+    // 4. Red-team validation
+    const redteamResult = await redteamAgentNode(state);
+    state = { ...state, ...redteamResult };
+
+    // 5. Simulation analysis
+    const simulationResult = await simulationAgentNode(state);
+    state = { ...state, ...simulationResult };
+
+    // 6. Final decision
     const decisionResult = await decisionAgentNode(state);
     state = { ...state, ...decisionResult };
 

@@ -32,7 +32,7 @@ export interface InvestigationState {
   liquidityReport?: AgentReport;
   
   // Red-team analysis
-  redTeamReport?: AgentReport;
+  redteamReport?: AgentReport;
   
   // Simulation
   simulationReport?: AgentReport;
@@ -48,7 +48,7 @@ export interface InvestigationState {
  * Agent report structure matching shared schema
  */
 export interface AgentReport {
-  role: 'market' | 'security' | 'liquidity' | 'red-team' | 'simulation' | 'decision';
+  role: 'market' | 'security' | 'liquidity' | 'redteam' | 'simulation' | 'decision';
   recommendation: 'APPROVE' | 'REJECT' | 'INVESTIGATE';
   confidence: number; // 0-100
   riskScore: number; // 0-100

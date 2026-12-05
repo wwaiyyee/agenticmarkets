@@ -179,3 +179,11 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Tests run and results: `npm run lint` PASS; `npm run typecheck` PASS; `npm test` PASS (4 files, 14 tests); `npm run build` PASS (verified `<button ...>Connect Wallet</button>` present in `.next/server/app/index.html` header).
 - Contract change: none. Frozen baseline files match `22b8716`.
 - Next task: human browser review on `http://localhost:3000` (restart local dev/preview server if running an older build), then signed login.
+
+### 2026-12-05 — Person 1 (WY scope) — BASE-01 official RainbowKit ConnectButton
+- Status: IN_REVIEW for standard RainbowKit `ConnectButton`.
+- Delivered / files: `src/components/ConnectWallet.tsx` restored to RainbowKit's standard `<ConnectButton />` inside the top-right `.header-wallet` container (matching `https://rainbowkit.com/zh-CN/docs/installation`), `src/app/globals.css` (removed custom `ConnectButton.Custom` button classes), `tests/shell.test.tsx`.
+- Evidence / note: `ConnectButton` renders client-side after hydration by design; a stale `.next` cache caused a transient `/_not-found` ENOENT on initial build before `rm -rf .next && npm run build` succeeded cleanly.
+- Tests run and results: `npm run lint` PASS; `npm run typecheck` PASS; `npm test` PASS (4 files, 13 tests); clean `npm run build` PASS.
+- Contract change: none. Frozen baseline files match `22b8716`.
+- Next task: restart local dev/preview server if an older process is running, verify `<ConnectButton />` in the browser, then proceed to signed login.

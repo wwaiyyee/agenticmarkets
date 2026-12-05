@@ -13,7 +13,18 @@ Open http://localhost:3000. The application lives in `src/`; root npm scripts ow
 ```bash
 npm run lint
 npm run typecheck
+npm test
 npm run build
 ```
 
 The Proof Wall demo routes, native WalletConnect/Reown connectors and unused contract tooling have been removed from the active application. The upstream implementation remains available at Git commit `0199b7d`; dependency-free identity and Mirror transaction-ID helpers are retained under `src/utils/scaffold-hbar/` for later reviewed integration. Their transaction lookups are not verified HCS proof and cannot authorize execution. No Hedera backend integration is claimed by this foundation.
+
+## MetaMask connection
+
+Install/unlock the MetaMask browser extension, open the app and click **Connect MetaMask**. Approve the account request. The card shows the actual connected account and chain. Use the Sepolia and Hedera Testnet buttons to request a network change; MetaMask may ask to add Hedera Testnet first. Unsupported networks show a warning. Disconnect clears the application connection.
+
+Connection uses wagmi 3.6.0, viem 2.39.0 and one injected MetaMask connector. Automatic discovery of other wallets is disabled. Public RPC URLs are taken from viem's chain definitions unless overridden using `.env.example`. No API keys, funds or signing are required to test account connection.
+
+`src/lib/wagmi.ts` owns connector/network configuration, `src/components/Providers.tsx` supplies React context, and `src/components/ConnectWallet.tsx` owns the interactive card. Tests use an isolated EIP-1193 provider under `tests/`; the application always uses the installed browser wallet.
+
+This milestone establishes wallet connection only. Secure nonce/signature login and authenticated backend actions remain separate BASE-01 work. Manual extension approval, refresh/reconnect and both network prompts must still be reviewed in a real MetaMask browser before live acceptance is claimed.

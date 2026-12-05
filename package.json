@@ -6,10 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint src --max-warnings=0",
+    "lint": "eslint src tests --max-warnings=0",
     "typecheck": "tsc --noEmit",
     "postinstall": "husky",
-    "precommit": "lint-staged"
+    "precommit": "lint-staged",
+    "test": "vitest run"
   },
   "dependencies": {
     "@tanstack/react-query": "5.90.21",
@@ -20,14 +21,19 @@
     "wagmi": "3.6.0"
   },
   "devDependencies": {
-    "husky": "9.1.7",
-    "lint-staged": "15.5.2",
-    "@types/node": "18.19.130",
-    "@types/react": "19.2.14",
+    "@eslint/eslintrc": "3.3.4",
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/react": "16.3.3",
+    "@types/node": "22.20.7",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
     "eslint": "9.39.3",
     "eslint-config-next": "15.5.12",
+    "husky": "9.1.7",
+    "jsdom": "31.0.1",
+    "lint-staged": "15.5.2",
     "typescript": "5.9.3",
-    "@eslint/eslintrc": "3.3.4"
+    "vitest": "3.2.7"
   },
   "packageManager": "npm@10.9.9",
   "engines": {

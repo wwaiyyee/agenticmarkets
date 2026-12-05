@@ -92,3 +92,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Tests: upstream TypeScript PASS before changes; root TypeScript and production build (including lint) PASS. Unit tests NOT RUN for this structural migration; wallet tests follow in the next change. Sandbox registry DNS failed; dependency download retried with approved network access.
 - Contract change: none. No on-chain action, deployment or live wallet acceptance claimed.
 - Next task: verify root foundation, then add and verify MetaMask connection UI.
+
+### 2026-12-05 — Person 1 (WY scope) — BASE-01 / F-01 wallet connection
+- Status: IN_REVIEW for wallet UI; BASE-01/F-01 remain IN_PROGRESS for their broader scope.
+- Delivered / files: `src/lib/wagmi.ts`, `src/components/Providers.tsx`, `src/components/ConnectWallet.tsx`, root layout/home/CSS; MetaMask-only injected connector, Sepolia/Hedera Testnet, account and actual chain display, unsupported-chain warning, missing-extension/rejected-request errors and disconnect. Test fixtures are confined to `tests/wallet.test.tsx`.
+- Tests: lint PASS, strict TypeScript PASS, 5 tests PASS using actual wagmi connector/provider events (allowlist, missing extension, connection/switch/disconnect, rejection, external account/chain changes). Final production build PASS without missing-wallet-SDK warnings; browser smoke pending. Injected connector is imported from the installed wagmi public entry point to avoid bundling optional unused connectors.
+- Evidence: root normalization committed as 52f716e; wallet code uses installed wagmi 3.6.0/viem 2.39.0 APIs verified against package declarations and official injected-connector docs. No WalletConnect project ID or extra wallet SDK installed.
+- Live verification: NOT RUN with a real MetaMask extension; human approval and network switching remain acceptance steps. No signatures, transactions or deployment performed.
+- Contract change: none.
+- Next task: human wallet review, then secure signed login; other BASE-01/F-01 integrations remain pending.

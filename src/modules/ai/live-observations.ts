@@ -1,4 +1,5 @@
 import "server-only";
+import { loadHederaAnalysis } from "./hedera-analysis";
 import { createPublicClient, http } from "viem";
 import { sepolia } from "viem/chains";
 import { z } from "zod";
@@ -8,7 +9,7 @@ import { AnalysisRequestSchema, validateObservations, type AnalysisRequest } fro
 /** Read-only provider integration. No signer, transaction builder or mainnet fallback. */
 export async function loadLiveObservations(input: AnalysisRequest, signal: AbortSignal) {
   const request = AnalysisRequestSchema.parse(input);
-  if (request.chainId !== 11155111) return {};
+  if (request.chainId === 296) return loadHederaAnalysis(request, signal);
   if (!process.env.SEPOLIA_RPC_URL || !process.env.ETHERSCAN_API_KEY) throw new Error("Sepolia RPC and explorer configuration required");
   const rpc = createPublicClient({ chain: sepolia, transport: http(process.env.SEPOLIA_RPC_URL, { timeout: 8000, retryCount: 0 }) });
   if (await rpc.getChainId() !== 11155111) throw new Error("RPC network mismatch");

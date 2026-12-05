@@ -61,6 +61,7 @@ export const StressObservationSchema = OriginSchema.extend({
   maxPoolShareBps: z.number().int().min(1).max(10000),
 }).strict();
 export const ObservationSetSchema = z.object({
+  hts: OriginSchema.extend({ deleted: z.boolean(), paused: z.boolean(), adminKey: z.boolean(), freezeKey: z.boolean(), wipeKey: z.boolean(), supplyKey: z.boolean() }).strict().optional(),
   market: MarketObservationSchema.optional(),
   security: SecurityObservationSchema.optional(),
   liquidity: LiquidityObservationSchema.optional(),

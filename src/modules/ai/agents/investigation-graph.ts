@@ -98,11 +98,12 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
 export async function runInvestigation(tokenSymbol: string, tokenAddress: string, chainId = 296,
   deps: InvestigationDependencies = {}): Promise<InvestigationResult> {
   const request = AnalysisRequestSchema.parse({ tokenSymbol, tokenAddress, chainId });
-  const now = (deps.now ?? Date.now)();
+  let now = (deps.now ?? Date.now)();
   let observations = {};
   const errors: string[] = [];
   try {
     const raw = deps.loadObservations ? await bounded(signal => deps.loadObservations!(request, signal), deps.timeoutMs ?? 10_000) : {};
+    now = (deps.now ?? Date.now)();
     observations = validateObservations(raw, request, now);
   } catch { errors.push("Observation adapter unavailable or returned invalid evidence"); }
   const input: InvestigationState = { ...request, observations, analysisAt: new Date(now).toISOString(), errors: [] };

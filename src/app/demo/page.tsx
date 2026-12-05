@@ -2,12 +2,21 @@
 
 import { useState } from 'react';
 
+interface AgentEvidence {
+  type: 'price' | 'technical' | 'contract' | 'liquidity' | 'simulation' | 'reasoning';
+  value: string | number;
+  source: string;
+  observedAt: string;
+}
+
 interface AgentReport {
   role: string;
   recommendation: string;
   confidence: number;
   riskScore: number;
   reasoning: string;
+  evidence: AgentEvidence[];
+  timestamp: string;
 }
 
 interface InvestigationResult {
@@ -100,6 +109,8 @@ export default function DemoPage() {
   const [result, setResult] = useState<InvestigationResult | null>(null);
   const [network, setNetwork] = useState<'hedera' | 'ethereum'>('hedera');
   const [selectedToken, setSelectedToken] = useState<Token>(HEDERA_TOKENS[0]);
+  const [showEvidence, setShowEvidence] = useState(true);
+  const [expandedAgent, setExpandedAgent] = useState<string | null>(null);
 
   const runInvestigation = async () => {
     setLoading(true);
@@ -151,6 +162,14 @@ export default function DemoPage() {
           <p className="text-xl text-purple-200">
             Hedera-First • 4 Specialized Agents • Cross-Chain Analysis
           </p>
+          <div className="mt-4">
+            <button
+              onClick={() => setShowEvidence(!showEvidence)}
+              className="px-4 py-2 bg-purple-600/30 hover:bg-purple-600/50 text-purple-200 rounded-lg text-sm transition-all border border-purple-500/30"
+            >
+              {showEvidence ? '🔬 Hide Evidence & Analysis' : '🔬 Show Evidence & Analysis'}
+            </button>
+          </div>
         </div>
 
         {/* Network & Token Selection */}
@@ -297,6 +316,9 @@ export default function DemoPage() {
                   subtitle="Ensemble Technical Indicators"
                   report={result.marketReport}
                   color="blue"
+                  showEvidence={showEvidence}
+                  expanded={expandedAgent === 'market'}
+                  onToggle={() => setExpandedAgent(expandedAgent === 'market' ? null : 'market')}
                 />
               )}
 
@@ -307,6 +329,9 @@ export default function DemoPage() {
                   subtitle="Risk Scoring Engine"
                   report={result.securityReport}
                   color="yellow"
+                  showEvidence={showEvidence}
+                  expanded={expandedAgent === 'security'}
+                  onToggle={() => setExpandedAgent(expandedAgent === 'security' ? null : 'security')}
                 />
               )}
 
@@ -317,9 +342,159 @@ export default function DemoPage() {
                   subtitle="AMM Slippage Math"
                   report={result.liquidityReport}
                   color="green"
+                  showEvidence={showEvidence}
+                  expanded={expandedAgent === 'liquidity'}
+                  onToggle={() => setExpandedAgent(expandedAgent === 'liquidity' ? null : 'liquidity')}
                 />
               )}
             </div>
+
+            {/* Analysis Process Timeline */}
+            {showEvidence && (result.marketReport || result.securityReport || result.liquidityReport) && (
+              <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-8 border border-purple-500/30">
+                <h2 className="text-2xl font-bold text-white mb-6">🔬 Analysis Process & Data Flow</h2>
+                
+                <div className="space-y-4">
+                  {/* Step 1: Data Collection */}
+                  <div className="flex gap-4">
+                    <div className="flex-shrink-0 w-8 h-8 bg-purple-600 rounded-full flex items-center justify-center text-white font-bold">
+                      1
+                    </div>
+                    <div className="flex-1">
+                      <h3 className="text-white font-bold mb-2">Data Collection from Multiple Sources</h3>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <div className="bg-black/30 rounded p-3">
+                          <div className="text-blue-400 font-bold text-sm mb-1">💰 Price Data</div>
+                          <div className="text-xs text-purple-300">
+                            • SaucerSwap API (Hedera)<br/>
+                            • Binance Public API<br/>
+                            • CryptoCompare<br/>
+                            • 7-day historical data
+                          </div>
+                        </div>
+                        <div className="bg-black/30 rounded p-3">
+                          <div className="text-yellow-400 font-bold text-sm mb-1">🔒 Security Data</div>
+                          <div className="text-xs text-purple-300">
+                            • Etherscan API<br/>
+                            • Contract verification status<br/>
+                            • Source code analysis<br/>
+                            • Dangerous pattern detection
+                          </div>
+                        </div>
+                        <div className="bg-black/30 rounded p-3">
+                          <div className="text-green-400 font-bold text-sm mb-1">💧 Liquidity Data</div>
+                          <div className="text-xs text-purple-300">
+                            • SaucerSwap Pools<br/>
+                            • Uniswap V3 Subgraph<br/>
+                            • TVL & 24h Volume<br/>
+                            • Slippage calculation
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Step 2: Specialized Analysis */}
+                  <div className="flex gap-4">
+                    <div className="flex-shrink-0 w-8 h-8 bg-purple-600 rounded-full flex items-center justify-center text-white font-bold">
+                      2
+                    </div>
+                    <div className="flex-1">
+                      <h3 className="text-white font-bold mb-2">Specialized Mathematical Models (Not GPT-4!)</h3>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <div className="bg-blue-900/30 rounded p-3 border border-blue-500/30">
+                          <div className="text-blue-400 font-bold text-sm mb-1">📊 Market Model</div>
+                          <div className="text-xs text-purple-300 space-y-1">
+                            <div>✓ RSI (Relative Strength) × 25%</div>
+                            <div>✓ MACD (Momentum) × 30%</div>
+                            <div>✓ Bollinger Bands × 20%</div>
+                            <div>✓ SMA (Trend) × 15%</div>
+                            <div>✓ EMA (Momentum) × 10%</div>
+                            <div className="text-blue-300 mt-2">→ Ensemble weighted score</div>
+                          </div>
+                        </div>
+                        <div className="bg-yellow-900/30 rounded p-3 border border-yellow-500/30">
+                          <div className="text-yellow-400 font-bold text-sm mb-1">🛡️ Security Model</div>
+                          <div className="text-xs text-purple-300 space-y-1">
+                            <div>✓ Verification check (+0/-60)</div>
+                            <div>✓ selfdestruct pattern (+40)</div>
+                            <div>✓ delegatecall pattern (+30)</div>
+                            <div>✓ tx.origin auth (+30)</div>
+                            <div>✓ Unchecked sends (+20)</div>
+                            <div className="text-yellow-300 mt-2">→ Risk point accumulation</div>
+                          </div>
+                        </div>
+                        <div className="bg-green-900/30 rounded p-3 border border-green-500/30">
+                          <div className="text-green-400 font-bold text-sm mb-1">💧 Liquidity Model</div>
+                          <div className="text-xs text-purple-300 space-y-1">
+                            <div>✓ AMM constant product</div>
+                            <div>✓ Slippage = size / (2×TVL)</div>
+                            <div>✓ Volume/Liquidity ratio</div>
+                            <div>✓ Price impact calculation</div>
+                            <div>✓ Risk thresholds</div>
+                            <div className="text-green-300 mt-2">→ Real DEX math formulas</div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Step 3: Decision Fusion */}
+                  <div className="flex gap-4">
+                    <div className="flex-shrink-0 w-8 h-8 bg-purple-600 rounded-full flex items-center justify-center text-white font-bold">
+                      3
+                    </div>
+                    <div className="flex-1">
+                      <h3 className="text-white font-bold mb-2">Multi-Criteria Decision Fusion (Fuzzy Logic MCDA)</h3>
+                      <div className="bg-black/30 rounded p-4">
+                        <div className="grid grid-cols-3 gap-4 mb-4">
+                          <div className="text-center">
+                            <div className="text-yellow-400 font-bold text-2xl">45%</div>
+                            <div className="text-purple-300 text-xs">Security Weight</div>
+                            <div className="text-yellow-300 text-xs mt-1">(Can VETO)</div>
+                          </div>
+                          <div className="text-center">
+                            <div className="text-blue-400 font-bold text-2xl">30%</div>
+                            <div className="text-purple-300 text-xs">Market Weight</div>
+                          </div>
+                          <div className="text-center">
+                            <div className="text-green-400 font-bold text-2xl">25%</div>
+                            <div className="text-purple-300 text-xs">Liquidity Weight</div>
+                          </div>
+                        </div>
+                        <div className="text-purple-300 text-xs text-center">
+                          Final Score = (Security × 0.45) + (Market × 0.30) + (Liquidity × 0.25)<br/>
+                          <span className="text-red-400">If Security Risk &gt; 70 → Auto REJECT (Veto Power)</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Step 4: Output */}
+                  <div className="flex gap-4">
+                    <div className="flex-shrink-0 w-8 h-8 bg-purple-600 rounded-full flex items-center justify-center text-white font-bold">
+                      4
+                    </div>
+                    <div className="flex-1">
+                      <h3 className="text-white font-bold mb-2">Transparent Decision with Full Auditability</h3>
+                      <div className="bg-gradient-to-r from-purple-900/50 to-pink-900/50 rounded p-4 border border-purple-500/30">
+                        <div className="text-purple-300 text-sm">
+                          Every decision includes:
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 mt-2 text-xs text-white">
+                          <div>✓ All data sources with timestamps</div>
+                          <div>✓ Mathematical calculations shown</div>
+                          <div>✓ Confidence intervals explained</div>
+                          <div>✓ Risk factors identified</div>
+                          <div>✓ Traceability to raw data</div>
+                          <div>✓ No black-box decisions</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Final Decision */}
             {result.decisionReport && (
@@ -366,17 +541,26 @@ export default function DemoPage() {
   );
 }
 
-function AgentCard({ title, subtitle, report, color }: {
+function AgentCard({ title, subtitle, report, color, showEvidence, expanded, onToggle }: {
   title: string;
   subtitle: string;
   report: AgentReport;
   color: 'blue' | 'yellow' | 'green';
+  showEvidence: boolean;
+  expanded: boolean;
+  onToggle: () => void;
 }) {
   const colorClasses = {
     blue: 'from-blue-900/50 to-blue-800/50 border-blue-500/30',
     yellow: 'from-yellow-900/50 to-yellow-800/50 border-yellow-500/30',
     green: 'from-green-900/50 to-green-800/50 border-green-500/30'
   };
+
+  const evidenceByType = report.evidence?.reduce((acc, ev) => {
+    if (!acc[ev.type]) acc[ev.type] = [];
+    acc[ev.type].push(ev);
+    return acc;
+  }, {} as Record<string, AgentEvidence[]>) || {};
 
   return (
     <div className={`bg-gradient-to-br ${colorClasses[color]} backdrop-blur-lg rounded-2xl p-6 border`}>
@@ -397,25 +581,90 @@ function AgentCard({ title, subtitle, report, color }: {
         
         <div className="flex justify-between items-center">
           <span className="text-purple-300 text-sm">Confidence:</span>
-          <span className="text-white font-bold">{report.confidence}%</span>
+          <div className="flex items-center gap-2">
+            <div className="w-24 h-2 bg-black/30 rounded-full overflow-hidden">
+              <div 
+                className="h-full bg-gradient-to-r from-purple-500 to-pink-500"
+                style={{ width: `${report.confidence}%` }}
+              />
+            </div>
+            <span className="text-white font-bold text-sm">{report.confidence}%</span>
+          </div>
         </div>
         
         <div className="flex justify-between items-center">
           <span className="text-purple-300 text-sm">Risk Score:</span>
-          <span className={`font-bold ${
-            report.riskScore < 30 ? 'text-green-400' :
-            report.riskScore < 70 ? 'text-yellow-400' :
-            'text-red-400'
-          }`}>
-            {report.riskScore}/100
-          </span>
+          <div className="flex items-center gap-2">
+            <div className="w-24 h-2 bg-black/30 rounded-full overflow-hidden">
+              <div 
+                className={`h-full ${
+                  report.riskScore < 30 ? 'bg-green-500' :
+                  report.riskScore < 70 ? 'bg-yellow-500' :
+                  'bg-red-500'
+                }`}
+                style={{ width: `${report.riskScore}%` }}
+              />
+            </div>
+            <span className={`font-bold text-sm ${
+              report.riskScore < 30 ? 'text-green-400' :
+              report.riskScore < 70 ? 'text-yellow-400' :
+              'text-red-400'
+            }`}>
+              {report.riskScore}/100
+            </span>
+          </div>
         </div>
       </div>
 
-      <div className="bg-black/30 rounded-lg p-3">
+      <div className="bg-black/30 rounded-lg p-3 mb-3">
         <div className="text-purple-300 text-xs mb-1">Reasoning:</div>
-        <div className="text-white text-sm line-clamp-3">{report.reasoning}</div>
+        <div className="text-white text-sm">{report.reasoning}</div>
       </div>
+
+      {/* Evidence Section */}
+      {showEvidence && report.evidence && report.evidence.length > 0 && (
+        <div className="mt-4 border-t border-white/10 pt-4">
+          <button
+            onClick={onToggle}
+            className="w-full flex items-center justify-between text-purple-300 hover:text-purple-200 transition-colors mb-2"
+          >
+            <span className="text-xs font-semibold">🔬 EVIDENCE & DATA SOURCES ({report.evidence.length})</span>
+            <span className="text-lg">{expanded ? '▼' : '▶'}</span>
+          </button>
+          
+          {expanded && (
+            <div className="space-y-2 mt-3">
+              {Object.entries(evidenceByType).map(([type, items]) => (
+                <div key={type} className="bg-black/20 rounded p-2">
+                  <div className="text-xs font-bold text-purple-400 uppercase mb-1">
+                    {type === 'price' && '💰 Price Data'}
+                    {type === 'technical' && '📊 Technical Analysis'}
+                    {type === 'contract' && '📄 Contract Info'}
+                    {type === 'liquidity' && '💧 Liquidity Data'}
+                  </div>
+                  {items.map((ev, idx) => (
+                    <div key={idx} className="ml-2 mb-1 text-xs">
+                      <div className="flex justify-between items-start gap-2">
+                        <span className="text-purple-300 flex-1">{ev.source}:</span>
+                        <span className="text-white font-mono">
+                          {typeof ev.value === 'number' && ev.type === 'price' 
+                            ? `$${ev.value.toFixed(6)}`
+                            : typeof ev.value === 'number'
+                            ? ev.value.toFixed(2)
+                            : ev.value}
+                        </span>
+                      </div>
+                      <div className="text-purple-400/50 text-xs">
+                        {new Date(ev.observedAt).toLocaleTimeString()}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

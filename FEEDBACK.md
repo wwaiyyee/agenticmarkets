@@ -280,3 +280,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: build the restricted topic/message setup with durable attempt records, validate actual unsigned SDK bodies, then ask FY for the specific paid-action authorization required by AGENTS.md section 3. No paid operation is prepared or approved yet.
 - Contract change: none; module internal functions only, no service-factory/API integration or shared schema changes.
 - Next task: finish WEB-01 setup/reconciliation before WEB-02 commitment persistence and reveal.
+
+### 2026-12-06 — FY / Web3 — handover checkpoint
+- Status: IN_REVIEW; live WEB-01/F-04 acceptance remains BLOCKED as described above.
+- Delivered / files: `docs/web3-handover.md` records user authorizations, commits, exact current behavior, account evidence, preserved dirty files, supported toolchain, outstanding dependencies, stage acceptance and a copyable continuation prompt. User requested usage-aware handover; account usage percentage is not visible, so the document was written proactively.
+- Tests run and results: PASS final full suite 119/119 tests across 16 files, lint and typecheck on Node 22.23.4/npm 10.9.9; PASS earlier normal npm ci. Build/dev and browser acceptance NOT RUN; frozen-file drift remains unresolved. No signature, paid operation, HCS submission or swap performed.
+- Evidence / PR / sanitized references: dependency commit `7b65ce3`, mirror verifier commit `72e3f65`; local commits only, no push/deployment. No secrets included in handover.
+- Blocker / owner / next action: next agent completes/tests the concrete HCS setup and durable attempt handling, then asks FY for the exact paid-action authorization. P1/team owns existing Next startup/frozen-baseline repair; shared BASE-02 and provider dependencies remain open.
+- Contract change: none.
+- Next task: WEB-01 restricted-topic/message setup, followed by actual authorized mirror proof.

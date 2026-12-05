@@ -36,3 +36,20 @@ it("validates observations against time after fetching, rather than rejecting fr
   expect(result.errors).toEqual([]);
   expect(result.securityReport?.status).toBe("AVAILABLE");
 });
+
+it("does not label gapped hourly observations as a complete 24-hour volume measurement", async () => {
+  const mock = providers();
+  const original = mock.getMockImplementation()!;
+  mock.mockImplementation(async (...args) => {
+    const response = await original(...args);
+    if (String(args[0]).includes("/prices/") && !String(args[0]).includes("/latest/")) {
+      const rows = await response.json();
+      return Response.json(rows.filter((_: unknown, index: number) => index !== 68));
+    }
+    return response;
+  });
+  const result = await runInvestigation("WHBAR", "0.0.15058", 296, { loadObservations: loadLiveObservations });
+  expect(result.marketReport?.status).toBe("AVAILABLE");
+  expect(result.volume24h).toBeUndefined();
+  expect(result.liquidityReport?.status).toBe("UNAVAILABLE");
+});

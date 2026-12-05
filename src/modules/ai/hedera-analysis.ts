@@ -26,14 +26,15 @@ export async function loadHederaAnalysis(request: AnalysisRequest, signal: Abort
   const unique = new Map(candles.map(c => [c.timestampSeconds, c])); unique.set(latest.timestampSeconds, latest);
   const history = [...unique.values()].sort((a, b) => a.timestampSeconds - b.timestampSeconds);
   // Last 24 closed hourly candles; never annualized or synthesized from price.
-  const hourly = candles.filter(c => c.timestampSeconds > end - 86400);
+  const hourly = candles.filter(c => c.timestampSeconds <= end).slice(-24);
+  const fullDay = hourly.length === 24 && hourly.every((c, i) => i === 0 || c.timestampSeconds - hourly[i - 1].timestampSeconds === 3600);
   const volume = hourly.reduce((sum, c) => sum + c.volumeUsd, 0);
   const source = { chainId: 296 as const, tokenAddress: id, source: "SaucerSwap Testnet candles", observedAt: new Date(latest.timestampSeconds * 1000).toISOString(),
     blockRef: `provider-candle:${latest.timestampSeconds}`, payloadDigest: sha256Hex(canonicalizeJson({ candles, latest })) };
   const observations: Record<string, unknown> = {
-    market: { ...source, priceUsd: latest.closeUsd, history: history.map(c => ({ timestamp: c.timestampSeconds * 1000, price: c.closeUsd })), ...(hourly.length >= 23 ? { volume24hUsd: volume } : {}) },
+    market: { ...source, priceUsd: latest.closeUsd, history: history.map(c => ({ timestamp: c.timestampSeconds * 1000, price: c.closeUsd })), ...(fullDay ? { volume24hUsd: volume } : {}) },
   };
-  if (hourly.length >= 23) observations.liquidity = { ...source, tvlUsd: latest.liquidityUsd, volume24hUsd: volume };
+  if (fullDay) observations.liquidity = { ...source, tvlUsd: latest.liquidityUsd, volume24hUsd: volume };
   if (metadataResponse.ok) {
     const metadata = z.object({ token_id: z.literal(id), deleted: z.boolean(), pause_status: z.string(), admin_key: z.unknown(), freeze_key: z.unknown(), wipe_key: z.unknown(), supply_key: z.unknown() }).parse(await metadataResponse.json());
     for (const key of ["admin_key", "freeze_key", "wipe_key", "supply_key"] as const) if (metadata[key] === undefined) throw new Error("Missing HTS control field");

@@ -57,3 +57,15 @@ No private key was stored or used. The key disclosed in chat must be treated as 
 - [Mirror account lookup by native ID or EVM address](https://docs.hedera.com/api-reference/accounts/get-account-by-alias-id-or-evm-address)
 
 HCS and Hiero CLI skill instructions were inspected; HCS guidance is available in the installed catalog. No CLI installer or fresh skills installer was run. Installed skills do not prove SDK or protocol integration.
+
+## Stage 2a — local signer binding
+
+```bash
+node --env-file=.env.local scripts/hedera/verify-signer.mjs
+```
+
+This diagnostic supports raw 32-byte ECDSA keys with an optional `0x` prefix. It derives only a public key locally, then compares it to the mirror's current account key. A rotated account's immutable EVM alias cannot override a mismatched current key. Unknown, ED25519 and composite keys fail closed rather than being guessed. No signature is made, and neither private key nor parser/provider errors are printed.
+
+On 2026-12-06 FY configured the supplied account/key locally and explicitly asked to continue. The diagnostic returned `HOLLOW_ALIAS_MATCH` for `0.0.11749638`: the local key derives the account's EVM alias, but the mirror reports `key: null`. Its BLOCKED exit is intentional, not an incorrect-key diagnosis. An authorized first transaction paying from and signed by this ECDSA account can complete it; that state change has not been performed. This does not verify HCS permissions.
+
+Sources: [Hollow account completion](https://docs.hedera.com/evm/development/accounts#how-completion-works), [Hedera compressed ECDSA keys](https://docs.hedera.com/reference/protobuf/basic-types/key).

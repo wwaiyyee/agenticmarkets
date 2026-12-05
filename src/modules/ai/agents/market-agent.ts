@@ -8,7 +8,8 @@
  */
 
 import type { InvestigationState, AgentReport, AgentEvidence } from './types';
-import { getCurrentPrice, getHistoricalPrices } from '../tools/price-tools';
+import { validateObservations } from '../evidence';
+import { analysisTime, sourced, unavailable } from './report';
 import { calculateIndicators, type TechnicalAnalysis } from '../analysis/indicators';
 import { MarketModel } from '../models/market-model';
 
@@ -22,34 +23,12 @@ export async function marketAgentNode(state: InvestigationState): Promise<Partia
   const errors: string[] = [...state.errors];
   
   try {
-    // 1. Fetch current price
-    const currentPrice = await getCurrentPrice(state.tokenSymbol);
-    if (!currentPrice) {
-      errors.push('Market Agent: Failed to fetch current price');
-      return { 
-        errors,
-        marketReport: createErrorReport('market', 'Failed to fetch price data')
-      };
-    }
-    
-    evidence.push({
-      type: 'price',
-      value: currentPrice,
-      source: 'Multi-source price fetcher',
-      observedAt: new Date().toISOString()
-    });
-    
-    // 2. Fetch historical prices (7 days)
-    const priceHistory = await getHistoricalPrices(state.tokenSymbol, 168); // 7 days hourly
-    if (!priceHistory || priceHistory.length === 0) {
-      errors.push('Market Agent: Failed to fetch historical prices');
-      return { 
-        currentPrice,
-        errors,
-        marketReport: createErrorReport('market', 'Insufficient historical data')
-      };
-    }
-    
+    const observation = validateObservations(state.observations ?? {}, state, Date.parse(analysisTime(state))).market;
+    if (!observation) return { marketReport: unavailable('market', 'Network-bound price history unavailable.', state) };
+    const currentPrice = observation.priceUsd;
+    const priceHistory = observation.history;
+    evidence.push(sourced('price', currentPrice, observation));
+
     // 3. Calculate technical indicators
     const indicators = calculateIndicators(priceHistory.map(p => p.price));
     
@@ -57,18 +36,18 @@ export async function marketAgentNode(state: InvestigationState): Promise<Partia
       type: 'technical',
       value: indicators.rsi,
       source: 'RSI Indicator',
-      observedAt: new Date().toISOString()
+      observedAt: observation.observedAt
     });
     
     evidence.push({
       type: 'technical',
       value: indicators.macd.MACD,
       source: 'MACD Indicator',
-      observedAt: new Date().toISOString()
+      observedAt: observation.observedAt
     });
     
     // 4. Fetch volume24h (use pool data or fallback to 0)
-    const volume24h = state.volume24h || 0;
+    const volume24h = observation.volume24hUsd;
     
     // 5. Use SPECIALIZED MARKET MODEL with SMART features
     const model = new MarketModel();
@@ -83,7 +62,7 @@ export async function marketAgentNode(state: InvestigationState): Promise<Partia
       type: 'technical',
       value: signal.action,
       source: 'Market Model Ensemble (SMART)',
-      observedAt: new Date().toISOString()
+      observedAt: observation.observedAt
     });
     
     // Add SMART warnings if present
@@ -93,7 +72,7 @@ export async function marketAgentNode(state: InvestigationState): Promise<Partia
           type: 'reasoning',
           value: warning,
           source: 'SMART Volume Validation',
-          observedAt: new Date().toISOString()
+          observedAt: observation.observedAt
         });
       });
     }
@@ -103,14 +82,14 @@ export async function marketAgentNode(state: InvestigationState): Promise<Partia
     
     // 7. Build market report
     const marketReport: AgentReport = {
-      role: 'market',
+      role: 'market', status: 'AVAILABLE', method: 'technical-heuristic/v2',
       recommendation: signal.action === 'BUY' ? 'APPROVE' : 
                      signal.action === 'SELL' ? 'REJECT' : 'INVESTIGATE',
       confidence: signal.confidence,
       riskScore: calculateMarketRisk(indicators, signal),
       reasoning,
       evidence,
-      timestamp: new Date().toISOString()
+      timestamp: analysisTime(state)
     };
     
     console.log(`🔵 Market Agent: ${marketReport.recommendation} (${marketReport.confidence}% confidence, ${signal.trend} trend)`);
@@ -137,7 +116,7 @@ export async function marketAgentNode(state: InvestigationState): Promise<Partia
     
     return {
       errors,
-      marketReport: createErrorReport('market', errorMsg)
+      marketReport: unavailable('market', 'Technical analysis unavailable: ' + errorMsg, state)
     };
   }
 }
@@ -196,19 +175,4 @@ function buildReasoning(
   parts.push(`Recommendation: ${signal.action} with ${signal.confidence}% confidence`);
   
   return parts.join('. ');
-}
-
-/**
- * Create error report when agent fails
- */
-function createErrorReport(role: AgentReport['role'], errorMsg: string): AgentReport {
-  return {
-    role,
-    recommendation: 'REJECT',
-    confidence: 0,
-    riskScore: 100,
-    reasoning: `Agent failed: ${errorMsg}`,
-    evidence: [],
-    timestamp: new Date().toISOString()
-  };
 }

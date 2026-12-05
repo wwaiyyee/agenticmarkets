@@ -152,7 +152,7 @@ function detectCriticalViolations(state: InvestigationState): string[] {
     if (!report) return;
     
     // Check for REJECT recommendations with high risk
-    if (report.recommendation === 'REJECT' && report.riskScore > 70) {
+    if (report.recommendation === 'REJECT' && (report.riskScore ?? 100) > 70) {
       violations.push(`${name}: ${report.reasoning.substring(0, 100)}...`);
     }
     

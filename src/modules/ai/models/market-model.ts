@@ -1,7 +1,7 @@
 /**
  * Market Agent Specialized Model
  * 
- * Uses ensemble of technical indicators with trained weights
+ * Uses ensemble of technical indicators with fixed heuristic weights
  * No GPT-4 - pure quantitative analysis
  */
 
@@ -29,10 +29,10 @@ export interface SignalComponent {
 
 /**
  * Specialized Market Model - Ensemble Technical Analysis
- * Trained weights based on historical backtesting
+ * Fixed weights; no training or backtest evidence is claimed
  */
 export class MarketModel {
-  // Trained weights (these would come from backtesting in production)
+  // Heuristic weights (not learned parameters)
   private readonly weights = {
     rsi: 0.25,
     macd: 0.30,
@@ -41,7 +41,7 @@ export class MarketModel {
     ema: 0.10
   };
 
-  // Thresholds tuned from historical data
+  // Configured heuristic thresholds
   private readonly thresholds = {
     rsi: { oversold: 30, overbought: 70 },
     macd: { strong: 5, weak: 1 },
@@ -121,8 +121,8 @@ export class MarketModel {
     const volumeConfirmed = this.validateVolume(volume24h, priceHistory);
     const warnings: string[] = [];
     
-    if (!volumeConfirmed && volume24h !== undefined) {
-      warnings.push('Low trading volume - price signals may be unreliable');
+    if (!volumeConfirmed) {
+      warnings.push(volume24h === undefined ? 'Trading volume unavailable - signal is unconfirmed' : 'Low trading volume - price signals may be unreliable');
       confidence *= 0.8; // Reduce confidence by 20%
     }
 
@@ -213,7 +213,7 @@ export class MarketModel {
     bollinger: { upper: number; middle: number; lower: number },
     price: number
   ): SignalComponent {
-    const position = (price - bollinger.lower) / (bollinger.upper - bollinger.lower);
+    const position = bollinger.upper === bollinger.lower ? 0.5 : (price - bollinger.lower) / (bollinger.upper - bollinger.lower);
 
     let signal: 'BUY' | 'SELL' | 'NEUTRAL';
     let confidence: number;
@@ -315,7 +315,7 @@ export class MarketModel {
    * SMART: Validate volume supports price move
    */
   private validateVolume(volume24h?: number, priceHistory?: number[]): boolean {
-    if (!volume24h || !priceHistory || priceHistory.length < 7) return true;
+    if (volume24h === undefined || !priceHistory || priceHistory.length < 7) return false;
     const recentPrices = priceHistory.slice(-24);
     const avgPrice = recentPrices.reduce((a, b) => a + b, 0) / recentPrices.length;
     const priceVolatility = Math.abs(priceHistory[priceHistory.length - 1] - avgPrice) / avgPrice;

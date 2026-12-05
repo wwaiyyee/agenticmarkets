@@ -45,10 +45,10 @@ export interface ContractData {
 
 /**
  * Specialized Security Model - Risk Scoring Engine
- * Based on historical patterns of scams and exploits
+ * Rule-based source screening; no learned classifier is integrated
  */
 export class SecurityModel {
-  // Risk weights (tuned from historical exploit analysis)
+  // Risk weights (fixed heuristic values)
   private readonly riskWeights = {
     unverified: 60,          // Highest risk - can't audit code
     noSourceCode: 40,        // High risk - obfuscated

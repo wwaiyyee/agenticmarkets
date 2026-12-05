@@ -21,9 +21,10 @@ export interface TechnicalAnalysis {
 
 /**
  * Calculate all technical indicators and generate trading signal
- * Uses proven indicators with 50+ years of backtesting data
+ * Deterministic indicator baseline; no AURA backtest or calibration is claimed
  */
 export function calculateIndicators(prices: number[]): TechnicalAnalysis {
+  if (prices.some(price => !Number.isFinite(price) || price <= 0)) throw new Error("Invalid price history");
   if (prices.length < 50) {
     throw new Error(`Insufficient price data: need 50 points, got ${prices.length}`);
   }
@@ -33,7 +34,7 @@ export function calculateIndicators(prices: number[]): TechnicalAnalysis {
   
   // RSI (Relative Strength Index) - 14 period
   const rsiValues = RSI.calculate({ values: prices, period: 14 });
-  const rsi = rsiValues[rsiValues.length - 1] || 50;
+  const rsi = rsiValues[rsiValues.length - 1];
   
   // MACD (Moving Average Convergence Divergence)
   const macdValues = MACD.calculate({
@@ -45,10 +46,11 @@ export function calculateIndicators(prices: number[]): TechnicalAnalysis {
     SimpleMASignal: false
   });
   const macdLast = macdValues[macdValues.length - 1];
+  if (macdLast?.MACD === undefined || macdLast.signal === undefined || macdLast.histogram === undefined) throw new Error("MACD unavailable");
   const macd = {
-    MACD: macdLast?.MACD ?? 0,
-    signal: macdLast?.signal ?? 0,
-    histogram: macdLast?.histogram ?? 0
+    MACD: macdLast.MACD,
+    signal: macdLast.signal,
+    histogram: macdLast.histogram
   };
   
   // Bollinger Bands - 20 period, 2 std dev
@@ -57,20 +59,19 @@ export function calculateIndicators(prices: number[]): TechnicalAnalysis {
     values: prices,
     stdDev: 2
   });
-  const bollinger = bbValues[bbValues.length - 1] || {
-    upper: currentPrice * 1.02,
-    middle: currentPrice,
-    lower: currentPrice * 0.98
-  };
+  const bollinger = bbValues[bbValues.length - 1];
   
   // Simple Moving Average - 20 period
   const sma20Values = SMA.calculate({ period: 20, values: prices });
-  const sma20 = sma20Values[sma20Values.length - 1] || currentPrice;
+  const sma20 = sma20Values[sma20Values.length - 1];
   
   // Exponential Moving Average - 50 period
   const ema50Values = EMA.calculate({ period: 50, values: prices });
-  const ema50 = ema50Values[ema50Values.length - 1] || currentPrice;
+  const ema50 = ema50Values[ema50Values.length - 1];
   
+  if (!bollinger || ![rsi, macd.MACD, macd.signal, macd.histogram, sma20, ema50].every(Number.isFinite)) {
+    throw new Error("Indicator calculation unavailable");
+  }
   // --- Signal Generation Logic ---
   // Combine multiple indicators for robust signal
   
@@ -116,7 +117,7 @@ export function calculateIndicators(prices: number[]): TechnicalAnalysis {
   }
   
   // 3. Bollinger Bands Analysis
-  const bbPosition = (currentPrice - bollinger.lower) / (bollinger.upper - bollinger.lower);
+  const bbPosition = bollinger.upper === bollinger.lower ? 0.5 : (currentPrice - bollinger.lower) / (bollinger.upper - bollinger.lower);
   if (bbPosition < 0.2) {
     bullishSignals++;
     reasoning.push('Price near lower Bollinger Band (oversold)');

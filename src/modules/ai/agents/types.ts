@@ -4,6 +4,7 @@
  * Each agent produces a structured report with evidence and confidence
  */
 
+import type { ObservationSet } from '../evidence';
 import type { TechnicalSignal } from '../analysis/indicators';
 
 /**
@@ -15,6 +16,8 @@ export interface InvestigationState {
   tokenAddress: string;
   chainId: number;
   
+  observations?: ObservationSet;
+  analysisAt?: string;
   // Market analysis
   currentPrice?: number;
   priceHistory?: Array<{ timestamp: number; price: number }>;
@@ -50,8 +53,10 @@ export interface InvestigationState {
 export interface AgentReport {
   role: 'market' | 'security' | 'liquidity' | 'redteam' | 'simulation' | 'decision';
   recommendation: 'APPROVE' | 'REJECT' | 'INVESTIGATE';
-  confidence: number; // 0-100
-  riskScore: number; // 0-100
+  status: 'AVAILABLE' | 'UNAVAILABLE';
+  method: string;
+  confidence: number; // Heuristic strength, never a calibrated probability
+  riskScore?: number; // 0-100
   reasoning: string;
   evidence: AgentEvidence[];
   timestamp: string;
@@ -65,6 +70,8 @@ export interface AgentEvidence {
   value: string | number;
   source: string;
   observedAt: string;
+  blockRef?: string;
+  payloadDigest?: string;
 }
 
 /**

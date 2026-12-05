@@ -36,10 +36,10 @@ export interface PoolData {
 
 /**
  * Specialized Liquidity Model - AMM Math Engine
- * Uses Uniswap V3 concentrated liquidity formulas
+ * Heuristic TVL sensitivity baseline; not a Uniswap V3 quote
  */
 export class LiquidityModel {
-  // Liquidity thresholds (from historical DEX analysis)
+  // Liquidity thresholds (configured heuristic values)
   private readonly thresholds = {
     excellent: 10_000_000, // $10M+
     good: 1_000_000,       // $1M+

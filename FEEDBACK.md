@@ -148,3 +148,11 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Delivered: `next.config.ts` excludes only those unconfigured SDK implementations from this injected-only application bundle. Revisit exclusions before adding connectors. TypeScript/lint/build checks are not disabled.
 - Checks: production build PASS without missing-module warnings; all three pages generated. The actual MetaMask path remains wagmi's injected connector, covered by the 13-test suite recorded above.
 - Contract change: none. Next: clean-lockfile install and local preview verification.
+
+### 2026-12-05 — Person 1 (WY scope) — BASE-01 RainbowKit verification
+- Status: IN_REVIEW. Code committed separately before each next change: 9c2c6db (dependency/hooks), a8bb82d (RainbowKit UI), da3b090 (unused-SDK bundle fix).
+- Checks PASS: 13 tests after a clean online `npm ci`, lint, strict TypeScript, production build without missing-module warnings. Online `npm ci` used the committed lockfile without legacy/force flags; npm emitted upstream transitive peer/deprecation warnings. The preliminary offline attempt failed only because a registry metadata cache entry was missing.
+- Local preview: http://localhost:3000; home, Agents, History, MetaMask SVG and client JavaScript/CSS assets return HTTP 200. RainbowKit is client-mounted, so its button is verified in component/browser checks rather than required in initial server HTML.
+- Browser: observed the RainbowKit account control and then its Connect MetaMask state in the top-right header; desktop screenshot reviewed. User interaction overlapped native automation, so full manual modal/approval acceptance remains NOT RUN by the agent. The seven wallet tests render real RainbowKit dialogs; no RPC/runtime fixture is imported by the app.
+- Contract change: none. Frozen planning files match 22b8716. No signature, transaction, deployment or external message performed.
+- Next: human RainbowKit approval/network review, then the separate signed-login milestone.

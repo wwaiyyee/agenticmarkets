@@ -30,12 +30,16 @@ export function createInvestigationHandler(deps: Dependencies = {}) {
       if (!parsed.success) return reply({ error: "Enter a valid testnet token and network." }, 400);
       const allowed = await (deps.limit ?? (async address => (await mongoRateLimiter.consume(`analysis:${address.toLowerCase()}`, 5, 60000, new Date())).allowed))(session.address);
       if (!allowed) return reply({ error: "Analysis rate limit reached. Try again in a minute." }, 429);
+      // A native-HBAR request uses explicit wrapped-market context. Never bind
+      // WHBAR observations to native HBAR or treat the wrapper as an execution allowlist.
+      const wrapped = parsed.data.chainId === 296 && parsed.data.tokenAddress === "HBAR";
+      const instrument = wrapped ? { ...parsed.data, tokenSymbol: "WHBAR", tokenAddress: "0.0.15058" } : parsed.data;
       const providerFacts = parsed.data.chainId === 296 ? await inspectHederaToken(parsed.data).catch(() => ({ status: "UNAVAILABLE", reason: "Testnet Mirror Node unavailable." })) : null;
-      const result = await (deps.run ?? runInvestigation)(parsed.data.tokenSymbol, parsed.data.tokenAddress, parsed.data.chainId, { loadObservations: loadLiveObservations });
+      const result = await (deps.run ?? runInvestigation)(instrument.tokenSymbol, instrument.tokenAddress, instrument.chainId, { loadObservations: loadLiveObservations });
       // Public source code need not be duplicated into the browser response.
       const { observations: _observations, ...analysis } = result;
       void _observations;
-      return reply({ ...analysis, chartHistory: result.priceHistory ?? [], providerFacts, mode: "READ_ONLY_UNSIGNED", providerCoverage: { security: Boolean(result.observations?.security), market: Boolean(result.observations?.market), liquidity: Boolean(result.observations?.liquidity), stressEconomics: Boolean(result.observations?.stress) } }, 200);
+      return reply({ ...analysis, instrument: { name: instrument.tokenSymbol, tokenId: instrument.tokenAddress, network: instrument.chainId === 296 ? "Hedera Testnet" : "Ethereum Sepolia", note: wrapped ? "Requested native HBAR; analysis explicitly uses wrapped HBAR 0.0.15058. This is not a native HBAR swap quote." : "Token-level analysis; not an execution quote." }, chartHistory: result.priceHistory ?? [], providerFacts, mode: "READ_ONLY_UNSIGNED", providerCoverage: { security: Boolean(result.observations?.security), market: Boolean(result.observations?.market), liquidity: Boolean(result.observations?.liquidity), stressEconomics: Boolean(result.observations?.stress) } }, 200);
     } catch { return reply({ error: "Analysis service unavailable. Check authentication, database and provider connectivity." }, 503); }
   };
 }

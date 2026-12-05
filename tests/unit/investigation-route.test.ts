@@ -28,3 +28,14 @@ it("executes all stages for signed analysis without requiring ENS and withholds 
   expect(body.mode).toBe("READ_ONLY_UNSIGNED");
   expect(body.observations).toBeUndefined();
 });
+
+it("labels native HBAR's wrapped market context explicitly without misbinding evidence", async () => {
+  const { runInvestigation } = await import("@/modules/ai/agents/investigation-graph");
+  const run = vi.fn((symbol: string, address: string, chain?: number) => runInvestigation(symbol, address, chain));
+  const handler = createInvestigationHandler({ origin: () => "https://aura.test", session: async () => ({ address: "test" }), limit: async () => true, run });
+  const response = await handler(request({ tokenSymbol: "HBAR", tokenAddress: "HBAR", chainId: 296 }));
+  const result = await response.json();
+  expect(run.mock.calls[0].slice(0, 3)).toEqual(["WHBAR", "0.0.15058", 296]);
+  expect(result.instrument.note).toContain("Requested native HBAR");
+  expect(result.policy.executionEligible).toBe(false);
+});

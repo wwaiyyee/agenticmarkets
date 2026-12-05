@@ -29,7 +29,7 @@ export function LiveAgentRunner() {
     <form onSubmit={event => { event.preventDefault(); void run(); }}>
       <div className="stress-controls"><label>Investigation network<select value={chain} onChange={e => { setChain(e.target.value); setResult(null); }}><option value="296">Hedera Testnet</option><option value="11155111">Ethereum Sepolia</option></select></label>
       <label>Token symbol<input value={symbol} required maxLength={32} onChange={e => setSymbol(e.target.value)} /></label>
-      <label>Token ID or address<input value={token} required maxLength={80} placeholder={chain === "296" ? "HBAR or 0.0.x" : "0x…"} onChange={e => setToken(e.target.value)} /></label></div>
+      <label>Token ID or address<input value={token} required maxLength={80} placeholder={chain === "296" ? "HBAR (wrapped context) or 0.0.x" : "0x…"} onChange={e => setToken(e.target.value)} /></label></div>
       {!session.authenticated && <button type="button" className="button button-secondary" disabled={!session.walletReady || session.pending} onClick={session.signIn}>Sign in to run agents</button>}
       <button type="submit" className="button button-primary" disabled={!session.authenticated || pending}>{pending ? "Running graph and provider checks…" : "Run read-only investigation"}</button>
     </form>

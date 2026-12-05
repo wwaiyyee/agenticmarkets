@@ -10,5 +10,5 @@ export async function GET() {
   const result = await runInvestigation(input.tokenSymbol, input.tokenAddress, input.chainId, { loadObservations: loadLiveObservations });
   const { observations: _observations, ...analysis } = result;
   void _observations;
-  return NextResponse.json({ ...analysis, providerFacts, instrument: { name: "Wrapped HBAR", tokenId: input.tokenAddress, network: "Hedera Testnet", note: "Explicit wrapped-token market context, not a native HBAR swap quote." }, chartHistory: result.observations?.market?.history ?? [], mode: "PUBLIC_READ_ONLY_NATIVE_INSPECTION" }, { headers: { "Cache-Control": "public, max-age=30" } });
+  return NextResponse.json({ ...analysis, providerFacts, instrument: { name: "Wrapped HBAR", tokenId: input.tokenAddress, network: "Hedera Testnet", note: "Explicit wrapped-token market context, not a native HBAR swap quote." }, chartHistory: result.observations?.market?.history ?? [], mode: "PUBLIC_READ_ONLY_TESTNET_ANALYSIS" }, { headers: { "Cache-Control": "public, max-age=30" } });
 }

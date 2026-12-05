@@ -8,16 +8,18 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. The application lives in `src/`; root npm scripts own the app. Set `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` in `.env` if you want to override the configured public WalletConnect project ID.
+Open http://localhost:3000. The application lives in `src/`; root npm scripts own the app. Read the immutable `AGENTS.md` and `IMPLEMENTATION.md` before changes, and use `FEEDBACK.md` for actual status. Set `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` in `.env` to override the configured public WalletConnect project ID.
+
+For signed login and private history, copy `.env.example` to `.env.local` (keep it untracked), configure `MONGODB_URI`, `MONGODB_DATABASE`, a randomly generated `AUTH_SECRET` of at least 32 characters, and `APP_ORIGIN=http://localhost:3000`. Use the exact browser origin, including its port; deployed authentication requires HTTPS. Restart the server after environment changes. The database account must be able to create the documented collections/indexes and read/write auth records. No provider credentials are needed for lint, unit tests or build. Leave both execution flags false.
+
+Connect on Hedera Testnet, open History, and click **Sign in with wallet**. Approve only the login message for your current wallet, this site's domain and chain 296. The browser verifies these bindings before asking for a signature. A verified signature creates an HTTP-only, expiring server session. **Sign out** revokes it; disconnecting while History is mounted also attempts revocation. Server routes must always check the session and filter by its owner; client connection state is never authorization. Missing database/auth configuration produces an unavailable error, not a simulated login.
 
 ```bash
-npm run lint
-npm run typecheck
-npm test
-npm run build
+npm run check
+# Or run lint, typecheck, test and build individually.
 ```
 
-The Proof Wall demo routes, native WalletConnect/Reown connectors and unused contract tooling have been removed from the active application. The upstream implementation remains available at Git commit `0199b7d`; dependency-free identity and Mirror transaction-ID helpers are retained under `src/utils/scaffold-hbar/` for later reviewed integration. Their transaction lookups are not verified HCS proof and cannot authorize execution. No Hedera backend integration is claimed by this foundation.
+The Proof Wall demo routes, original standalone wallet stack and unused contract tooling have been removed from the active application. The active WalletConnect path is supplied through the approved RainbowKit configuration. The upstream implementation remains available at Git commit `0199b7d`; dependency-free identity and Mirror transaction-ID helpers are retained under `src/utils/scaffold-hbar/` for later reviewed integration. Their transaction lookups are not verified HCS proof and cannot authorize execution. No Hedera backend integration is claimed by this foundation.
 
 ## Wallet connection
 
@@ -27,14 +29,28 @@ Only Hedera Testnet (296) is registered in the connection UI and is set as Rainb
 
 The stack uses RainbowKit 2.2.11 (`getDefaultConfig` with `ssr: true`), wagmi 2.19.5, viem 2.39.0, and `@tanstack/react-query`. `src/lib/wagmi.ts` owns supported connection networks and the public WalletConnect project ID, `src/components/Providers.tsx` supplies the `WagmiProvider`, `QueryClientProvider`, and `RainbowKitProvider`, and `src/components/ConnectWallet.tsx` renders RainbowKit's `ConnectButton` labeled `Connect Wallet`. Tests render RainbowKit's actual dialogs against a test-only EIP-1193 provider and stubbed SDK transport edges; live RPC/relay calls are blocked in these tests.
 
-This milestone establishes wallet connection only. Secure nonce/signature login and authenticated backend actions remain separate BASE-01 work. Real MetaMask prompts still require human acceptance; automated provider tests do not prove a live wallet flow.
+Signed nonce login, server sessions, logout, and the History UI are wired. Auth mutations use same-origin checks and persistent MongoDB rate limits (120 requests per action per minute globally; nonce/verify additionally 10 per wallet per minute). Buckets are atomic, expire via TTL, and fail closed if storage is unavailable. These are initial operational limits and should be reviewed against expected team traffic. No client-provided IP header is trusted.
+
+Real wallet prompts and live MongoDB login remain acceptance checks; unit tests do not prove a live wallet flow. RainbowKit's approved multi-wallet, Hedera-only entry setup is recorded in `FEEDBACK.md`. Sepolia execution needs Wendy/WY's future explicit execution-chain integration; do not silently restore the older wallet picker.
 
 ## Frontend workspace
 
 - `/`: trade drafts for user-signed Uniswap Sepolia or restricted-project SaucerSwap Hedera routes; six specialist role slots, evidence/audit views and independent decision/execution/prediction states.
 - `/agents`: the six planned roles; live ENS identities, evaluations and scores are explicitly unavailable.
-- `/history`: private history gated on future verified signed login; wallet connection alone does not grant access.
+- `/history`: signed login/logout and paginated, owner-scoped MongoDB investigation status history, with distinct loading, empty and unavailable states.
 
-The shared header contains the MetaMask control at the top right. Entry requests Hedera Testnet (296); returning from an external chain change is explicit. Sepolia is a future same-chain swap target requiring its own approved execution integration; it is not in the entry-network chooser and no bridge is implemented.
+The shared header contains the RainbowKit wallet control at the top right. Entry requests Hedera Testnet (296); returning from an external chain change is explicit. Sepolia is a future same-chain swap target requiring its own approved execution integration; it is not in the entry-network chooser and no bridge is implemented.
 
 Draft fields and view tabs work locally. Drafts are not submitted or persisted; investigations and execution remain disabled until live authenticated services and guards are connected. No runtime reports, prices, identities, transaction records or scores are fabricated.
+
+## Building on the foundation
+
+Keep UI in `src/app/` and `src/components/`; only call authenticated APIs for private data. Client helpers include `src/lib/wagmi.ts`, `wallet-session.ts` and `history-schema.ts`. Secret-dependent auth, MongoDB, configuration, history reads and the service factory are marked `server-only`. Server API routes use Node.js.
+
+Owners add implementations under `src/modules/ai/` (WY), `src/modules/ens/` (FY) and `src/modules/web3/` (Wendy); WY adds durable orchestration under `src/workflows/`. Use `src/shared/interfaces.ts` and inject services through `src/lib/services.ts`. The unconfigured implementations throw unavailable errors. Merely supplying credentials does not install or verify an adapter. LangGraph/OpenAI/Workflow and chain adapters remain future implementation tasks, not dependencies with claimed live smoke evidence.
+
+`GET /api/investigations` accepts `limit` (1–50, default 20) and an opaque `cursor`. It derives the wallet owner from the session and rejects owner filters. Each record must contain top-level `userAddress` (lowercase), `investigationId`, UTC ISO `createdAt`, `network`, `investigationState`, `executionState` and `predictionState`. A future investigation writer must create those fields from actual server state before scheduling work. Reads project only the six public summary fields; never add private forecasts, signatures or salts to this DTO. There is no investigation-creation endpoint or seeded history yet.
+
+`npm run check` verifies the frozen baseline, lint/module boundaries, strict types, unit/contract tests and production build; CI runs `npm ci` then the same check. Tests block fetch by default before SDK initialization and keep fixtures under `tests/`. SDK warnings about blocked remote configuration can appear in wallet tests; they are not live integration evidence. ESLint blocks static fixture imports, direct ENS/Web3 dependencies and known server imports in components; Next's `server-only` check also protects client bundle boundaries.
+
+The health endpoint reports configuration presence only, explicitly labeled `CONFIGURATION_ONLY` / `NOT_PERFORMED`. It does not test providers, establish LIVE provenance or grant execution rights. Shared contracts are drafts awaiting owner review; see `docs/interfaces.md` before implementing signature or execution-sensitive behavior. Live feasibility and full MVP release remain blocked as recorded in `FEEDBACK.md`.

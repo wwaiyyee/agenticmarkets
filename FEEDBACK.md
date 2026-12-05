@@ -12,7 +12,7 @@ Mutable team progress tracker. The source of scope, ownership and acceptance cri
 - Payments mandatory for competition? pending confirmation (P1 otherwise)
 - Actual scaffold CLI version, Node/npm versions and installed skills: pending
 - Shared contract version/approval: pending
-- Release decision: NOT EVALUATED
+- Release decision: NO-GO for the full MVP; mandatory live lanes and joint acceptance remain unverified
 
 ## Task tracker
 
@@ -20,14 +20,14 @@ Status: TODO / IN_PROGRESS / BLOCKED / IN_REVIEW / DONE. DONE requires reviewed 
 
 | Task | Target | Owner | Priority | Status | Evidence / blocker |
 |---|---|---|---|---|---|
-| BASE-01 | D1 H0–2 | WY | P0 | IN_REVIEW | Root npm, RainbowKit wallet, config/MongoDB indexes, nonce/signature auth routes, service factory, health route, and CI frozen-file guard ready; live DB/auth/browser smoke pending env credentials. |
-| SKILL-01 | D1 H0–1 | All (Wendy leads) | P0 | TODO | — |
-| F-01 | D1 H0–2 | WY | P0 | IN_PROGRESS | Root build/lint/typecheck/tests pass; live MongoDB, OpenAI, Workflow sleep, and browser wallet login smoke pending credentials. |
+| BASE-01 | D1 H0–2 | WY | P0 | IN_REVIEW | Foundation hardening: recovering MongoDB initialization, persistent auth limits, signed-login UI, private paginated history, boundary lint and shared CI command. Live DB/wallet acceptance remains blocked. |
+| SKILL-01 | D1 H0–1 | All (Wendy leads) | P0 | IN_PROGRESS | Existing official-skill lock/catalog discovered by P1; Quality Gates guidance read. Fresh installer evidence and all-contributor confirmation remain pending. |
+| F-01 | D1 H0–2 | WY | P0 | BLOCKED | Local credentials absent; real MongoDB/OpenAI/Workflow/browser signing smoke NOT RUN. Workflow/OpenAI stack still needs implementation. |
 | F-02 | D1 H0–2 | FY | P0 | TODO | — |
 | F-03 | D1 H0–2 | Wendy | P0 | TODO | — |
 | F-04 | D1 H0–2 | Wendy | P0 | TODO | — |
 | F-05 | D1 H1–3 | WY/Wendy | P0 | TODO | — |
-| BASE-02 | D1 H0–2 | All (WY leads) | P0 | IN_REVIEW | `src/shared/` Zod schemas, TS types, RFC 8785 canonical commitment helper, `AIService`/`ENSService`/`Web3Service` interfaces, `tests/fixtures/contracts.ts`, `docs/interfaces.md`, and contract tests ready for P2/P3 review. |
+| BASE-02 | D1 H0–2 | All (WY leads) | P0 | BLOCKED | Draft shapes/fixtures exist; public invariants and WY/FY/Wendy approval remain outstanding. See docs/interfaces.md before treating contracts as frozen. |
 | ENS-01 | D1 H1–3 | FY | P0 | TODO | — |
 | ENS-02 | D1 H2–5 | FY | P0 | TODO | — |
 | ENS-03 | D1 H3–6 | FY | P0 | TODO | — |
@@ -56,7 +56,7 @@ Status: TODO / IN_PROGRESS / BLOCKED / IN_REVIEW / DONE. DONE requires reviewed 
 
 | Milestone | Status | Evidence / blocker |
 |---|---|---|
-| Day 1 H2 — foundation/feasibility/contracts | TODO | — |
+| Day 1 H2 — foundation/feasibility/contracts | BLOCKED | Code checks are available; live credentials, contract refinements/approval and joint kickoff evidence remain outstanding. |
 | Day 1 H10 — first real integrated commitment | TODO | — |
 | Day 2 H6 — both swaps, evaluation, feature freeze | TODO | — |
 | Day 2 H10 — regression, deploy, release | TODO | — |
@@ -82,8 +82,8 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - FY (ENS identity and permissions): pending
 - Wendy (Web3, guards and HCS): pending
 - Deployment URL / CI / live evidence: pending
-- Remaining mandatory blockers: not yet assessed
-- Final decision: NOT EVALUATED (NO-GO if any mandatory integration remains unverified)
+- Remaining mandatory blockers: F-01–F-05 live evidence, BASE-02 freeze/approval, AI/ENS/Web3/workflow implementation, deployed regression and all-owner sign-off
+- Final decision: NO-GO for full MVP; foundation changes are IN_REVIEW and do not satisfy the live release gate
 
 ### 2026-12-05 — Person 1 (WY scope) — BASE-01 / F-01
 - Status: IN_PROGRESS. User requested wallet foundation on `wy`; confirmed Node 22.23.4/npm 10.9.9 and baseline commit 22b8716. Joint team sign-off remains pending.
@@ -197,3 +197,30 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Tests run and results: `npm run lint`, `npm run typecheck`, `npm test` (8 files, 24 tests), and clean `npm run build` PASS. Live MongoDB, OpenAI, Workflow, and browser wallet login smoke checks remain `NOT RUN` (awaiting runtime env credentials in `.env`).
 - Contract change: initial `BASE-02` contract freeze (`SCHEMA_VERSION = "1.0.0"`) ready for P2/P3 sign-off.
 - Next task: `F-01` live smoke once credentials are configured, P2/P3 review of `BASE-02`, and branching `fy` / `wendy` from shared foundation.
+
+### 2026-12-05 — Person 1 (WY scope) — BASE-01 foundation readiness follow-up
+- Status: IN_REVIEW. Current branch `wy`; clean starting worktree. The request concerns shared foundation owned by P1, consistent with the prior session scope. Team-wide kickoff/contract sign-off is still pending; it is not inferred from Git identity.
+- Delivered / files: MongoDB connection/index failure recovery (`7bccf28`); persistent MongoDB auth limits, TTL buckets, uncached responses and malformed-cookie rejection (`3091dc4`); wallet-bound signed login/sign-out with challenge domain/URI/chain/expiry checks (`45beeab`); safe config validation and honest configuration-only health reporting (`c37345f`); test HTTP isolation (`790e7cf`); lint boundary checks and unified `npm run check`/CI (`8b4ab4e`); authenticated owner-filtered history API with bounded cursor pagination and public status projection (`0ca1981`); database-backed History UI states/pagination (`582a475`). No ENS/Web3 module internals changed.
+- Tests run and results: focused tests/typecheck/lint PASS before each code commit. Initial clean online `npm ci` PASS on Node 22.23.4/npm 10.9.9; initial full `npm run check` PASS (13 files, 46 tests, lint/typecheck/production build/frozen baseline). Restricted install was interrupted after registry retries; the online retry succeeded. The audit then found dependency advisories and triggered further security updates, whose final evidence follows separately.
+- Evidence / PR / sanitized references: all code checkpoints committed independently. `AGENTS.md` and `IMPLEMENTATION.md` match `22b8716`. Fixtures remain under `tests/`; no fake runtime results, live signatures, paid calls, transactions or deployments were introduced. Public history accepts only `limit`/`cursor` and always queries the authenticated wallet, with a second schema projection before response.
+- Blocker / owner / next action: configure actual auth/DB/provider settings and perform real browser/database smoke. History is only populated by future actual investigation writes, not seeded data. Validate credentials on the intended deployment without printing their values.
+- Contract change: no module service signature or shared schema changed. P1's private history response/storage fields are documented in `docs/interfaces.md`; no signing/execution authority is added. Readiness flags indicate configuration presence only.
+- Next task: finish security dependency verification, then resolve BASE-02 review and live F-01 before the integrated graph/workflow slice.
+
+### 2026-12-05 — Person 1 (WY scope) — BASE-02 review gate
+- Status: BLOCKED for shared contract freeze. The earlier "foundation complete" entry is not sufficient evidence of a jointly accepted freeze.
+- Delivered / files: `docs/interfaces.md` records concrete review items: intent/transaction network-chain-mode consistency; roster/role/ENS identity constraints; prediction price/timing/source/hash binding; verified receipt/reveal/outcome consistency and fixture-provenance rejection at authorization boundaries.
+- Tests run and results: existing shape/canonical fixture tests PASS; these do not test every cross-field or cryptographic invariant. No unapproved shared schema refinements were applied.
+- Evidence / PR / sanitized references: current `src/shared/schemas.ts` review and the unchanged three service signatures. No private payloads or keys included.
+- Blocker / owner / next action: WY/FY/Wendy must approve the concrete refinements and schema-version decision, then update schemas, fixtures and negative tests together. AGENTS.md sections 2 and 7 explicitly require affected owners' approval for public contract changes; this stops that mutation while independent P1 foundation work proceeds.
+- Contract change: proposed refinements only; none implemented or silently frozen.
+- Next task: owner-reviewed BASE-02 refinement commit before signing/execution-sensitive integration.
+
+### 2026-12-05 — Person 1 (WY scope) — F-01 / SKILL-01 evidence correction
+- Status: F-01 BLOCKED; SKILL-01 IN_PROGRESS for the team.
+- Delivered / files: setup/status guidance in `README.md` and `docs/feasibility.md`. Existing `skills-lock.json` (introduced in `0199b7d`) pins official `hedera-dev/hedera-skills` revision `8b1fccd8ccbbe73e928037b76028caf79900b12e`. The current agent catalog discovers the repository Hedera skills; P1 read the installed Quality Gates skill at `.agents/skills/quality-gates/SKILL.md` for this verification work.
+- Tests run and results: discovery/read PASS. A new `npx skills add` run was NOT RUN in this session; the installer was not allowed to overwrite existing guidance or frozen baselines. Wendy/all-contributor install evidence remains pending. No Hedera SDK functionality is inferred from skill discovery.
+- Evidence / PR / sanitized references: presence-only inspection of required keys in local `.env` found MongoDB/auth, OpenAI, Sepolia/ENS, Uniswap and HCS values missing/empty. No values were printed.
+- Blocker / owner / next action: WY supplies F-01 configuration and live wallet/provider evidence; FY handles F-02; Wendy handles SKILL-01/F-03/F-04; WY/Wendy agree F-05. OpenAI/LangGraph/Workflow are not implemented or installed yet, so durable sleep/resume remains NOT RUN for code as well as deployment.
+- Contract change: none. Existing approved RainbowKit multi-wallet/Hedera entry decisions remain unchanged.
+- Next task: complete actual live feasibility and joint review; keep execution disabled and full MVP release NO-GO meanwhile.

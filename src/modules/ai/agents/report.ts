@@ -3,7 +3,7 @@ import type { AgentReport, AgentEvidence, InvestigationState } from "./types";
 import type { ObservationOrigin } from "../evidence";
 export const InternalReportSchema = z.object({
   role: z.enum(["market", "security", "liquidity", "redteam", "simulation", "decision"]),
-  status: z.enum(["AVAILABLE", "UNAVAILABLE"]), method: z.string().min(1),
+  status: z.enum(["AVAILABLE", "PARTIAL", "UNAVAILABLE"]), method: z.string().min(1),
   recommendation: z.enum(["APPROVE", "REJECT", "INVESTIGATE"]),
   confidence: z.number().int().min(0).max(100), riskScore: z.number().int().min(0).max(100).optional(),
   reasoning: z.string().min(1).max(20000), timestamp: z.string().datetime({ offset: true }),
@@ -13,7 +13,7 @@ export const InternalReportSchema = z.object({
     observedAt: z.string().datetime({ offset: true }), blockRef: z.string().optional(), payloadDigest: z.string().optional(),
   }).strict()).max(200),
 }).strict().superRefine((r, ctx) => {
-  if (r.status === "UNAVAILABLE" && (r.riskScore !== undefined || r.recommendation !== "INVESTIGATE" || r.confidence !== 0)) {
+  if (r.status !== "AVAILABLE" && (r.riskScore !== undefined || r.recommendation !== "INVESTIGATE" || r.confidence !== 0)) {
     ctx.addIssue({ code: "custom", message: "Unavailable reports must abstain without a risk score" });
   }
   if (r.status === "AVAILABLE" && (r.riskScore === undefined || r.evidence.length === 0)) {

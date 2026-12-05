@@ -22,6 +22,9 @@ it("runs real specialists on validated Testnet candles and controls, without aut
   expect(result.marketReport.status).toBe("AVAILABLE");
   expect(result.securityReport?.status).toBe("AVAILABLE");
   expect(result.liquidityReport.status).toBe("AVAILABLE");
+  expect(result.simulationReport.status).toBe("PARTIAL");
+  expect(result.decisionReport.status).toBe("PARTIAL");
+  expect(result.simulationReport.riskScore).toBeUndefined();
   expect(result.chartHistory.length).toBeGreaterThan(50);
   expect(result.instrument.tokenId).toBe("0.0.15058");
   expect(result.stressResults.total).toBe(100);

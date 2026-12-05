@@ -4,7 +4,12 @@ import { analysisTime, unavailable } from "./report";
 export async function decisionAgentNode(state: InvestigationState): Promise<Partial<InvestigationState>> {
   const reports = [state.marketReport, state.securityReport, state.liquidityReport, state.redteamReport, state.simulationReport];
   if (reports.some(report => !report || report.status !== "AVAILABLE" || report.riskScore === undefined)) {
-    return { decisionReport: unavailable("decision", "Synthesis incomplete: all five specialist reports need available evidence. No default volatility or substitute risk is used.", state) };
+    const primary = [state.marketReport, state.securityReport, state.liquidityReport].filter((r): r is AgentReport => r?.status === "AVAILABLE");
+    if (!primary.length) return { decisionReport: unavailable("decision", "No evidence-backed primary report is available for synthesis.", state) };
+    const supplied = reports.filter((r): r is AgentReport => r !== undefined);
+    return { decisionReport: { role: "decision", status: "PARTIAL", method: "partial-evidence-synthesis/v1", recommendation: "INVESTIGATE", confidence: 0,
+      reasoning: "Partial analysis; no trade approval or profit conclusion. " + supplied.map(r => `${r.role}: ${r.reasoning}`).join(" | "),
+      evidence: supplied.flatMap(r => r.evidence), timestamp: analysisTime(state) } };
   }
   const complete = reports as AgentReport[];
   const risk = Math.round(complete.reduce((sum, report) => sum + report.riskScore!, 0) / complete.length);

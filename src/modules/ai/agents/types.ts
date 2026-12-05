@@ -57,7 +57,7 @@ export interface InvestigationState {
 export interface AgentReport {
   role: 'market' | 'security' | 'liquidity' | 'redteam' | 'simulation' | 'decision';
   recommendation: 'APPROVE' | 'REJECT' | 'INVESTIGATE';
-  status: 'AVAILABLE' | 'UNAVAILABLE';
+  status: 'AVAILABLE' | 'PARTIAL' | 'UNAVAILABLE';
   method: string;
   confidence: number; // Heuristic strength, never a calibrated probability
   riskScore?: number; // 0-100

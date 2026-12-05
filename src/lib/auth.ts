@@ -7,8 +7,15 @@ import { z } from "zod";
 import { loadServerConfig, requireAuthConfig } from "./config";
 import { ServiceUnavailableError } from "./errors";
 import { COLLECTIONS, getCollection } from "./mongodb";
+import { mongoRateLimiter, type RateLimiter } from "./rate-limit";
 import { sha256Hex } from "@/shared/canonical";
 import { EvmAddressSchema, HexSignatureSchema } from "@/shared/schemas";
+
+function authJson(body: unknown, init: ResponseInit = {}): NextResponse {
+  const headers = new Headers(init.headers);
+  headers.set("Cache-Control", "no-store");
+  return NextResponse.json(body, { ...init, headers });
+}
 
 export const SESSION_COOKIE_NAME = "aura_session";
 export const LOGIN_CHAIN_ID = 296 as const;
@@ -151,7 +158,7 @@ function extractSessionTokenFromRequest(request: Request): string | null {
     const [rawName, ...rest] = part.trim().split("=");
     if (rawName === SESSION_COOKIE_NAME) {
       const value = rest.join("=").trim();
-      return value ? decodeURIComponent(value) : null;
+      return /^[a-f0-9]{64}$/.test(value) ? value : null;
     }
   }
   return null;
@@ -159,14 +166,31 @@ function extractSessionTokenFromRequest(request: Request): string | null {
 
 export type AuthDependencies = {
   store?: AuthStore;
+  limiter?: RateLimiter;
   now?: () => Date;
   env?: Record<string, string | undefined>;
 };
 
 export function createAuthHandlers(deps: AuthDependencies = {}) {
   const store = deps.store ?? mongoAuthStore;
+  const limiter = deps.limiter ?? mongoRateLimiter;
   const getNow = deps.now ?? (() => new Date());
   const getAuthConfig = () => requireAuthConfig(loadServerConfig(deps.env));
+
+  async function limit(action: string, subject?: string): Promise<NextResponse | null> {
+    // A global cap also bounds requests using arbitrary addresses. Do not trust client IP headers.
+    const buckets = [{ key: `auth:${action}:global`, max: 120 }];
+    if (subject) buckets.push({ key: `auth:${action}:${subject}`, max: 10 });
+    for (const { key, max } of buckets) {
+      const result = await limiter.consume(key, max, 60_000, getNow());
+      if (!result.allowed) {
+        return authJson({ error: "Too many authentication requests. Try again shortly." }, {
+          status: 429, headers: { "Retry-After": String(result.retryAfterSeconds) },
+        });
+      }
+    }
+    return null;
+  }
 
   return {
     async handleNonce(request: Request): Promise<NextResponse> {
@@ -177,14 +201,17 @@ export function createAuthHandlers(deps: AuthDependencies = {}) {
         const rawBody = await request.json().catch(() => null);
         const parsed = NonceRequestSchema.safeParse(rawBody);
         if (!parsed.success) {
-          return NextResponse.json({ error: "Invalid nonce request." }, { status: 400 });
+          return authJson({ error: "Invalid nonce request." }, { status: 400 });
         }
         if (parsed.data.chainId !== LOGIN_CHAIN_ID) {
-          return NextResponse.json(
+          return authJson(
             { error: `Wallet login requires Hedera Testnet (chainId ${LOGIN_CHAIN_ID}).` },
             { status: 400 },
           );
         }
+
+        const limited = await limit("nonce", parsed.data.address.toLowerCase());
+        if (limited) return limited;
 
         const now = getNow();
         const expiresAt = new Date(now.getTime() + NONCE_TTL_MS);
@@ -213,15 +240,15 @@ export function createAuthHandlers(deps: AuthDependencies = {}) {
           expiresAt,
         });
 
-        return NextResponse.json({ nonce, message, expiresAt: expiresAt.toISOString() }, { status: 200 });
+        return authJson({ nonce, message, expiresAt: expiresAt.toISOString() }, { status: 200 });
       } catch (error) {
         if (error instanceof OriginError) {
-          return NextResponse.json({ error: error.message }, { status: 403 });
+          return authJson({ error: error.message }, { status: 403 });
         }
         if (error instanceof ServiceUnavailableError) {
-          return NextResponse.json({ error: error.message }, { status: 503 });
+          return authJson({ error: error.message }, { status: 503 });
         }
-        return NextResponse.json({ error: "Unable to issue login nonce." }, { status: 503 });
+        return authJson({ error: "Unable to issue login nonce." }, { status: 503 });
       }
     },
 
@@ -233,14 +260,17 @@ export function createAuthHandlers(deps: AuthDependencies = {}) {
         const rawBody = await request.json().catch(() => null);
         const parsed = VerifyRequestSchema.safeParse(rawBody);
         if (!parsed.success) {
-          return NextResponse.json({ error: "Invalid verification payload." }, { status: 400 });
+          return authJson({ error: "Invalid verification payload." }, { status: 400 });
         }
         if (parsed.data.chainId !== LOGIN_CHAIN_ID) {
-          return NextResponse.json(
+          return authJson(
             { error: `Wallet login requires Hedera Testnet (chainId ${LOGIN_CHAIN_ID}).` },
             { status: 400 },
           );
         }
+
+        const limited = await limit("verify", parsed.data.address.toLowerCase());
+        if (limited) return limited;
 
         const now = getNow();
         const normalizedAddress = parsed.data.address.toLowerCase();
@@ -252,12 +282,12 @@ export function createAuthHandlers(deps: AuthDependencies = {}) {
         });
 
         if (!nonceRecord) {
-          return NextResponse.json({ error: "Invalid, expired, or already used nonce." }, { status: 401 });
+          return authJson({ error: "Invalid, expired, or already used nonce." }, { status: 401 });
         }
 
         const expectedDomain = new URL(appOrigin).host;
         if (nonceRecord.domain !== expectedDomain || nonceRecord.uri !== appOrigin) {
-          return NextResponse.json({ error: "Nonce domain or URI mismatch." }, { status: 401 });
+          return authJson({ error: "Nonce domain or URI mismatch." }, { status: 401 });
         }
 
         const expectedMessage = buildLoginMessage({
@@ -277,7 +307,7 @@ export function createAuthHandlers(deps: AuthDependencies = {}) {
         }).catch(() => false);
 
         if (!validSignature) {
-          return NextResponse.json({ error: "Invalid wallet signature." }, { status: 401 });
+          return authJson({ error: "Invalid wallet signature." }, { status: 401 });
         }
 
         const sessionToken = randomBytes(32).toString("hex");
@@ -290,7 +320,7 @@ export function createAuthHandlers(deps: AuthDependencies = {}) {
           expiresAt: sessionExpiresAt,
         });
 
-        const response = NextResponse.json(
+        const response = authJson(
           {
             authenticated: true,
             address: getAddress(normalizedAddress),
@@ -311,12 +341,12 @@ export function createAuthHandlers(deps: AuthDependencies = {}) {
         return response;
       } catch (error) {
         if (error instanceof OriginError) {
-          return NextResponse.json({ error: error.message }, { status: 403 });
+          return authJson({ error: error.message }, { status: 403 });
         }
         if (error instanceof ServiceUnavailableError) {
-          return NextResponse.json({ error: error.message }, { status: 503 });
+          return authJson({ error: error.message }, { status: 503 });
         }
-        return NextResponse.json({ error: "Unable to verify wallet signature." }, { status: 503 });
+        return authJson({ error: "Unable to verify wallet signature." }, { status: 503 });
       }
     },
 
@@ -324,13 +354,15 @@ export function createAuthHandlers(deps: AuthDependencies = {}) {
       try {
         const { secret, appOrigin } = getAuthConfig();
         assertValidMutationOrigin(request, appOrigin);
+        const limited = await limit("logout");
+        if (limited) return limited;
 
         const token = extractSessionTokenFromRequest(request);
         if (token) {
           await store.deleteSession(hashSessionToken(token, secret));
         }
 
-        const response = NextResponse.json({ authenticated: false }, { status: 200 });
+        const response = authJson({ authenticated: false }, { status: 200 });
         response.cookies.set(SESSION_COOKIE_NAME, "", {
           httpOnly: true,
           sameSite: "lax",
@@ -341,12 +373,12 @@ export function createAuthHandlers(deps: AuthDependencies = {}) {
         return response;
       } catch (error) {
         if (error instanceof OriginError) {
-          return NextResponse.json({ error: error.message }, { status: 403 });
+          return authJson({ error: error.message }, { status: 403 });
         }
         if (error instanceof ServiceUnavailableError) {
-          return NextResponse.json({ error: error.message }, { status: 503 });
+          return authJson({ error: error.message }, { status: 503 });
         }
-        return NextResponse.json({ error: "Unable to log out." }, { status: 503 });
+        return authJson({ error: "Unable to log out." }, { status: 503 });
       }
     },
 
@@ -367,14 +399,14 @@ export function createAuthHandlers(deps: AuthDependencies = {}) {
       try {
         const session = await this.getSessionFromRequest(request);
         if (!session) {
-          return NextResponse.json({ authenticated: false }, { status: 200 });
+          return authJson({ authenticated: false }, { status: 200 });
         }
-        return NextResponse.json({ authenticated: true, ...session }, { status: 200 });
+        return authJson({ authenticated: true, ...session }, { status: 200 });
       } catch (error) {
         if (error instanceof ServiceUnavailableError) {
-          return NextResponse.json({ authenticated: false, error: error.message }, { status: 503 });
+          return authJson({ authenticated: false, error: error.message }, { status: 503 });
         }
-        return NextResponse.json({ authenticated: false, error: "Session check unavailable." }, { status: 503 });
+        return authJson({ authenticated: false, error: "Session check unavailable." }, { status: 503 });
       }
     },
   };

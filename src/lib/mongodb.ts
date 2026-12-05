@@ -15,11 +15,15 @@ export const COLLECTIONS = {
   executions: "executions",
   authNonces: "auth_nonces",
   sessions: "sessions",
+  rateLimits: "rate_limits",
 } as const;
 
 export type CollectionName = (typeof COLLECTIONS)[keyof typeof COLLECTIONS];
 
 export const COLLECTION_INDEXES: Record<CollectionName, IndexDescription[]> = {
+  [COLLECTIONS.rateLimits]: [
+    { key: { expiresAt: 1 }, name: "ttl_rate_limit", expireAfterSeconds: 0 },
+  ],
   [COLLECTIONS.investigations]: [
     { key: { investigationId: 1 }, name: "uniq_investigation_id", unique: true },
     { key: { userAddress: 1, createdAt: -1 }, name: "idx_owner_created" },

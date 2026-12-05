@@ -1,5 +1,5 @@
 import { privateKeyToAccount } from "viem/accounts";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   createAuthHandlers,
   LOGIN_CHAIN_ID,
@@ -65,10 +65,52 @@ describe("BASE-01 wallet nonce/signature authentication", () => {
   const account = privateKeyToAccount("0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80");
   const otherAccount = privateKeyToAccount("0x59c6995e998f97a5a0044966f0945389dc9e86dae88c7a8412f4603b6b78690d");
 
+  it("rate limits before issuing or consuming nonces, fails closed on limiter outages, and disables caching", async () => {
+    const store = createMemoryAuthStore();
+    const createNonce = vi.spyOn(store, "createNonce");
+    const consumeNonce = vi.spyOn(store, "consumeNonce");
+    const limiter = { consume: vi.fn(async () => ({ allowed: false, retryAfterSeconds: 42 })) };
+    const handlers = createAuthHandlers({ store, limiter, env: TEST_ENV });
+    const request = (path: string, body: unknown) => new Request(`${TEST_ORIGIN}${path}`, {
+      method: "POST", headers: { origin: TEST_ORIGIN, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const nonce = await handlers.handleNonce(request("/api/auth/nonce", { address: account.address, chainId: 296 }));
+    expect(nonce.status).toBe(429);
+    expect(nonce.headers.get("retry-after")).toBe("42");
+    expect(nonce.headers.get("cache-control")).toBe("no-store");
+    expect(createNonce).not.toHaveBeenCalled();
+    const verified = await handlers.handleVerify(request("/api/auth/verify", {
+      address: account.address, chainId: 296, nonce: "a".repeat(32), signature: "0x1234",
+    }));
+    expect(verified.status).toBe(429);
+    expect(consumeNonce).not.toHaveBeenCalled();
+    limiter.consume.mockRejectedValueOnce(new Error("database unavailable"));
+    expect((await handlers.handleNonce(request("/api/auth/nonce", { address: account.address, chainId: 296 }))).status).toBe(503);
+    expect(createNonce).not.toHaveBeenCalled();
+  });
+
+  it("enforces session expiry and treats malformed cookies as unauthenticated", async () => {
+    let now = new Date("2026-12-05T10:00:00Z");
+    const store = createMemoryAuthStore();
+    const find = vi.spyOn(store, "findActiveSession");
+    const handlers = createAuthHandlers({ store, env: TEST_ENV, now: () => now });
+    await store.createSession({
+      sessionTokenDigest: "irrelevant", address: account.address, chainId: 296,
+      createdAt: now, expiresAt: new Date(now.getTime() + 1000),
+    });
+    const malformed = await handlers.handleSession(new Request(TEST_ORIGIN, { headers: { cookie: "aura_session=%ZZ" } }));
+    expect(await malformed.json()).toEqual({ authenticated: false });
+    expect(find).not.toHaveBeenCalled();
+    now = new Date(now.getTime() + 2000);
+    expect(await store.findActiveSession("irrelevant", now)).toBeNull();
+  });
+
   it("issues a nonce, verifies signature, manages session, rejects replay, and logs out", async () => {
     let clock = new Date("2026-12-05T10:00:00.000Z");
     const handlers = createAuthHandlers({
       store: createMemoryAuthStore(),
+      limiter: { consume: async () => ({ allowed: true, retryAfterSeconds: 60 }) },
       now: () => clock,
       env: TEST_ENV,
     });
@@ -144,6 +186,7 @@ describe("BASE-01 wallet nonce/signature authentication", () => {
     let clock = new Date("2026-12-05T10:00:00.000Z");
     const handlers = createAuthHandlers({
       store: createMemoryAuthStore(),
+      limiter: { consume: async () => ({ allowed: true, retryAfterSeconds: 60 }) },
       now: () => clock,
       env: TEST_ENV,
     });

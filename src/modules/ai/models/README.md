@@ -15,7 +15,7 @@ The specialist baseline uses deterministic TypeScript analytics, not LLM prompts
 
 The node wrapper validates report schemas and role/output ownership, limits each node to one attempt and a bounded timeout, and converts failures to explicit unavailable slots. Provider/inference implementations must honor the supplied AbortSignal; a JavaScript timeout cannot stop arbitrary non-cooperative code. There is no durable workflow, signing, checkpoint persistence or transaction side effect in this graph.
 
-The investigation API remains fail-closed. Do not pass observation payloads from a browser directly to this graph. The service factory still has unconfigured adapters; this code does not implement the shared `AIService` contract or claim LIVE provenance.
+The investigation POST now invokes the graph after signed login, origin validation and persistent rate limiting. Missing provider data fails closed per specialist. Public `/api/analysis-preview` runs native-HBAR diagnostics without private data or authorization; it keeps network protocol rates separate from market evidence. Do not pass observation payloads from a browser directly to this graph. The service factory still has unconfigured adapters; this code does not implement the shared `AIService` contract or claim LIVE provenance.
 
 ## Evidence requirements
 

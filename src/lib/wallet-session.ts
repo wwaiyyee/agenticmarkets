@@ -97,6 +97,7 @@ export function useWalletSession() {
   const error = signIn.error ?? signOut.error ?? (walletReady ? session.error : null);
   return {
     authenticated, walletReady,
+    address: authenticated ? account.address : undefined,
     checking: walletReady && session.isPending,
     pending: signIn.isPending || signOut.isPending,
     error: error ? (error instanceof Error ? error.message : "Signed login is unavailable.") : null,

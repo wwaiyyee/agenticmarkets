@@ -19,6 +19,7 @@ vi.mock("wagmi/actions", () => ({ getAccount: () => mocks.account }));
 
 let signedIn = false;
 let challengeDomain: string;
+let historyMode: "unavailable" | "empty" | "page";
 const clients: QueryClient[] = [];
 const session = () => ({ authenticated: true, address: mocks.account.address, chainId: 296, expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
 
@@ -31,6 +32,7 @@ function mount() {
 beforeEach(() => {
   signedIn = false;
   challengeDomain = window.location.host;
+  historyMode = "unavailable";
   mocks.account = { address: "0x1111111111111111111111111111111111111111", chainId: 296, isConnected: true };
   mocks.signMessageAsync.mockReset().mockResolvedValue("0x1234");
   vi.spyOn(globalThis, "fetch").mockImplementation(async input => {
@@ -47,6 +49,15 @@ beforeEach(() => {
     }
     if (path.endsWith("/verify")) { signedIn = true; return Response.json(session()); }
     if (path.endsWith("/logout")) { signedIn = false; return Response.json({ authenticated: false }); }
+    if (path.startsWith("/api/investigations")) {
+      if (historyMode === "unavailable") return Response.json({}, { status: 503 });
+      if (historyMode === "empty") return Response.json({ items: [], nextCursor: null });
+      const next = new URL(path, window.location.origin).searchParams.has("cursor");
+      return Response.json({ items: [{
+        investigationId: next ? "older-investigation" : "latest-investigation", network: "hedera-testnet", createdAt: "2026-12-05T10:00:00Z",
+        investigationState: "COMPLETED", executionState: "BLOCKED", predictionState: "COMMITTED",
+      }], nextCursor: next ? null : "next-cursor" });
+    }
     throw new Error(`Unexpected request ${path}`);
   });
 });
@@ -105,6 +116,26 @@ describe("signed wallet session UI", () => {
     vi.mocked(fetch).mockResolvedValue(Response.json({ ...session(), expiresAt: new Date(Date.now() - 1000).toISOString() }));
     mount();
     expect(await screen.findByRole("button", { name: "Sign in with wallet" })).toBeTruthy();
+  });
+
+  it("loads a real empty response only after authentication", async () => {
+    signedIn = true;
+    historyMode = "empty";
+    mount();
+    expect(await screen.findByRole("heading", { name: "No investigations yet" })).toBeTruthy();
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).startsWith("/api/investigations"))).toBe(true);
+  });
+
+  it("loads paginated status summaries without showing private prediction content", async () => {
+    signedIn = true;
+    historyMode = "page";
+    mount();
+    expect(await screen.findByRole("table", { name: "Your investigations" })).toBeTruthy();
+    expect(screen.getByText("latest-investigation")).toBeTruthy();
+    expect(screen.getByText("BLOCKED")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+    expect(await screen.findByText("older-investigation")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
   });
 
   it("disables login on unsupported chains and revokes the session on disconnect", async () => {

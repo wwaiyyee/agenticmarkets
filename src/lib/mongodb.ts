@@ -83,28 +83,6 @@ export const COLLECTION_INDEXES: Record<CollectionName, IndexDescription[]> = {
   ],
 };
 
-type GlobalMongoState = {
-  __auraMongoPromise?: Promise<{ client: MongoClient; uri: string }>;
-  __auraIndexesReady?: Promise<void>;
-};
-
-const globalState = globalThis as typeof globalThis & GlobalMongoState;
-
-export async function getMongoClient(): Promise<MongoClient> {
-  const { uri } = requireDatabaseConfig(loadServerConfig());
-  if (!globalState.__auraMongoPromise) {
-    const client = new MongoClient(uri, { serverSelectionTimeoutMS: 5000 });
-    globalState.__auraMongoPromise = client.connect().then(connected => ({ client: connected, uri }));
-  }
-  const active = await globalState.__auraMongoPromise;
-  if (active.uri !== uri) {
-    const replacement = new MongoClient(uri, { serverSelectionTimeoutMS: 5000 });
-    globalState.__auraMongoPromise = replacement.connect().then(connected => ({ client: connected, uri }));
-    return (await globalState.__auraMongoPromise).client;
-  }
-  return active.client;
-}
-
 export async function ensureDatabaseIndexes(db: Db): Promise<void> {
   for (const [collectionName, indexes] of Object.entries(COLLECTION_INDEXES) as [CollectionName, IndexDescription[]][]) {
     if (indexes.length > 0) {
@@ -113,18 +91,63 @@ export async function ensureDatabaseIndexes(db: Db): Promise<void> {
   }
 }
 
-export async function getMongoDb(): Promise<Db> {
-  const { database } = requireDatabaseConfig(loadServerConfig());
-  const client = await getMongoClient();
-  const db = client.db(database);
-  if (!globalState.__auraIndexesReady) {
-    globalState.__auraIndexesReady = ensureDatabaseIndexes(db).catch(error => {
-      globalState.__auraIndexesReady = undefined;
+/** Share concurrent initialization, but allow the next request to retry a failure. */
+export function createMongoAccess(connect: (uri: string) => Promise<MongoClient>) {
+  const clients = new Map<string, Promise<MongoClient>>();
+  const databases = new WeakMap<MongoClient, Map<string, Promise<Db>>>();
+
+  function client(uri: string): Promise<MongoClient> {
+    const existing = clients.get(uri);
+    if (existing) return existing;
+    const pending = connect(uri).catch(error => {
+      clients.delete(uri);
       throw error;
     });
+    clients.set(uri, pending);
+    return pending;
   }
-  await globalState.__auraIndexesReady;
-  return db;
+
+  async function database(uri: string, name: string): Promise<Db> {
+    const connected = await client(uri);
+    let cache = databases.get(connected);
+    if (!cache) {
+      cache = new Map();
+      databases.set(connected, cache);
+    }
+    const existing = cache.get(name);
+    if (existing) return existing;
+    const db = connected.db(name);
+    const pending = ensureDatabaseIndexes(db).then(() => db).catch(error => {
+      cache.delete(name);
+      throw error;
+    });
+    cache.set(name, pending);
+    return pending;
+  }
+
+  return { client, database };
+}
+
+type GlobalMongoState = { __auraMongoAccess?: ReturnType<typeof createMongoAccess> };
+const globalState = globalThis as typeof globalThis & GlobalMongoState;
+const access = globalState.__auraMongoAccess ??= createMongoAccess(async uri => {
+  const client = new MongoClient(uri, { serverSelectionTimeoutMS: 5000 });
+  try {
+    return await client.connect();
+  } catch (error) {
+    await client.close().catch(() => undefined);
+    throw error;
+  }
+});
+
+export async function getMongoClient(): Promise<MongoClient> {
+  const { uri } = requireDatabaseConfig(loadServerConfig());
+  return access.client(uri);
+}
+
+export async function getMongoDb(): Promise<Db> {
+  const { uri, database } = requireDatabaseConfig(loadServerConfig());
+  return access.database(uri, database);
 }
 
 export async function getCollection<TSchema extends Document = Document>(

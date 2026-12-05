@@ -262,3 +262,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: native account completion and HCS operations require a prepared capped operation and explicit paid-action authorization. SDK package graph repair awaits coordination. MongoDB/auth, Sepolia/Uniswap credentials and separate trading signer remain absent; later live stages cannot be accepted yet.
 - Contract change: none. No shared public schema, signer authority or execution enablement added.
 - Next task: resolve SDK dependency checkpoint, prepare restricted HCS topic/message operation, then obtain paid-action approval. Continue independent read-only protocol feasibility in the meantime.
+
+### 2026-12-06 — FY / Web3 — F-04 SDK dependency checkpoint
+- Status: IN_REVIEW. User explicitly approved replacing the uncommitted wagmi 3 upgrade with compatible wagmi 2.19.5 and adding Hiero SDK 2.91.0, preserving other manifest choices.
+- Delivered / files: package.json and root package-lock.json. RainbowKit resolves to 2.2.11 within the existing ^2.0.8 range; retaining the previously locked 2.0.8 caused a React 19 type conflict and one failing wallet test. Existing Next 16.5.0/viem version choices are retained. Pre-existing dev/build script and config reversions remain unstaged.
+- Tests run and results: PASS npm ci (966 packages, normal postinstall), lint, strict typecheck and all 90 tests using Node 22.23.4/npm 10.9.9 from a temporary npm-exec toolchain. PASS real SDK import and Testnet client construction without credentials/signing/network submission. npm reports a transitive valtio/use-sync-external-store React peer warning and deprecated dependencies; browser wallet acceptance remains NOT RUN. Build/dev NOT RUN because the current uncommitted config re-enables Next agent-file generation and frozen-file drift remains unresolved.
+- Evidence / sanitized references: installed wagmi 2.19.5, RainbowKit 2.2.11, @hiero-ledger/sdk 2.91.0. No force or legacy-peer-deps flags. SDK native ECDSA parser and transaction builder exist in this installed version.
+- Blocker / owner / next action: dependency install blocker resolved. Prepare and test the exact HCS setup operation before requesting paid-action authorization. Native HCS proof, MongoDB/ENS integration and both swap lanes remain unverified.
+- Contract change: none. Frozen Markdown and private environment files unchanged by this checkpoint.
+- Next task: WEB-01 exact mirror proof verification, then capped restricted-topic/message setup with durable attempt records.

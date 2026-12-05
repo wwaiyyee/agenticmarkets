@@ -1,14 +1,30 @@
-import { describe, expect, it } from "vitest";
-import { POST } from "@/app/api/investigate/route";
-
-describe("investigation availability gate", () => {
-  it("fails closed without returning prototype findings", async () => {
-    const response = await POST();
-    expect(response.status).toBe(503);
-    expect(response.headers.get("Cache-Control")).toBe("no-store");
-    expect(await response.json()).toEqual({
-      code: "INVESTIGATION_UNAVAILABLE",
-      error: expect.stringContaining("network-verified evidence"),
-    });
+import { describe, expect, it, vi } from "vitest";
+import { createInvestigationHandler } from "@/lib/investigate";
+const request = (body: unknown, origin = "https://aura.test") => new Request("https://aura.test/api/investigate", { method: "POST", headers: { origin }, body: JSON.stringify(body) });
+const input = { tokenSymbol: "TEST", tokenAddress: "0x" + "1".repeat(40), chainId: 11155111 };
+describe("read-only investigation route", () => {
+  it("requires origin, session, valid testnet input and rate budget before invoking agents", async () => {
+    const run = vi.fn();
+    const handler = createInvestigationHandler({ origin: () => "https://aura.test", session: async () => null, run });
+    expect((await handler(request(input, "https://evil.test"))).status).toBe(403);
+    expect((await handler(request(input))).status).toBe(401);
+    const signed = createInvestigationHandler({ origin: () => "https://aura.test", session: async () => ({ address: "test" }), limit: async () => false, run });
+    expect((await signed(request({ ...input, chainId: 1 }))).status).toBe(400);
+    expect((await signed(request(input))).status).toBe(429);
+    expect(run).not.toHaveBeenCalled();
   });
+});
+
+it("executes all stages for signed analysis without requiring ENS and withholds execution", async () => {
+  const { runInvestigation } = await import("@/modules/ai/agents/investigation-graph");
+  const handler = createInvestigationHandler({ origin: () => "https://aura.test", session: async () => ({ address: "test" }), limit: async () => true,
+    run: (symbol, address, chain) => runInvestigation(symbol, address, chain) });
+  const response = await handler(request(input));
+  expect(response.status).toBe(200);
+  const body = await response.json();
+  expect(body.completedStages).toHaveLength(7);
+  expect(body.stressResults.total).toBe(100);
+  expect(body.policy.executionEligible).toBe(false);
+  expect(body.mode).toBe("READ_ONLY_UNSIGNED");
+  expect(body.observations).toBeUndefined();
 });

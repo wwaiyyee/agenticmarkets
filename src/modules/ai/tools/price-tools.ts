@@ -5,12 +5,24 @@ export interface PriceData {
   volume?: number;
   timestamp: number;
   source: string;
+  network?: 'hedera' | 'ethereum';
 }
 
 export interface PriceHistoryData {
   prices: number[];
   timestamps: number[];
   source: string;
+  network?: 'hedera' | 'ethereum';
+}
+
+export interface CrossChainPriceComparison {
+  hedera?: PriceData;
+  ethereum?: PriceData;
+  arbitrage?: {
+    spread: number;
+    spreadPercent: number;
+    recommendation: string;
+  };
 }
 
 // Token symbol mapping (expand as needed)
@@ -19,16 +31,87 @@ const TOKEN_SYMBOLS: Record<string, string> = {
   'weth': 'WETH',
   'usdc': 'USDC',
   'usdt': 'USDT',
-  'dai': 'DAI'
+  'dai': 'DAI',
+  'hbar': 'HBAR',
+  'sauce': 'SAUCE',
+  'karate': 'KARATE'
+};
+
+// Hedera token ID to symbol mapping (testnet)
+const HEDERA_TOKEN_IDS: Record<string, string> = {
+  '0.0.0': 'HBAR',
+  '0.0.456858': 'SAUCE',
+  '0.0.731861': 'USDC[hts]',
+  '0.0.731862': 'KARATE'
 };
 
 function normalizeSymbol(token: string): string {
   const lower = token.toLowerCase();
+  
+  // Check if it's a Hedera token ID format
+  if (token.match(/^0\.0\.\d+$/)) {
+    return HEDERA_TOKEN_IDS[token] || token;
+  }
+  
   return TOKEN_SYMBOLS[lower] || token.toUpperCase();
 }
 
 /**
- * Source 1: Uniswap V3 Subgraph (Primary - most relevant for DeFi)
+ * Source 1: SaucerSwap API (Primary - Hedera native DEX)
+ */
+async function getSaucerSwapPrice(tokenSymbol: string): Promise<PriceData> {
+  const symbol = normalizeSymbol(tokenSymbol);
+  
+  try {
+    // SaucerSwap tokens endpoint
+    const response = await axios.get(
+      'https://api.saucerswap.finance/tokens',
+      { timeout: 10000 }
+    );
+    
+    // Find token by symbol
+    const token = response.data.find((t: { symbol: string }) => 
+      t.symbol.toUpperCase() === symbol
+    );
+    
+    if (!token || !token.priceUsd) {
+      throw new Error(`No SaucerSwap price for ${symbol}`);
+    }
+    
+    return {
+      price: parseFloat(token.priceUsd),
+      volume: token.volumeUsd24h ? parseFloat(token.volumeUsd24h) : undefined,
+      timestamp: Date.now(),
+      source: 'saucerswap',
+      network: 'hedera'
+    };
+  } catch (err) {
+    throw new Error(`SaucerSwap: ${err instanceof Error ? err.message : 'unknown error'}`);
+  }
+}
+
+/**
+ * Source 2: Hedera Mirror Node (for HTS token metadata)
+ */
+async function getHederaTokenPrice(tokenId: string): Promise<PriceData> {
+  try {
+    // First get token info from Mirror Node
+    const response = await axios.get(
+      `https://testnet.mirrornode.hedera.com/api/v1/tokens/${tokenId}`,
+      { timeout: 10000 }
+    );
+    
+    const symbol = response.data.symbol;
+    
+    // Then get price from SaucerSwap
+    return await getSaucerSwapPrice(symbol);
+  } catch (err) {
+    throw new Error(`Hedera Mirror: ${err instanceof Error ? err.message : 'unknown error'}`);
+  }
+}
+
+/**
+ * Source 3: Uniswap V3 Subgraph (Ethereum comparison)
  */
 async function getUniswapPrice(tokenA: string, tokenB: string): Promise<PriceData> {
   // For simplicity, we'll query pools and get token prices
@@ -70,12 +153,13 @@ async function getUniswapPrice(tokenA: string, tokenB: string): Promise<PriceDat
     price: parseFloat(pool.token0Price),
     volume: parseFloat(pool.volumeUSD),
     timestamp: Date.now(),
-    source: 'uniswap_v3'
+    source: 'uniswap_v3',
+    network: 'ethereum'
   };
 }
 
 /**
- * Source 2: Binance Public API (Free, no key needed)
+ * Source 4: Binance Public API (Free, no key needed)
  */
 async function getBinancePrice(tokenSymbol: string): Promise<PriceData> {
   const symbol = normalizeSymbol(tokenSymbol);
@@ -97,7 +181,7 @@ async function getBinancePrice(tokenSymbol: string): Promise<PriceData> {
 }
 
 /**
- * Source 3: CryptoCompare (Free 50k calls/month)
+ * Source 5: CryptoCompare (Free 50k calls/month)
  */
 async function getCryptoComparePrice(tokenSymbol: string): Promise<PriceData> {
   const symbol = normalizeSymbol(tokenSymbol);
@@ -122,7 +206,7 @@ async function getCryptoComparePrice(tokenSymbol: string): Promise<PriceData> {
 }
 
 /**
- * Source 4: Coinbase Public API (Free)
+ * Source 6: Coinbase Public API (Free)
  */
 async function getCoinbasePrice(tokenSymbol: string): Promise<PriceData> {
   const symbol = normalizeSymbol(tokenSymbol);
@@ -141,12 +225,28 @@ async function getCoinbasePrice(tokenSymbol: string): Promise<PriceData> {
 }
 
 /**
- * Main price fetcher with automatic fallback
+ * Main price fetcher with automatic fallback (Hedera-first)
  */
 export async function fetchPrice(tokenSymbol: string, quoteToken: string = 'USD'): Promise<PriceData> {
   const errors: string[] = [];
   
-  // Try Uniswap first if it's a token pair query
+  // Check if it's a Hedera token ID format (0.0.xxxxx)
+  if (tokenSymbol.match(/^0\.0\.\d+$/)) {
+    try {
+      return await getHederaTokenPrice(tokenSymbol);
+    } catch (err) {
+      errors.push(`Hedera Mirror: ${err instanceof Error ? err.message : 'unknown error'}`);
+    }
+  }
+  
+  // Try SaucerSwap first (Hedera native)
+  try {
+    return await getSaucerSwapPrice(tokenSymbol);
+  } catch (err) {
+    errors.push(`SaucerSwap: ${err instanceof Error ? err.message : 'unknown error'}`);
+  }
+  
+  // Try Uniswap if it's a token pair query
   if (quoteToken.toUpperCase() !== 'USD') {
     try {
       return await getUniswapPrice(tokenSymbol, quoteToken);
@@ -178,6 +278,51 @@ export async function fetchPrice(tokenSymbol: string, quoteToken: string = 'USD'
   
   // All sources failed
   throw new Error(`All price sources failed: ${errors.join('; ')}`);
+}
+
+/**
+ * Fetch prices from both Hedera and Ethereum for comparison
+ */
+export async function fetchCrossChainPrice(tokenSymbol: string): Promise<CrossChainPriceComparison> {
+  const result: CrossChainPriceComparison = {};
+  
+  // Try Hedera (SaucerSwap)
+  try {
+    result.hedera = await getSaucerSwapPrice(tokenSymbol);
+  } catch {
+    // Hedera price unavailable
+  }
+  
+  // Try Ethereum (Uniswap → Binance fallback)
+  try {
+    const ethPrice = await getBinancePrice(tokenSymbol);
+    result.ethereum = ethPrice;
+  } catch {
+    // Ethereum price unavailable
+  }
+  
+  // Calculate arbitrage opportunity if both available
+  if (result.hedera && result.ethereum) {
+    const spread = result.ethereum.price - result.hedera.price;
+    const spreadPercent = (spread / result.hedera.price) * 100;
+    
+    let recommendation = 'No significant arbitrage';
+    if (Math.abs(spreadPercent) > 1) {
+      if (spreadPercent > 0) {
+        recommendation = `Buy on Hedera ($${result.hedera.price.toFixed(4)}), sell on Ethereum ($${result.ethereum.price.toFixed(4)})`;
+      } else {
+        recommendation = `Buy on Ethereum ($${result.ethereum.price.toFixed(4)}), sell on Hedera ($${result.hedera.price.toFixed(4)})`;
+      }
+    }
+    
+    result.arbitrage = {
+      spread,
+      spreadPercent,
+      recommendation
+    };
+  }
+  
+  return result;
 }
 
 /**

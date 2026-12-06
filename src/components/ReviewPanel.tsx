@@ -3,6 +3,7 @@ import { useState } from "react";
 import { z } from "zod";
 import type { TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
 import { SignPreparedSwap } from "./SignPreparedSwap";
+import styles from "./ReviewPanel.module.css";
 
 type State = z.infer<typeof TradeAnalysisStatusSchema>;
 type Decision = "APPROVE" | "DECLINE";
@@ -21,18 +22,36 @@ export function continuationInProgress(state: Pick<State, "continuation">): bool
   return state.continuation?.status === "QUEUED" || state.continuation?.status === "RUNNING";
 }
 
+const continuationLabels: Record<NonNullable<State["continuation"]>["status"], string> = {
+  QUEUED: "Waiting for checks",
+  RUNNING: "Checking your decision",
+  DECLINED: "Trade declined",
+  REVIEWED: "Review complete",
+  INELIGIBLE: "Trade cannot proceed",
+  PREPARED: "Test swap prepared",
+  CONFIRMED: "Trade confirmed",
+  FAILED: "Trade could not be completed",
+  UNKNOWN: "Trade status is unclear",
+};
+
 function ContinuationStatus({ state }: { state: State }) {
   const continuation = state.continuation;
-  if (!continuation) return <p role="status">Review saved. Waiting for the approval workflow to start.</p>;
+  if (!continuation) return <p role="status">Review saved. Waiting for checks.</p>;
   const audit = continuation.auditReceipt;
+  const receipt = continuation.receipt;
+  const auditVerified = audit?.state === "VERIFIED" && audit.provenance === "LIVE" && audit.eventType === "DECISION_FINALIZED";
   return <div>
-    <h3>Approval workflow: {continuation.status}</h3>
-    {continuationInProgress(state) && <p role="status">The server is checking policy, proofs and guards. This page refreshes automatically.</p>}
-    {continuation.decision && <p>Final policy decision: <strong>{continuation.decision.decision}</strong> (policy {continuation.decision.policyVersion})</p>}
-    {audit ? <p>Decision anchored on HCS: topic <a href={`https://hashscan.io/testnet/topic/${audit.topicId}`} target="_blank" rel="noreferrer">{audit.topicId}</a>, sequence {audit.sequenceNumber}, state {audit.state}.</p>
-      : <p>No verified HCS decision receipt is recorded.</p>}
-    {continuation.receipt && <p>Execution receipt: {continuation.receipt.status}{continuation.receipt.verified ? " (verified)" : " (not verified)"} · {continuation.receipt.transactionRef}</p>}
-    {continuation.reasons.length > 0 && <><h4>Reasons</h4><ul>{continuation.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul></>}
+    <h3>{continuationLabels[continuation.status]}</h3>
+    {continuationInProgress(state) && <p role="status">This page updates automatically.</p>}
+    {auditVerified && <p>Decision recorded on Hedera. <a href={"https://hashscan.io/testnet/topic/" + audit.topicId} target="_blank" rel="noreferrer">View decision on HashScan</a></p>}
+    {continuation.reasons.length > 0 && <><h4>What affected the outcome</h4><ul>{continuation.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul></>}
+    <details>
+      <summary>Technical details</summary>
+      <p>Report digest <code className="trade-reference">{state.resultDigest}</code></p>
+      {continuation.decision && <p>Policy decision: {continuation.decision.decision} (version {continuation.decision.policyVersion})</p>}
+      {audit ? <p>Hedera audit: topic {audit.topicId}, sequence {audit.sequenceNumber}, state {audit.state}.</p> : <p>No verified Hedera decision receipt is recorded.</p>}
+      {receipt && <p>Execution receipt: {receipt.status}{receipt.verified ? " (verified)" : " (not verified)"} <code className="trade-reference">{receipt.transactionRef}</code></p>}
+    </details>
   </div>;
 }
 
@@ -51,9 +70,10 @@ export function ReviewPanel({ state, onChanged }: { state: State; onChanged?: ()
 
   if (state.review) {
     const review = state.review;
-    return <section className="panel demo-detail" aria-label="Owner review">
+    return <section className="panel demo-detail" aria-label="Your review">
       <h2>Your review</h2>
-      <p>{review.decision === "APPROVE" ? "Approved" : "Declined"} at {review.reviewedAt}. HCS audit consent: {review.authorizeAudit ? "yes" : "no"}. Execution consent: {review.authorizeExecution ? "yes" : "no"}.</p>
+      <p>You {review.decision === "APPROVE" ? "approved" : "declined"} this review on <time dateTime={review.reviewedAt}>{new Date(review.reviewedAt).toLocaleString()}</time>.</p>
+      <p>Hedera record: {review.authorizeAudit ? "Allowed" : "Not allowed"}. Test swap: {review.authorizeExecution ? "Allowed if checks pass" : "Not allowed"}.</p>
       <ContinuationStatus state={state} />
       <SignPreparedSwap state={state} onChanged={onChanged} />
     </section>;
@@ -68,7 +88,7 @@ export function ReviewPanel({ state, onChanged }: { state: State; onChanged?: ()
       });
       if (response.status === 202) {
         const body = await response.json().catch(() => ({})) as { queued?: boolean };
-        setMessage(body.queued === false ? "Review saved, but the workflow could not be queued yet. Submitting the same review again retries it." : "Review saved. The approval workflow is running.");
+        setMessage(body.queued === false ? "Review saved. Checks have not started." : "Review saved. Checks are underway.");
         onChanged?.();
         return;
       }
@@ -78,17 +98,24 @@ export function ReviewPanel({ state, onChanged }: { state: State; onChanged?: ()
     } finally { setPending(false); }
   }
 
-  return <section className="panel demo-detail" aria-label="Owner review">
-    <h2>Review this result</h2>
-    <p>You are reviewing the saved result with digest <span className="trade-reference">{state.resultDigest}</span>. Approving does not execute a swap by itself: the server still requires an APPROVE policy decision, a verified HCS decision receipt, a fresh quote and every transaction guard.</p>
-    <label><input type="checkbox" checked={authorizeAudit} disabled={pending} onChange={event => setAuthorizeAudit(event.target.checked)} /> Record the final decision on Hedera Consensus Service (a paid testnet HCS message).</label>
-    <label><input type="checkbox" checked={authorizeExecution} disabled={pending} onChange={event => setAuthorizeExecution(event.target.checked)} /> Allow the guarded swap for these exact terms if every check passes.</label>
-    {authorizeExecution && !authorizeAudit && <p role="note">Execution needs a verified HCS decision receipt, so it stays blocked unless you also allow the HCS audit.</p>}
-    <div>
-      <button type="button" className="button button-primary" disabled={pending} onClick={() => void submit("APPROVE")}>{pending ? "Saving review…" : "Approve"}</button>{" "}
-      <button type="button" className="button" disabled={pending} onClick={() => void submit("DECLINE")}>Decline</button>
+  return <section className="panel demo-detail" aria-label="Review trade">
+    <h2>Review this trade</h2>
+    <p>Choose what AURA can do with this result. A test swap can proceed only if you allow it and all checks pass.</p>
+    <fieldset className={styles.options}>
+      <legend>Permissions</legend>
+      <label><input type="checkbox" checked={authorizeAudit} disabled={pending} onChange={event => setAuthorizeAudit(event.target.checked)} /> Allow a decision record on Hedera Testnet (network fee applies).</label>
+      <label><input type="checkbox" checked={authorizeExecution} disabled={pending} onChange={event => setAuthorizeExecution(event.target.checked)} /> Allow this test swap if all checks pass.</label>
+    </fieldset>
+    {authorizeExecution && !authorizeAudit && <p role="note">To allow a swap, also allow the Hedera decision record.</p>}
+    <div className={styles.actions}>
+      <button type="button" className="button button-primary" disabled={pending} onClick={() => void submit("APPROVE")}>{pending ? "Saving review..." : "Approve review"}</button>
+      <button type="button" className="button button-secondary" disabled={pending} onClick={() => void submit("DECLINE")}>Decline trade</button>
     </div>
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}
+    <details>
+      <summary>Technical details</summary>
+      <p>Report digest <code className="trade-reference">{state.resultDigest}</code></p>
+    </details>
   </section>;
 }

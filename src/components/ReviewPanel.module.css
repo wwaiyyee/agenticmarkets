@@ -1,0 +1,12 @@
+.options {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 0;
+  margin: 12px 0;
+  border: 0;
+}
+.options legend { font-weight: 600; }
+.options label { display: flex; align-items: flex-start; gap: 8px; line-height: 1.5; }
+.options input { margin-top: 4px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }

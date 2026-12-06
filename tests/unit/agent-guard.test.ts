@@ -136,7 +136,12 @@ describe("native SaucerSwap receipt reconciliation", () => {
   it("confirms the intended call and measures the recipient's net token transfer", async () => {
     expect(await evidence()).toMatchObject({ verified: true, actualAmountOut: "55689035", actualAmountIn: "100000000", feeAmount: "3200", blockOrConsensusRef: timestamp });
   });
-  it.each([{ amount: 1 }, { from: entityToEvmAddress(TRADER) }, { function_parameters: "0x" }, { timestamp: "1.000000000" },
+  it("accepts the payer's long-zero sender address, as the live mirror reports it", async () => {
+    expect(await evidence({ from: entityToEvmAddress(TRADER) })).toMatchObject({ status: "CONFIRMED", verified: true });
+    const longZeroLog = { ...log, topics: [log.topics[0], log.topics[1], pad(entityToEvmAddress(TRADER), { size: 32 })] };
+    expect(await evidence({ logs: [longZeroLog] })).toMatchObject({ status: "CONFIRMED", actualAmountOut: "55689035" });
+  });
+  it.each([{ amount: 1 }, { from: entityToEvmAddress("0.0.8888") }, { function_parameters: "0x" }, { timestamp: "1.000000000" },
     { to: alias }, { logs: [] }, { logs: [log, log] }, { logs: [{ ...log, data: toHex(1, { size: 32 }) }] },
     { logs: [log, { ...log, index: 2, topics: [log.topics[0], log.topics[2], log.topics[1]] }] },
     { logs: [{ ...log, address: alias }] }])("leaves mismatched evidence unverified", async patch => {

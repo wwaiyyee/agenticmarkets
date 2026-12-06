@@ -60,13 +60,17 @@ export async function reconcileSaucerSwap(input: SwapReservation, fetchFn = fetc
     const originals = records.filter(row => row.result !== "DUPLICATE_TRANSACTION");
     if (originals.length !== 1 || originals[0].entity_id !== intent.allowlistedRouter) return unknown;
     const tx = originals[0];
+    // The mirror reports a native or relayed call's sender as the payer's long-zero address, while
+    // tokens are sent to the EVM alias used in calldata. Both forms identify the same trading account.
+    const payerAddress = entityToEvmAddress(payer).toLowerCase();
+    const sender = new Set<string>([tradingAddress, payerAddress]);
     const result = resultSchema.parse(await read("contracts/results/" + id + "?nonce=0&hbar=true"));
     const deadline = Math.floor(Math.min(Date.parse(quote.expiresAt), Date.parse(intent.expiresAt)) / 1000);
     const calldata = encodeFunctionData({ abi, functionName: "swapExactETHForTokens", args: [
       BigInt(intent.minOut), [entityToEvmAddress(SAUCERSWAP_TESTNET.whbarToken), entityToEvmAddress(intent.tokenOut)], tradingAddress, BigInt(deadline),
     ] });
     if (result.timestamp !== tx.consensus_timestamp || result.contract_id !== intent.allowlistedRouter ||
-        result.to !== entityToEvmAddress(intent.allowlistedRouter) || result.from !== tradingAddress ||
+        result.to !== entityToEvmAddress(intent.allowlistedRouter) || !sender.has(result.from) ||
         String(result.amount) !== intent.amountIn || result.function_parameters.toLowerCase() !== calldata ||
         result.result !== tx.result) return unknown;
     const evidence = { ...base, feeAmount: String(tx.charged_tx_fee), feeUnit: "tinybar", blockOrConsensusRef: result.timestamp };
@@ -74,15 +78,15 @@ export async function reconcileSaucerSwap(input: SwapReservation, fetchFn = fetc
       return { ...evidence, status: tx.result === "CONTRACT_REVERT_EXECUTED" ? "REVERTED" as const : "FAILED" as const, verified: false };
     if (result.status !== "0x1" || tx.result !== "SUCCESS" || BigInt(result.timestamp.split(".")[0]) > BigInt(deadline)) return unknown;
     let received = 0n;
-    const recipient = pad(tradingAddress, { size: 32 });
+    const recipients = new Set<string>([pad(tradingAddress, { size: 32 }), pad(payerAddress as `0x${string}`, { size: 32 })]);
     const seen = new Set<number>();
     for (const log of result.logs) {
       if (seen.has(log.index)) return unknown;
       seen.add(log.index);
       if (log.address !== entityToEvmAddress(intent.tokenOut) || log.topics[0]?.toLowerCase() !== transfer) continue;
       if (log.topics.length !== 3 || !log.topics.slice(1).every(t => /^0x0{24}[a-f0-9]{40}$/i.test(t)) || !/^0x[a-f0-9]{64}$/i.test(log.data)) return unknown;
-      if (log.topics[2].toLowerCase() === recipient) received += BigInt(log.data);
-      if (log.topics[1].toLowerCase() === recipient) received -= BigInt(log.data);
+      if (recipients.has(log.topics[2].toLowerCase())) received += BigInt(log.data);
+      if (recipients.has(log.topics[1].toLowerCase())) received -= BigInt(log.data);
     }
     if (received < BigInt(intent.minOut)) return unknown;
     return { ...evidence, status: "CONFIRMED" as const, verified: true, actualAmountIn: intent.amountIn, actualAmountOut: String(received) };

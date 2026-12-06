@@ -1074,3 +1074,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: actual Web3 integration stays on the existing typed exact-trade continuation path and requires owner-reviewed live evidence.
 - Contract change: none to shared services.
 - Next task: final build/regression and handoff.
+
+### 2026-12-06 — Person 1 — UI-01 report attribution details
+- Status: IN_REVIEW.
+- Delivered / files: saved exact-trade results expose all six per-report signature states/envelopes and immutable analytical version histories, including original timestamps, evidence IDs and full version content. Form copy describes conditional simulation honestly.
+- Tests run and results: PASS 4 trade workspace/topology rendering tests and strict typecheck. Live browser NOT RUN.
+- Evidence / PR / sanitized references: no new service calls or signing behavior; existing owner-only projection is used.
+- Blocker / owner / next action: verified HCS and execution prerequisites unchanged.
+- Contract change: none.
+- Next task: final reproducible verification and documentation.

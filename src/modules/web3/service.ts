@@ -13,6 +13,10 @@ import { createSdkSubmitter } from "./hedera/submitter";
 import { createMongoPredictionStore } from "./prediction-store";
 import { quoteSaucerSwap } from "./saucerswap/quote";
 
+import { reconcileSaucerSwap, type SwapReservation } from "./saucerswap/receipt";
+
+type ReservationLookup = (intentId: string) => Promise<SwapReservation | null>;
+
 export class AuditPendingError extends Error {
   readonly code = "AUDIT_PENDING" as const;
   readonly eventId: string;
@@ -29,6 +33,7 @@ function notYet(method: string): never {
 
 /** Web3Service with live HCS audit lanes. Quote and swap lanes fail closed until built. */
 export function createWeb3Service(deps: {
+  loadSwapReservation?: ReservationLookup;
   publisher: HcsPublisher;
   commitments: CommitmentService;
   /** Hedera quote lane; absent until a separate trading account is configured. */
@@ -71,12 +76,20 @@ export function createWeb3Service(deps: {
     },
     async prepareUserSwap() { return notYet("prepareUserSwap"); },
     async executeAgentSwap() { return notYet("executeAgentSwap"); },
-    async verifyTransaction() { return notYet("verifyTransaction"); },
+    async verifyTransaction(network, txId, intentId) {
+      if (network !== "hedera-testnet" || !deps.loadSwapReservation) return notYet("verifyTransaction");
+      const saved = await deps.loadSwapReservation(intentId);
+      if (!saved || saved.transactionId !== txId || saved.intent.intentId !== intentId) {
+        throw new ServiceUnavailableError("No matching stored swap reservation");
+      }
+      return reconcileSaucerSwap(saved);
+    },
   };
 }
 
 /** Wire the live HCS lanes from server configuration and MongoDB collections. */
 export function createHederaWeb3Service(params: {
+  loadSwapReservation?: ReservationLookup;
   payerAccountId: string;
   privateKey: string;
   topicId: string;
@@ -97,5 +110,5 @@ export function createHederaWeb3Service(params: {
     throw new Error("Trading account must be separate from the HCS audit payer");
   }
   const quoteHedera = tradingAccountId ? (request: TradeRequest) => quoteSaucerSwap(request, { actor: tradingAccountId }) : undefined;
-  return createWeb3Service({ publisher, commitments, quoteHedera });
+  return createWeb3Service({ publisher, commitments, quoteHedera, loadSwapReservation: params.loadSwapReservation });
 }

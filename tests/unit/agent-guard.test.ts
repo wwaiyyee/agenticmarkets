@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { decodeAbiParameters, getAddress, parseAbiParameters, slice, toHex } from "viem";
+import { decodeAbiParameters, getAddress, parseAbiParameters, pad, toEventSelector, slice, toHex } from "viem";
+import { reconcileSaucerSwap } from "@/modules/web3/saucerswap/receipt";
+import { entityToEvmAddress } from "@/modules/web3/saucerswap/config";
 import { buildSaucerSwap } from "@/modules/web3/saucerswap/build";
 import type { ApprovedTradeIntent, SwapQuote } from "@/shared/types";
 import { AGENT_LANE_LIMITS, checkAgentIntent, type AgentGuardContext } from "@/modules/web3/guard";
@@ -97,5 +99,42 @@ describe("unsigned SaucerSwap call", () => {
     await expect(buildSaucerSwap(intent, ctx, mirror([association], "0.0.8888"), () => NOW)).rejects.toThrow("mismatch");
     let calls = 0;
     await expect(buildSaucerSwap(intent, ctx, mirror([association]), () => calls++ ? NOW + 21000 : NOW)).rejects.toThrow("expired");
+  });
+});
+
+describe("native SaucerSwap receipt reconciliation", () => {
+  const alias = "0x1234567890123456789012345678901234567890";
+  const saved = { executionId: "exec-1", tradingAddress: alias, transactionId: TRADER + "@1796525999.000000001", quote, intent };
+  const timestamp = String(NOW / 1000) + ".123456789";
+  const id = TRADER + "-1796525999-000000001";
+  const record = { transaction_id: id, name: "CONTRACTCALL", result: "SUCCESS", nonce: 0, scheduled: false,
+    entity_id: intent.allowlistedRouter, consensus_timestamp: timestamp, charged_tx_fee: 3200 };
+  const log = { address: entityToEvmAddress(intent.tokenOut), index: 1, topics: [
+    toEventSelector("Transfer(address,address,uint256)"), pad(entityToEvmAddress("0.0.456"), { size: 32 }), pad(alias, { size: 32 }),
+  ], data: toHex(55689035n, { size: 32 }) };
+  async function evidence(patch = {}, txPatch = {}, status = 200) {
+    const tx = await buildSaucerSwap(intent, ctx, async url => Response.json(String(url).includes("/tokens?")
+      ? { tokens: [{ token_id: intent.tokenOut, freeze_status: "UNFROZEN", kyc_status: "GRANTED" }] }
+      : { account: TRADER, deleted: false, evm_address: alias }), () => NOW);
+    return reconcileSaucerSwap(saved, async url => Response.json(String(url).includes("/transactions/")
+      ? { transactions: [{ ...record, ...txPatch }] }
+      : { result: "SUCCESS", status: "0x1", timestamp, amount: 100000000, from: alias,
+        to: entityToEvmAddress(intent.allowlistedRouter), contract_id: intent.allowlistedRouter,
+        function_parameters: toHex(tx.functionParameters!), logs: [log], ...patch }, { status }));
+  }
+  it("confirms the intended call and measures the recipient's net token transfer", async () => {
+    expect(await evidence()).toMatchObject({ verified: true, actualAmountOut: "55689035", actualAmountIn: "100000000", feeAmount: "3200", blockOrConsensusRef: timestamp });
+  });
+  it.each([{ amount: 1 }, { from: entityToEvmAddress(TRADER) }, { function_parameters: "0x" }, { timestamp: "1.000000000" },
+    { to: alias }, { logs: [] }, { logs: [log, log] }, { logs: [{ ...log, data: toHex(1, { size: 32 }) }] },
+    { logs: [log, { ...log, index: 2, topics: [log.topics[0], log.topics[2], log.topics[1]] }] },
+    { logs: [{ ...log, address: alias }] }])("leaves mismatched evidence unverified", async patch => {
+    expect(await evidence(patch)).toMatchObject({ verified: false, status: "UNKNOWN" });
+  });
+  it("recognizes a matching reverted call and leaves partial or unrelated reads unknown", async () => {
+    expect(await evidence({ status: "0x0", result: "CONTRACT_REVERT_EXECUTED", logs: [] }, { result: "CONTRACT_REVERT_EXECUTED" })).toMatchObject({ status: "REVERTED", verified: false });
+    expect((await evidence({}, { transaction_id: "other" })).status).toBe("UNKNOWN");
+    expect((await evidence({}, {}, 206)).status).toBe("UNKNOWN");
+    expect((await evidence({}, {}, 404)).status).toBe("UNKNOWN");
   });
 });

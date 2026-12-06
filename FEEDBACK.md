@@ -367,3 +367,11 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Evidence: decoded native SDK calldata for router, path, recipient alias, minOut and deadline. Verified exact payable tinybars. Rejected missing, frozen and mismatched associations and expiry during lookup.
 - Blocker / next action: daily budget implementation deferred by FY. Receipt verification is independent. A funded project trading signer is needed for live execution evidence.
 - Contract change: none.
+
+### 2026-12-06 — FY / Web3 — WEB-05 native swap receipt
+- Status: IN_REVIEW.
+- Delivered / files: SaucerSwap receipt verifier, optional stored-reservation lookup in the Web3 service, regression tests and handover.
+- Tests: PASS 285 tests, one live test skipped, strict typecheck and lint. Live swap receipt NOT RUN.
+- Evidence: native builder calldata and mirror fixtures exercised confirmation, revert, net transfers below minimum, unrelated transaction and incomplete evidence.
+- Blocker / next action: connect durable reservation lookup and verify against an approved project swap. A separate funded trading signer remains required.
+- Contract change: none to shared interfaces.

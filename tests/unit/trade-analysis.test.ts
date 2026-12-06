@@ -28,9 +28,21 @@ function harness() {
       rows.set(row.investigationId, structuredClone(row)); return { acknowledged: true };
     }),
     findOne: vi.fn(async (filter: Document) => { const row = [...rows.values()].find(row => matches(row, filter)); return row ? structuredClone(row) : null; }),
-    updateOne: vi.fn(async (filter: Document, update: { $set: Document }) => {
+    updateOne: vi.fn(async (filter: Document, update: { $set: Document } | Document[]) => {
       const row = [...rows.values()].find(row => matches(row, filter));
-      if (!row) return { modifiedCount: 0 }; Object.assign(row, BSON.deserialize(BSON.serialize(update.$set))); return { modifiedCount: 1 };
+      if (!row) return { acknowledged: true, matchedCount: 0, modifiedCount: 0 };
+      const fields = Array.isArray(update) ? update[0].$set : BSON.deserialize(BSON.serialize(update.$set));
+      for (const [path, expression] of Object.entries(fields)) {
+        const parts = path.split(".");
+        let target = row;
+        for (const part of parts.slice(0, -1)) target = target[part] ??= {};
+        const key = parts.at(-1)!;
+        const value = expression as Document;
+        target[key] = Array.isArray(update) && value && "$literal" in value ? value.$literal
+          : Array.isArray(update) && value?.$concatArrays ? [...(target[key] ?? []), ...value.$concatArrays[1].$literal]
+          : expression;
+      }
+      return { acknowledged: true, matchedCount: 1, modifiedCount: 1 };
     }),
   };
   const store = createTradeAnalysisStore(collection as unknown as Collection<Document>, () => ANALYSIS_NOW);
@@ -57,6 +69,9 @@ describe("persisted authenticated Web3 → six agents → ENS workflow", () => {
     expect(response.status).toBe(200);
     const state = TradeAnalysisStatusSchema.parse(await response.json());
     expect(state.status).toBe("COMPLETED");
+    expect(state.telemetry?.topology?.nodes).toContain("sign_reports");
+    expect(state.telemetry?.events?.some(event => event.nodeId === "record_final_decision")).toBe(true);
+    expect(state.progress?.commitment?.status).toBe("WAITING");
     expect(state.result?.analysis.completedStages).toHaveLength(7);
     expect([...h.rows.values()][0].investigationState).toBe("COMPLETED");
     expect(dispatch).toHaveBeenCalledOnce();

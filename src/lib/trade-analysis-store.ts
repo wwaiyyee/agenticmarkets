@@ -1,3 +1,4 @@
+import { InvestigationTelemetrySchema, type InvestigationTelemetry } from "./investigation-telemetry";
 import "server-only";
 import { MongoServerError, type Collection, type Document } from "mongodb";
 import { z } from "zod";
@@ -13,6 +14,7 @@ export const TradeAnalysisRecordSchema = InvestigationSummarySchema.extend({
   userAddress: z.string().regex(/^0x[0-9a-f]{40}$/), request: TradeRequestSchema, input: TradeAnalysisInputSchema,
   leaseExpiresAt: z.string().datetime(), result: StoredTradeResultSchema.optional(), error: z.string().optional(),
   progress: InvestigationProgressSchema.optional(),
+  telemetry: InvestigationTelemetrySchema.optional(),
   review: UserReviewSchema.optional(), continuation: ContinuationSchema.optional(),
   privateForecast: PrivateForecastSchema.optional(),
 });
@@ -22,6 +24,7 @@ export interface TradeAnalysisStore {
   get(id: string, owner: string): Promise<TradeAnalysisRecord | null>;
   complete(id: string, owner: string, result: StoredTradeResult): Promise<void>;
   fail(id: string, owner: string): Promise<void>;
+  telemetry?(id: string, owner: string, value: InvestigationTelemetry, appendEvent?: boolean): Promise<void>;
   progress?(id: string, owner: string, ...event: Parameters<ProgressReporter>): Promise<void>;
 }
 
@@ -44,6 +47,21 @@ export function createTradeAnalysisStore(collection: Collection<Document>, clock
   }
   return {
     get,
+    async telemetry(id, owner, value, appendEvent = false) {
+      const parsed = InvestigationTelemetrySchema.parse(value);
+      if (parsed.events?.some(event => event.investigationId !== id)) throw new Error("Telemetry investigation binding mismatch");
+      const fields: Record<string, unknown> = {};
+      for (const [key, data] of Object.entries(parsed)) {
+        if (key === "reports") {
+          for (const [role, report] of Object.entries(parsed.reports ?? {})) fields[`telemetry.reports.${role}`] = report;
+        } else if (!(appendEvent && key === "events")) fields[`telemetry.${key}`] = data;
+      }
+      const expressions: Record<string, unknown> = Object.fromEntries(Object.entries(fields).map(([key, value]) => [key, { $literal: value }]));
+      if (appendEvent && parsed.events?.length) expressions["telemetry.events"] = { $concatArrays: [{ $ifNull: ["$telemetry.events", []] }, { $literal: parsed.events }] };
+      const update: Document[] = [{ $set: expressions }];
+      const saved = await collection.updateOne({ kind, investigationId: id, userAddress: owner.toLowerCase(), investigationState: "INVESTIGATING" }, update, { writeConcern });
+      if (!saved.acknowledged || saved.matchedCount !== 1) throw new Error("Investigation telemetry was not stored");
+    },
     async progress(id, owner, stageValue, progressValue) {
       const stage = FlowStageSchema.parse(stageValue), progress = StageProgressSchema.parse(progressValue);
       const saved = await collection.updateOne({ kind, investigationId: id, userAddress: owner.toLowerCase(), investigationState: "INVESTIGATING" },

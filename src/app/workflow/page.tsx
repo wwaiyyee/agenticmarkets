@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useAccount } from "wagmi";
 import Link from "next/link";
+import { InvestigationWorkspace } from "@/components/InvestigationWorkspace";
 import type { GraphTopology } from "@/lib/investigation-topology";
 import { LiveGraphVisualizer, type LiveAgentMessage, type LiveChallenge, type LiveGraphEvent } from "@/components/LiveGraphVisualizer";
 
@@ -158,6 +159,8 @@ export default function WorkflowPage() {
       setLoading(false);
     }
   };
+
+  if (!investigationId) return <div className="container mx-auto p-6 max-w-6xl"><h1 className="text-3xl font-bold mb-6">Trade investigation workflow</h1><InvestigationWorkspace /></div>;
 
   return (
     <div className="container mx-auto p-6 max-w-4xl">

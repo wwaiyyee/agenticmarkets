@@ -45,10 +45,11 @@ interface LiveGraphVisualizerProps {
 
 }
 
-type NodeStatus = "pending" | "active" | "completed" | "failed" | "reinvestigating" | "waiting" | "partial";
+type NodeStatus = "pending" | "active" | "completed" | "failed" | "reinvestigating" | "waiting" | "partial" | "skipped";
 
 const GRAPH_NODES: Array<{ id: string; label: string; group: string }> = [
   { id: "discover_ens", label: "Discover ENS Agents", group: "Identity" },
+  { id: "quote", label: "Fetch Bound Trade Quote", group: "Exact trade terms" },
   { id: "snapshot", label: "Collect Market Snapshot", group: "Provider evidence" },
   { id: "market", label: "Market Agent", group: "Specialists (Parallel)" },
   { id: "security", label: "Security Agent", group: "Specialists (Parallel)" },
@@ -73,10 +74,13 @@ function getNodeStatus(
   props: LiveGraphVisualizerProps,
 ): NodeStatus {
   const { completedStages, reports, events } = props;
-  const aliases: Record<string, string> = { merge_commit: "merge", sign_reports: "sign", commit_prediction: "commitment", evaluate_policy: "policy", return_report: "complete" };
+  if (["simulation", "decision"].includes(nodeId) && events.some(event => event.type === "HUMAN_REVIEW_REQUIRED") && !completedStages.includes(nodeId)) return "skipped";
+  if (nodeId === "__end__" && props.investigationState === "COMPLETED") return "completed";
+  const aliases: Record<string, string> = { discover_ens: props.progress?.discovery ? "discovery" : "discover_ens", snapshot: props.progress?.sources ? "sources" : "snapshot", merge_commit: "merge", sign_reports: "sign", commit_prediction: "commitment", evaluate_policy: "policy", return_report: "complete" };
   const progress = props.progress?.[aliases[nodeId] ?? nodeId];
   if (progress) {
     const statuses: Record<string, NodeStatus> = { RUNNING: "active", SUCCEEDED: "completed", PARTIAL: "partial", FAILED: "failed", WAITING: "waiting", NOT_REQUESTED: "pending" };
+    if (progress.status === "RUNNING" && props.investigationState === "ERROR") return "failed";
     return statuses[progress.status] ?? "pending";
   }
   const lastEventForNode = [...events].reverse().find(e => e.nodeId === nodeId);
@@ -145,7 +149,7 @@ export function LiveGraphVisualizer(props: LiveGraphVisualizerProps) {
               </div>
               <div className="mt-1 text-[10px] opacity-75">{node.group}</div>
               {(() => {
-                const aliases: Record<string, string> = { merge_commit: "merge", sign_reports: "sign", commit_prediction: "commitment", evaluate_policy: "policy", return_report: "complete" };
+                const aliases: Record<string, string> = { discover_ens: props.progress?.discovery ? "discovery" : "discover_ens", snapshot: props.progress?.sources ? "sources" : "snapshot", merge_commit: "merge", sign_reports: "sign", commit_prediction: "commitment", evaluate_policy: "policy", return_report: "complete" };
                 const progress = props.progress?.[aliases[node.id] ?? node.id];
                 return progress ? <><p className="mt-2">{progress.detail}</p><time className="block mt-1" dateTime={progress.updatedAt}>{progress.updatedAt}</time></> : <p className="mt-2">No persisted stage update.</p>;
               })()}
@@ -245,7 +249,7 @@ function ActualTopology({ topology, props }: { topology: GraphTopology; props: L
         const position = POSITIONS[id];
         if (!position) return null;
         const status = getNodeStatus(id, props);
-        const colors: Record<NodeStatus, string> = { pending: "#27272a", active: "#075985", completed: "#065f46", failed: "#881337", reinvestigating: "#92400e", waiting: "#78350f", partial: "#78350f" };
+        const colors: Record<NodeStatus, string> = { pending: "#27272a", active: "#075985", completed: "#065f46", failed: "#881337", reinvestigating: "#92400e", waiting: "#78350f", partial: "#78350f", skipped: "#3f3f46" };
         return <g key={id} transform={`translate(${position[0]},${position[1]})`}><title>{id}: {status}</title><rect x="-140" y="-25" width="280" height="50" rx="10" fill={colors[status]} stroke="#a1a1aa" /><text textAnchor="middle" y="-3" fill="white" fontSize="15">{labels.get(id) ?? id.replaceAll("_", " ")}</text><text textAnchor="middle" y="16" fill="#e4e4e7" fontSize="12">{status}</text></g>;
       })}
     </svg>

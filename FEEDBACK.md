@@ -1047,3 +1047,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: legacy workflow remains token-focused; exact trade terms use the existing authenticated trade investigation flow. Forecast commitment and HCS audit verification remain unavailable; no claim of full live acceptance.
 - Contract change: no shared service contract changes; additive P1 public topology schema/status fields.
 - Next task: durable dispatch and integration of this detailed graph into the exact-trade results path.
+
+### 2026-12-06 — Person 1 — AI-01/UI-01 exact-trade workflow persistence
+- Status: IN_REVIEW.
+- Delivered / files: exact amount/slippage trade requests now persist actual graph topology, append stage events and checkpoint public reports during both durable and inline execution. Saved result/history views show the same detailed graph, messages, challenges and versions. /workflow now starts with the authenticated exact-trade form; existing token-investigation URLs remain readable. Moved telemetry schemas into a client-safe P1 contract and kept Node crypto in server message/event creators. Initial/replayed responses use the same stored projection; no raw provider error logging.
+- Tests run and results: PASS full suite 667 tests (7 opt-in live tests skipped), strict typecheck and lint (before final label-only adjustment); commit hook rechecks changed source.
+- Evidence / PR / sanitized references: exact-trade regression checks stored topology, final decision event and WAITING commitment; result replay remains byte-equivalent and does not rerun providers/signing. Public projection still excludes private graph fields.
+- Blocker / owner / next action: E04/F-05 live forecast/source acceptance and verified HCS commitment/decision gates remain unavailable. No swap, paid provider call or chain mutation was performed.
+- Contract change: additive P1 telemetry/status/result projection; shared service interfaces unchanged.
+- Next task: durable legacy dispatch and final clean build/checks; record unresolved live gates explicitly.

@@ -1,48 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { z } from "zod";
-
-export const AgentActorSchema = z.enum([
-  "supervisor",
-  "market",
-  "security",
-  "liquidity",
-  "redteam",
-  "simulation",
-  "decision",
-]);
-export type AgentActor = z.infer<typeof AgentActorSchema>;
-
-export const AgentMessageTypeSchema = z.enum([
-  "REQUEST",
-  "RESPONSE",
-  "FINDING",
-  "WARNING",
-  "CHALLENGE",
-  "REVISION",
-  "ACKNOWLEDGEMENT",
-  "SUMMARY",
-]);
-export type AgentMessageType = z.infer<typeof AgentMessageTypeSchema>;
-
-export const MessagePrioritySchema = z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]);
-export type MessagePriority = z.infer<typeof MessagePrioritySchema>;
-
-export const AgentMessageSchema = z.object({
-  messageId: z.string().min(1),
-  investigationId: z.string().min(1),
-  fromAgent: AgentActorSchema,
-  toAgent: AgentActorSchema,
-  messageType: AgentMessageTypeSchema,
-  content: z.string().min(1).max(2000),
-  evidenceIds: z.array(z.string().min(1)).default([]),
-  referencedReportIds: z.array(z.string().min(1)).default([]),
-  requestedAction: z.string().min(1).max(300).optional(),
-  respondingTo: z.string().min(1).optional(),
-  priority: MessagePrioritySchema.default("MEDIUM"),
-  createdAt: z.string().datetime({ offset: true }),
-}).strict();
-
-export type AgentMessage = z.infer<typeof AgentMessageSchema>;
+import { AgentMessageSchema, type AgentMessage, type AgentActor, type MessagePriority } from "@/lib/investigation-telemetry";
+export { AgentActorSchema, AgentMessageTypeSchema, MessagePrioritySchema, AgentMessageSchema } from "@/lib/investigation-telemetry";
+export type { AgentActor, AgentMessageType, MessagePriority, AgentMessage } from "@/lib/investigation-telemetry";
 
 /** Allowlisted peer communication routes enforced by the deterministic supervisor. */
 export const ALLOWED_AGENT_ROUTES: Record<AgentActor, readonly AgentActor[]> = {

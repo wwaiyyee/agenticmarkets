@@ -1,3 +1,4 @@
+import { InvestigationTelemetrySchema } from "./investigation-telemetry";
 import { z } from "zod";
 import { AnalysisResultSchema } from "./analysis-result-schema";
 import { AgentIdentitySchema, NetworkSchema, SwapQuoteSchema, TradeRequestSchema } from "@/shared/schemas";
@@ -29,11 +30,12 @@ export const TradeAnalysisMetaSchema = z.object({
   quoteResult: TradeQuoteResultSchema,
   economicDecision: z.enum(["PASS", "FAIL", "UNAVAILABLE"]), economicReasons: z.array(z.string()), executionAuthorized: z.literal(false),
 });
-export const StoredTradeResultSchema = z.object({ analysis: AnalysisResultSchema, trade: TradeAnalysisMetaSchema });
+export const StoredTradeResultSchema = z.object({ analysis: AnalysisResultSchema, trade: TradeAnalysisMetaSchema, telemetry: InvestigationTelemetrySchema.optional() });
 export const TradeAnalysisStatusSchema = z.object({
   investigationId: z.string().regex(/^[a-f0-9]{64}$/), status: z.enum(["RUNNING", "COMPLETED", "ERROR"]),
   result: StoredTradeResultSchema.optional(), error: z.string().optional(),
   progress: InvestigationProgressSchema.optional(),
+  telemetry: InvestigationTelemetrySchema.optional(),
   resultDigest: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   review: UserReviewSchema.optional(),
   continuation: ContinuationSchema.optional(),

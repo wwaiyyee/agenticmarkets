@@ -15,6 +15,7 @@ import { bounded, runInvestigation } from "@/modules/ai/agents/investigation-gra
 import { loadLiveObservations } from "@/modules/ai/live-observations";
 import { bindTradeQuote } from "@/modules/ai/trade-quote";
 import { validateObservations } from "@/modules/ai/evidence";
+import { InvestigationTelemetrySchema, type InvestigationTelemetry } from "./investigation-telemetry";
 import type { ProgressReporter } from "./investigation-progress";
 
 type Deps = {
@@ -29,6 +30,7 @@ type Deps = {
   now?: () => number;
   dispatch?: (investigationId: string) => Promise<void>;
   onProgress?: ProgressReporter;
+  onTelemetry?: (value: InvestigationTelemetry, appendEvent?: boolean) => Promise<void>;
 };
 const reasons = {
   UNSUPPORTED: "The current Web3 adapter does not support this exact pair. Your requested destination and amount were kept unchanged.",
@@ -46,7 +48,7 @@ function project(record: TradeAnalysisRecord) {
   return TradeAnalysisStatusSchema.parse({ investigationId: record.investigationId,
     status: record.investigationState === "COMPLETED" ? "COMPLETED" : record.investigationState === "ERROR" ? "ERROR" : "RUNNING",
     ...(record.result ? { result: record.result, resultDigest: sha256Hex(canonicalizeJson(record.result)) } : {}), ...(record.error ? { error: record.error } : {}),
-    ...(record.progress ? { progress: record.progress } : {}), ...(record.review ? { review: record.review } : {}), ...(record.continuation ? { continuation: record.continuation } : {}) });
+    ...(record.progress ? { progress: record.progress } : {}), ...(record.telemetry ? { telemetry: record.telemetry } : {}), ...(record.review ? { review: record.review } : {}), ...(record.continuation ? { continuation: record.continuation } : {}) });
 }
 
 /** Internal read-only worker. Its caller owns session authorization and durable request reservation. */
@@ -77,10 +79,21 @@ export async function analyzeStoredTrade(record: TradeAnalysisRecord, deps: Deps
   } catch (error) { quoteResult = quoteFailure(error); }
   await report("quote", quoteResult.status === "AVAILABLE" ? "SUCCEEDED" : "FAILED", quoteResult.status === "AVAILABLE" ? "Provider quote stored and bound to this investigation." : quoteResult.reason);
   const chainId = input.network === "hedera-testnet" ? 296 : 11155111;
+  let topology: InvestigationTelemetry["topology"];
   const analysis = await (deps.run ?? runInvestigation)(input.tokenSymbol, input.tokenOut, chainId, {
     investigationId: id,
     now,
     onProgress: progress,
+    agentIdentities: roster,
+    onTopology: async value => { topology = value; await deps.onTelemetry?.({ topology: value }); },
+    onEvent: async event => { await deps.onTelemetry?.({ events: [event] }, true); },
+    onReports: async updates => {
+      const reports: NonNullable<InvestigationTelemetry["reports"]> = {};
+      for (const role of ["market", "security", "liquidity", "redteam", "simulation", "decision"] as const) {
+        if (updates[`${role}Report`]) reports[role] = updates[`${role}Report`];
+      }
+      await deps.onTelemetry?.(InvestigationTelemetrySchema.parse({ reports }));
+    },
     liquidityIdentity: { service: services.ens, parentName: config.ENS_PARENT_NAME },
     reportIdentity: { service: services.ens, parentName: config.ENS_PARENT_NAME },
     loadObservations: async (query, signal) => {
@@ -95,7 +108,11 @@ export async function analyzeStoredTrade(record: TradeAnalysisRecord, deps: Deps
       return facts;
     },
   });
+  const telemetry = InvestigationTelemetrySchema.parse({ topology, events: analysis.events ?? [], agentMessages: analysis.agentMessages ?? [],
+    redTeamChallenges: analysis.redTeamChallenges ?? [], reportVersions: analysis.reportVersions ?? [], reinvestigationRound: analysis.reinvestigationRound ?? 0 });
+  await deps.onTelemetry?.(telemetry);
   const result = StoredTradeResultSchema.parse({
+    telemetry,
     analysis: AnalysisResultSchema.parse({ ...analysis, chartHistory: analysis.priceHistory ?? [],
       instrument: { name: input.tokenSymbol, tokenId: input.tokenOut, network: input.network === "hedera-testnet" ? "Hedera Testnet" : "Ethereum Sepolia",
         note: "Requested destination label; token identifier and provider evidence are authoritative. Native-input quote preview only. No swap or service payment was submitted." } }),
@@ -162,24 +179,17 @@ export function createTradeAnalysisHandlers(deps: Deps = {}) {
           }
         }
         claimed = true;
-        const result = await analyzeStoredTrade(reservation.record, { ...deps, onProgress: async (stage, value) => {
+        const result = await analyzeStoredTrade(reservation.record, { ...deps, onTelemetry: async (value, append) => { await store!.telemetry?.(id!, owner!, value, append); await deps.onTelemetry?.(value, append); }, onProgress: async (stage, value) => {
           await store!.progress?.(id!, owner!, stage, value);
           await deps.onProgress?.(stage, value);
         } });
-        await store.complete(id, owner, result);
-        return respond({ investigationId: id, status: "COMPLETED", result });
-      } catch (error) {
+        const persistedResult = JSON.parse(JSON.stringify(result));
+        await store.complete(id, owner, persistedResult);
+        const completed = await store.get(id, owner);
+        if (!completed) throw new Error("Completed investigation unavailable");
+        return respond(project(completed));
+      } catch {
         if (claimed && store && id && owner) await store.fail(id, owner).catch(() => undefined);
-        // Log server-side error for debugging without exposing sensitive details to client
-        if (error instanceof Error) {
-          console.error('[trade-analysis] Analysis failed:', {
-            investigationId: id,
-            errorName: error.name,
-            errorMessage: error.message,
-            // Don't log stack in production to avoid leaking file paths
-            ...(process.env.NODE_ENV === 'development' ? { stack: error.stack?.split('\n').slice(0, 5).join('\n') } : {})
-          });
-        }
         return respond({ error: "Trade analysis unavailable. No transaction was submitted.", ...(id ? { investigationId: id } : {}) }, 503);
       }
     },

@@ -31,19 +31,9 @@ export async function marketAgentNode(state: InvestigationState): Promise<Partia
     // 3. Calculate technical indicators
     const indicators = calculateIndicators(priceHistory.map(p => p.price));
     
-    evidence.push({
-      type: 'technical',
-      value: indicators.rsi,
-      source: 'RSI Indicator',
-      observedAt: observation.observedAt
-    });
+    evidence.push(sourced('technical', `RSI: ${indicators.rsi}`, observation));
     
-    evidence.push({
-      type: 'technical',
-      value: indicators.macd.MACD,
-      source: 'MACD Indicator',
-      observedAt: observation.observedAt
-    });
+    evidence.push(sourced('technical', `MACD: ${indicators.macd.MACD}; signal: ${indicators.macd.signal}`, observation));
     
     // Observed volume is optional; missing volume remains unconfirmed.
     const volume24h = observation.volume24hUsd;
@@ -57,31 +47,21 @@ export async function marketAgentNode(state: InvestigationState): Promise<Partia
       priceHistory.map(p => p.price)
     );
     
-    evidence.push({
-      type: 'technical',
-      value: signal.action,
-      source: 'Market Model Ensemble (SMART)',
-      observedAt: observation.observedAt
-    });
+    evidence.push(sourced('technical', `Quantitative baseline action: ${signal.action}`, observation));
     
     // Add SMART warnings if present
     if (signal.warnings && signal.warnings.length > 0) {
       signal.warnings.forEach(warning => {
-        evidence.push({
-          type: 'reasoning',
-          value: warning,
-          source: 'SMART Volume Validation',
-          observedAt: observation.observedAt
-        });
+        evidence.push(sourced('reasoning', warning, observation));
       });
     }
     
     // Build detailed reasoning from model signals
-    const reasoning = buildReasoning(signal);
+    const reasoning = 'Quantitative indicator baseline; no pretrained artifact is active. Indicator strength is not a calibrated probability of profit. ' + buildReasoning(signal);
     
     // 7. Build market report
     const marketReport: AgentReport = {
-      role: 'market', status: 'AVAILABLE', method: 'technical-heuristic/v2',
+      role: 'market', status: 'AVAILABLE', method: 'technical-heuristic/v3',
       recommendation: signal.action === 'BUY' ? 'APPROVE' : 
                      signal.action === 'SELL' ? 'REJECT' : 'INVESTIGATE',
       confidence: signal.confidence,

@@ -1,5 +1,5 @@
 import type { InvestigationState } from "./types";
-import { analysisTime } from "./report";
+import { analysisTime, sourceEvidence } from "./report";
 import { EVIDENCE_MAX_AGE_MS } from "../evidence";
 
 export async function redteamAgentNode(state: InvestigationState): Promise<Partial<InvestigationState>> {
@@ -22,7 +22,7 @@ export async function redteamAgentNode(state: InvestigationState): Promise<Parti
   return { redteamReport: {
     role: "redteam", status: "AVAILABLE", method: "evidence-validation/v3", recommendation: "INVESTIGATE",
     confidence: 0, riskScore: Math.min(100, issues.length * 20), reasoning: summary,
-    evidence: [{ type: "reasoning", value: summary, source: "Deterministic report validation", observedAt: analysisTime(state) }],
+    evidence: [...sourceEvidence([state.marketReport, state.securityReport, state.liquidityReport]), { type: "reasoning", value: summary, source: "Deterministic report validation", observedAt: analysisTime(state) }],
     timestamp: analysisTime(state),
   } };
 }

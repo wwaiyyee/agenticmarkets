@@ -28,3 +28,13 @@ export function unavailable(role: AgentReport["role"], reason: string, state: In
 export function sourced(type: AgentEvidence["type"], value: string | number, origin: ObservationOrigin): AgentEvidence {
   return { type, value, source: origin.source, observedAt: origin.observedAt, blockRef: origin.blockRef, payloadDigest: origin.payloadDigest };
 }
+
+/** Preserve original source times/digests when later specialists derive findings. */
+export function sourceEvidence(reports: (AgentReport | undefined)[]): AgentEvidence[] {
+  const seen = new Set<string>();
+  return reports.flatMap(report => report?.evidence ?? []).filter(item => {
+    const key = JSON.stringify(item);
+    if (seen.has(key)) return false;
+    seen.add(key); return true;
+  });
+}

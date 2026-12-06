@@ -1,5 +1,5 @@
 import type { InvestigationState } from "./types";
-import { analysisTime, unavailable } from "./report";
+import { analysisTime, sourceEvidence, unavailable } from "./report";
 import { runStressSuite } from "../simulation/engine";
 
 export async function simulationAgentNode(state: InvestigationState): Promise<Partial<InvestigationState>> {
@@ -10,8 +10,10 @@ export async function simulationAgentNode(state: InvestigationState): Promise<Pa
     // Breach fraction is a deterministic sensitivity score, not financial loss probability.
     ...(stress.unavailable ? {} : { riskScore: Math.round(stress.failed / stress.total * 100) }), confidence: 0,
     recommendation: "INVESTIGATE" as const, reasoning: summary,
-    evidence: stress.results.map(result => ({ type: "simulation" as const, value: `${result.id}: ${result.status}; ${result.question}; ${result.reason}`,
-      source: stress.catalogVersion, observedAt: analysisTime(state) })), timestamp: analysisTime(state),
+    evidence: [...sourceEvidence([state.marketReport, state.securityReport, state.liquidityReport]),
+      { type: "simulation" as const, value: summary, source: stress.catalogVersion, observedAt: analysisTime(state) },
+      ...[...new Map(stress.results.filter(result => result.status !== "PASS").map(result => [result.reason, result])).values()].slice(0, 20).map(result => ({ type: "simulation" as const, value: `${result.id}: ${result.status}; ${result.reason}`,
+        source: stress.catalogVersion, observedAt: analysisTime(state) }))], timestamp: analysisTime(state),
   };
   return { simulationReport, stressResults: stress };
 }

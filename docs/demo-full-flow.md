@@ -1,6 +1,27 @@
 # Full-flow demo runbook (testnet only)
 
-Status: code paths exist and are unit-tested; **no live end-to-end run has been done yet**. Each live step below needs the owner's explicit go-ahead on the day (HCS messages and swaps are real testnet transactions).
+Status: first live run on 2026-12-06 reached REVIEW with the forecast and decision on HCS (details below); live scoring pending. Each live step below needs the owner's explicit go-ahead on the day (HCS messages and swaps are real testnet transactions).
+
+## Chosen demo: option A (decided by FY, 2026-12-06)
+
+Show the whole AURA flow up to the **correct REVIEW decision** and the later **Brier score**, then show a real SaucerSwap swap from earlier evidence. No policy threshold or HTS rule is changed for the demo.
+
+Why AURA does not approve HBAR → SAUCE (first live run, investigation `6545db82…48eb`, 2026-12-06 12:41 UTC):
+1. Every HTS token gets "HTS key ownership, authority isolation and backing verification unavailable" (`src/modules/ai/policy.ts`), and the red-team always challenges it. Human review is required, so simulation and decision are skipped: 4 of 6 reports, no stress test.
+2. Weighted risk is at least 31 (market 85 because SAUCE testnet volatility is 100/100), and LOW_RISK needs under 30.
+3. Execution flags were off, and the 30-second quote had expired before approval.
+
+That run already proved, live: 6/6 ENS identities resolved, a SaucerSwap quote bound to the request, 3/3 specialist signatures verified, **forecast committed on HCS topic `0.0.11750180` sequence 3**, owner review, **decision anchored on HCS sequence 4**, evaluation scheduled for after 13:14:06 UTC.
+
+### Demo script (option A)
+
+1. `/agents`: six live ENS identities and their track record.
+2. Run HBAR → SAUCE, 1 HBAR. Walk the stage tracker and graph: specialists, signatures, **forecast on HCS (HashScan link)**, red-team challenge, human review.
+3. Approve with audit consent: **decision on HCS**. Show the INELIGIBLE reasons as the safety gate working: the policy will not trade an unverified HTS token in a volatile market.
+4. Real swap evidence, separate from the guard: operator smoke swap `0.0.11755482@1796531318.172794718`, SUCCESS, 1 HBAR → 55,175,906 raw SAUCE (minOut 54,624,146), fee 0.2446 HBAR, reconciled CONFIRMED (FEEDBACK.md). Say clearly that it **bypassed the AURA guard**; it shows the execution adapter works, not that AURA approved it.
+5. About 20 minutes after step 2: open the saved request (or the 12:41 run). **Reveal, score and publish** shows the Brier score; `/agents` shows the market agent evaluated.
+
+Keep `ENABLE_TESTNET_EXECUTION` and `ENABLE_AUTONOMOUS_EXECUTION` **false** for option A. Set `PREDICTION_WINDOW_SECONDS=600` before the demo run.
 
 ## Which lane can reach a swap today
 

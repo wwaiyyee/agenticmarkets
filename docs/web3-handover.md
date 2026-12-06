@@ -154,3 +154,75 @@ BASE-02 is still blocked for joint review; read `docs/interfaces.md`. Do not alt
 ## Copyable continuation prompt
 
 > Read AGENTS.md, IMPLEMENTATION.md, FEEDBACK.md and docs/web3-handover.md without modifying the frozen files. FY confirmed Web3/Hedera on fy. The capped restricted-topic/message CLI, journal, topic permission checks and exact mirror verifier are implemented. Check whether FY has explicitly authorized the saved 3-HBAR immediate-fee plan; if not, request that specific authorization before apply. Then execute/reconcile without replacing attempt records and record real evidence. Dependencies are repaired; do not ask to approve them again. Preserve all listed dirty startup files and private environment values. Keep one small verified behavior per commit and report each checkpoint. Continue remaining stages only within their dependencies and authorization. Keep this handover current.
+
+## Session log: 2026-12-06 build session (appended)
+
+Appended after the live HCS setup and the follow-up build session. **Earlier sections are kept as written; where they disagree with this section, this section wins.** Superseded statements:
+
+- "No live paid action ... has been specifically approved or performed": FY authorized the dev account `0.0.11749638` for the HCS setup, and it was applied once. It was not an open spending authorization: a live swap still needs its own explicit approval (AGENTS section 3).
+- "There is still no live ... real quote": a read-only live SaucerSwap quote has now passed (below). There is still no live forecast commitment and no swap proof.
+- "Latest full suite 163/163": the current suite is 268 passed and 1 skipped (opt-in live test), across 28 files.
+- The copyable continuation prompt above is stale: setup is already applied. Use the updated prompt at the end of this section.
+
+### What was done, in order
+
+1. **Live HCS setup applied and verified.** On FY's instruction, `hcs-setup.mjs --apply` was run with the saved plan hash. The topic was created, the message was sent on a later re-apply that reused the creation record, and read-only `--reconcile` returned VERIFIED. Evidence is in the "Live account evidence" section and the FEEDBACK entry "WEB-01 / F-04 live HCS setup". Total fees were about 0.667 HBAR. The balance afterwards was `50933297579` tinybars. **Do not run `--apply` again.**
+2. **Application HCS layer (WEB-01).**
+   - `628210c` `hedera/events.ts`: strict canonical public event v1.
+   - `c5c970b` `hedera/publisher.ts`: reserve-first outbox. The transaction ID is stored before signing; mirror re-reads are bounded and free; a new paid attempt is made only when every earlier attempt provably cannot execute; at most 3 attempts.
+   - `db803d9` `hedera/audit-store.ts`: MongoDB `audit_events` store with conditional updates.
+   - `d6232ba` `hedera/submitter.ts`: frozen single-chunk SDK message, 0.05 HBAR fee cap, one node, no SDK retries.
+3. **WEB-02 commit/reveal.**
+   - `d381749` `commitment.ts`: the private forecast and salt are saved before only the hash is published. A late commit is marked INVALID, never backdated. Reveal is allowed only after `observationEnd`, and the exact HCS message is re-checked.
+   - `bba58ab` `prediction-store.ts`: MongoDB `predictions` store with immutable payload, salt and hash.
+4. **Web3Service adapter.** `6585755` and `9805eba` in `service.ts`:
+   - Live: commit, reveal, decision anchoring, evaluation anchoring and Hedera quotes.
+   - Uniswap quote and both swap lanes throw `ServiceUnavailableError`.
+5. **WEB-04 quote.** `a2d2355` `saucerswap/`: verified Testnet V1 allowlist, HBAR input only. The router output is cross-checked against the pair reserves and fails closed beyond 50 bps.
+6. **WEB-05 guard (autonomous lane).** `bac11a6` `guard.ts`: checks flags, kill switch, trading actor and recipient, router and token allowlists, 5 HBAR and 100 bps caps, expiry, a matching stored LIVE quote, and the verified DECISION_FINALIZED digest. **The 20 HBAR daily cap is declared but not enforced yet**: that is the budget reservation task below.
+7. `97b142a` and `7a8ccc9`: FEEDBACK and handover evidence updates.
+
+### Verification state
+
+- Run under Node 22.23.4: full vitest suite 268 passed, 1 skipped; strict `tsc` clean; eslint clean on `src`, `tests` and `scripts`.
+- `next build` and `next dev` were **NOT RUN**, because they rewrite the frozen `AGENTS.md` while `next.config.ts` is dirty.
+- Live read-only quote:
+  - Command: `AURA_LIVE=1 node_modules/.bin/vitest run tests/live`.
+  - Pair `0.0.2656382`.
+  - Result: 1 HBAR gives 55689035 raw SAUCE (6 decimals), minOut 55132144.
+- No application-layer HCS event has been published. A smoke or dummy decision event would be fake audit evidence; the first real event belongs to INT-01.
+- Tooling notes:
+  - SDK `Transaction.fromBytes` fails under jsdom, so the submitter tests decode in a child Node process. Do not switch the test environment to node: shared `tests/setup.ts` needs `window`.
+  - The pre-commit hook runs eslint and typecheck through lint-staged.
+
+### Wiring for WY (P1 owns `src/lib/services.ts`)
+
+```ts
+createHederaWeb3Service({
+  payerAccountId: HEDERA_ACCOUNT_ID,          // audit payer, server-only
+  privateKey: HEDERA_PRIVATE_KEY,             // never logged or sent to the client
+  topicId: HEDERA_TOPIC_ID,                   // 0.0.11750180
+  tradingAccountId: HEDERA_AGENT_ACCOUNT_ID,  // optional; must differ from the payer, or construction throws
+  auditEvents: await getCollection(COLLECTIONS.auditEvents),
+  predictions: await getCollection(COLLECTIONS.predictions),
+});
+```
+
+Both collections already have the unique indexes the stores rely on: `uniq_event_id` and `uniq_prediction_id`. `ensureDatabaseIndexes` must have run first. The commit and reveal calls throw `CommitmentError("PENDING")` or `AuditPendingError` while the mirror has not indexed yet. Callers (workflow steps) should retry later through durable reconciliation, not resubmit.
+
+### Still blocked, and on whom
+
+| Item | Blocked on |
+| --- | --- |
+| `HEDERA_TOPIC_ID=0.0.11750180` in `.env.local` | FY (only `HEDERA_ACCOUNT_ID` and `HEDERA_PRIVATE_KEY` are present at last key-name check) |
+| Daily budget reservation (fee-inclusive, UTC day, 20 HBAR) | Storage decision with WY. The shared `executions` collection exists but has no budget design yet. |
+| SaucerSwap swap builder, SAUCE association, receipt check, reconciliation | A separate funded ECDSA trading account (`HEDERA_AGENT_ACCOUNT_ID` / `HEDERA_AGENT_PRIVATE_KEY`), then FY's explicit approval of one capped live swap |
+| Live WEB-02 commitment | `MONGODB_URI` and a real ENS-signed forecast |
+| Uniswap Sepolia lane (WEB-03 / user-signed WEB-05) | `UNISWAP_API_KEY`, `SEPOLIA_RPC_URL` |
+| Routes and UI (WEB-06) | WY factory wiring, MongoDB |
+| BASE-02 contract notes 1 to 4 (FEEDBACK) | Joint review: WY plus the affected owners |
+| Push of `fy` (62 local commits ahead of `origin/fy`) | FY decision. Review the outgoing history first; no force push. |
+
+### Updated continuation prompt
+
+> Read AGENTS.md, IMPLEMENTATION.md, FEEDBACK.md and docs/web3-handover.md (including "Session log: 2026-12-06") without modifying the frozen files. FY owns Web3/Hedera on `fy`. HCS setup is applied and VERIFIED; never re-run `--apply` or delete `.env.hcs-setup/`. The HCS outbox, WEB-02 commit/reveal, SaucerSwap quote, autonomous guard and Web3Service adapter are committed. Next: the atomic daily budget reservation (agree storage with WY first), then the SaucerSwap swap builder and receipt verification once a separate trading account exists. Ask FY for explicit approval before any live swap. Check `.env.local` by key name only, never values. Keep execution flags off. Preserve the dirty startup files, and do not run `next dev` or `next build`. Make one small verified behavior per commit, and record evidence in FEEDBACK.

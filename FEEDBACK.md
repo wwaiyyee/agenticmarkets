@@ -1197,3 +1197,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Contract change: none.
 - Next task: confirm Brier scoring live; push `6a706c7` and this entry.
 
+
+### 2026-12-06 — Person 3 (FY) — UI simplification (request page)
+- Status: IN_REVIEW
+- Delivered / files: `src/lib/run-view.ts` (view model derived only from stored backend state), `src/components/RunStatusWidget.tsx` (live headline, six phases, key facts with HashScan links, compact approve/decline), `src/components/AgentFlow.tsx` (stage graph; hover/tap shows each agent's verdict, risk, reasoning, evidence), `ReviewPanel` compact mode, `StoredTradeView` moves the full technical record into a collapsed section, trimmed form copy, styles in `globals.css`. Commits 332e8c9, 36fafb8.
+- Tests run and results: lint PASS, typecheck PASS, `npm run build` PASS, vitest 718 passed / 7 skipped; `module-boundaries` timed out once under full-suite load and PASSED on re-run alone (known flake). New `tests/run-view.test.tsx` 6/6 PASS.
+- Evidence / PR / sanitized references: not yet checked visually in a browser by a human.
+- Blocker / owner / next action: FY to review the page on a live request; WY to approve, since the request page is in WY's results area.
+- Contract change: none (UI only, no API or schema change).
+- Next task: push `fy` after FY approves.

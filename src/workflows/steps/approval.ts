@@ -20,7 +20,7 @@ export async function continueApprovedInvestigation(id: string): Promise<void> {
     const writeConcern = { w: "majority" as const, j: true };
     await runApprovalGraph(record, {
       web3: services.web3, ens: services.ens, prepareUserSwap: createUserSwapPreparer(), route: getAllowedExecutionRouter,
-      executionEnabled: config.ENABLE_TESTNET_EXECUTION, autonomousEnabled: config.ENABLE_AUTONOMOUS_EXECUTION,
+      executionEnabled: config.ENABLE_TESTNET_EXECUTION, autonomousEnabled: config.ENABLE_AUTONOMOUS_EXECUTION, demoReviewOverride: config.ENABLE_DEMO_REVIEW_OVERRIDE,
       verifyForecast: async value => Boolean(value.privateForecast?.receipt && await verifyOriginalForecast(value.privateForecast.signedPrediction, value.privateForecast.originalReport, services.ens) && await verifyStoredCommitment(value.privateForecast.signedPrediction, value.privateForecast.receipt)),
       save: async continuation => {
         const saved = await collection.updateOne(filter, { $set: { continuation, executionState: continuation.status === "CONFIRMED" ? "CONFIRMED" : continuation.status === "PREPARED" ? "PREPARED" : continuation.status === "UNKNOWN" ? "UNKNOWN" : continuation.status === "FAILED" ? "FAILED" : "NOT_REQUESTED" } }, { writeConcern });

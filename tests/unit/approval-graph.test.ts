@@ -73,3 +73,36 @@ it("treats economics as not applicable only when no fee is charged; FAIL and UNA
   }
   expect(execute).toHaveBeenCalledOnce();
 });
+it("testnet demo override executes a REVIEW verdict only when flagged, records it, and never overrides REJECT or hard checks", async () => {
+  const review = (mutate: (record: ReturnType<typeof setup>["record"]) => void, override = true) => {
+    const s = setup();
+    s.deps.demoReviewOverride = override;
+    s.record.result!.analysis.policy.analysisRecommendation = "REVIEW";
+    s.record.result!.analysis.policy.reasons = ["Unresolved red-team challenge (HIGH): HTS keys unverified"];
+    mutate(s.record);
+    s.record.review!.resultDigest = sha256Hex(canonicalizeJson(s.record.result));
+    return s;
+  };
+  const applied = review(() => undefined);
+  const result = await runApprovalGraph(applied.record, applied.deps);
+  expect(result.status).toBe("CONFIRMED");
+  expect(result.decision?.decision).toBe("APPROVE");
+  expect(result.decision?.policyVersion).toMatch(/\+testnet-demo-override$/);
+  expect(result.decision?.reasons[0]).toMatch(/^TESTNET DEMO OVERRIDE/);
+  expect(result.decision?.reasons).toContain("Overridden: Unresolved red-team challenge (HIGH): HTS keys unverified");
+  expect(result.intent?.policyVersion).toMatch(/\+testnet-demo-override$/);
+  expect(applied.deps.web3.recordDecision).toHaveBeenCalledWith(expect.objectContaining({ policyVersion: expect.stringMatching(/override/) }));
+  expect(applied.execute).toHaveBeenCalledOnce();
+
+  const off = review(() => undefined, false);
+  expect((await runApprovalGraph(off.record, off.deps)).status).toBe("INELIGIBLE");
+  const rejected = review(record => { record.result!.analysis.policy.analysisRecommendation = "REJECT"; });
+  expect((await runApprovalGraph(rejected.record, rejected.deps)).decision?.decision).toBe("REJECT");
+  const hard = review(() => undefined);
+  hard.deps.verifyForecast = async () => false;
+  const blocked = await runApprovalGraph(hard.record, hard.deps);
+  expect(blocked.status).toBe("INELIGIBLE");
+  expect(blocked.decision?.decision).toBe("REVIEW");
+  expect(blocked.reasons.join(" ")).toMatch(/Not applied: other checks failed/);
+  for (const s of [off, rejected, hard]) expect(s.execute).not.toHaveBeenCalled();
+});

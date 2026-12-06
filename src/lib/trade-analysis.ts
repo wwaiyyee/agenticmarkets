@@ -103,6 +103,7 @@ export async function analyzeStoredTrade(record: TradeAnalysisRecord, deps: Deps
     afterSpecialists: deps.afterSpecialists ?? (state => commitMarketForecast(state, {
       ...investigationForecastDeps(id, owner), investigationId: id, network: input.network, now,
       marketSigningKey: marketSigningKey(config.ENS_AGENT_KEYS_JSON), web3: services.web3,
+      reportEvaluation: async outcome => report("evaluation", outcome.status, outcome.detail),
     })),
     loadObservations: async (query, signal) => {
       let facts = {};

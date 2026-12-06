@@ -4,10 +4,10 @@ import { canonicalizeJson, sha256Hex } from "@/shared/canonical";
 vi.mock("workflow/api", () => ({ start: vi.fn() }));
 vi.mock("workflow/errors", () => ({ HookConflictError: { is: (error: unknown) => error === "test-only-conflict" } }));
 vi.mock("@/workflows/evaluate-prediction", () => ({ evaluatePredictionWorkflow: vi.fn() }));
-vi.mock("@/lib/mongodb", () => ({ COLLECTIONS: { evaluationSchedules: "evaluation_schedules" }, getCollection: vi.fn() }));
+vi.mock("@/lib/mongodb", () => ({ COLLECTIONS: { evaluationSchedules: "evaluation_schedules", investigations: "investigations" }, getCollection: vi.fn() }));
 import { start } from "workflow/api";
 import { getCollection } from "@/lib/mongodb";
-import { scheduleEvaluation, dispatchEvaluation, reconcileEvaluationSchedules, type EvaluationScheduleRecord } from "@/workflows/steps/schedule-evaluation";
+import { scheduleEvaluation, dispatchEvaluation, reconcileEvaluationSchedules, recordBlockedEvaluation, type EvaluationScheduleRecord } from "@/workflows/steps/schedule-evaluation";
 
 const signed = { ...fixtureSignedPrediction, prediction: { ...fixtureSignedPrediction.prediction, provenance: "LIVE" as const, agent: { ...fixtureSignedPrediction.prediction.agent, provenance: "LIVE" as const } } };
 const receipt = { ...fixtureCommitmentReceipt, provenance: "LIVE" as const };
@@ -16,10 +16,11 @@ beforeEach(() => {
   rows = new Map();
   vi.mocked(start).mockReset().mockResolvedValue({ runId: "test-only" } as Awaited<ReturnType<typeof start>>);
   const collection = {
-    updateOne: vi.fn(async (filter: { scheduleId: string; status?: string }, update: { $setOnInsert?: EvaluationScheduleRecord; $set?: Partial<EvaluationScheduleRecord> }) => {
+    updateOne: vi.fn(async (filter: { scheduleId: string; status?: string | { $ne: string } }, update: { $setOnInsert?: EvaluationScheduleRecord; $set?: Partial<EvaluationScheduleRecord> }) => {
       if (!rows.has(filter.scheduleId) && update.$setOnInsert) rows.set(filter.scheduleId, structuredClone(update.$setOnInsert));
       const row = rows.get(filter.scheduleId);
-      if (row && (!filter.status || row.status === filter.status) && update.$set) Object.assign(row, update.$set);
+      const matches = !filter.status || (typeof filter.status === "string" ? row?.status === filter.status : row?.status !== filter.status.$ne);
+      if (row && matches && update.$set) Object.assign(row, update.$set);
       return { acknowledged: true };
     }),
     findOne: vi.fn(async (filter: { scheduleId: string }) => rows.get(filter.scheduleId) ?? null),
@@ -51,4 +52,17 @@ it("treats existing hook ownership as admitted and rejects invalid/non-live refe
   await expect(dispatchEvaluation("not-an-id")).rejects.toThrow();
   await expect(scheduleEvaluation(fixtureSignedPrediction, receipt)).rejects.toThrow("Verified live commitment required");
   await expect(scheduleEvaluation(signed, { ...receipt, state: "SUBMITTED" })).rejects.toThrow("Verified live commitment required");
+});
+
+it("marks a due evaluation BLOCKED and shows the reason on the owner's investigation, never a score", async () => {
+  const id = await scheduleEvaluation(signed, receipt);
+  const schedules = await getCollection("evaluation_schedules" as never);
+  const investigations = { updateOne: vi.fn(async () => ({ acknowledged: true })) };
+  vi.mocked(getCollection).mockImplementation(async name => (name === "investigations" ? investigations : schedules) as unknown as Awaited<ReturnType<typeof getCollection>>);
+  await recordBlockedEvaluation(id, "No approved price source.", () => Date.parse("2026-12-06T12:00:00.000Z"));
+  expect(rows.get(id)).toMatchObject({ status: "BLOCKED" });
+  const [filter, update] = investigations.updateOne.mock.calls[0] as unknown as [Record<string, string>, { $set: Record<string, { status: string; detail: string }> }];
+  expect(filter).toEqual({ kind: "READ_ONLY_TRADE_ANALYSIS_V1", investigationId: signed.prediction.investigationId });
+  expect(update.$set["progress.evaluation"]).toMatchObject({ status: "WAITING", updatedAt: "2026-12-06T12:00:00.000Z", detail: "Observation window ended. No approved price source. The committed forecast is unchanged." });
+  expect(JSON.stringify(update)).not.toContain(signed.signature);
 });

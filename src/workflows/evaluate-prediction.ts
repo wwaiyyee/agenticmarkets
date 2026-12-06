@@ -27,10 +27,9 @@ async function loadEvaluationSchedule(scheduleId: string) {
 /** No unconfigured source or incomplete signature proof may create a terminal evaluation. */
 async function performPredictionEvaluation(scheduleId: string): Promise<void> {
   "use step";
-  const { COLLECTIONS, getCollection } = await import("@/lib/mongodb");
-  const collection = await getCollection(COLLECTIONS.evaluationSchedules);
+  const { recordBlockedEvaluation } = await import("./steps/schedule-evaluation");
   // Q01/E04 remain owner-approved external prerequisites. Keep an explicit recoverable blocked
   // schedule instead of fabricating an observer, changing a forecast to INVALID, or anchoring a score.
-  await collection.updateOne({ scheduleId, status: { $ne: "COMPLETED" } }, { $set: { status: "BLOCKED", blockedReason: "Historical outcome adapter and original forecast signature integration require acceptance" } });
+  await recordBlockedEvaluation(scheduleId, "Scoring is blocked until an approved historical price source and original-forecast verification are configured.");
 }
 performPredictionEvaluation.maxRetries = 0;

@@ -8,7 +8,7 @@ FY built these on `fy` (commits `2403f5d`..`0a6ff55`) and hands them over to WY 
 
 | Piece | Files | What it does | WY next |
 |---|---|---|---|
-| Request status tracker | `src/lib/request-stages.ts`, `src/components/RequestStageTracker.tsx`, `docs/request-stage-contract.md` | One row per backend `FLOW_STAGES` entry, using backend status words unchanged | Restyle freely; keep `deriveRequestStages()` as the only mapping. Wire `progress.evaluation` (no writer yet). |
+| Request status tracker | `src/lib/request-stages.ts`, `src/components/RequestStageTracker.tsx`, `docs/request-stage-contract.md` | One row per backend `FLOW_STAGES` entry, using backend status words unchanged | Restyle freely; keep `deriveRequestStages()` as the only mapping. `progress.evaluation` is now written on scheduling and when a due evaluation is blocked. |
 | Review panel | `src/components/ReviewPanel.tsx` | Result digest + explicit HCS-audit and execution consent → `POST /api/investigations/[id]/review`; shows continuation status, HCS link and reasons | Restyle; consider retiring the legacy `/approve` button on the `/?id=` page. |
 | MetaMask signing | `src/components/SignPreparedSwap.tsx` | Signs exactly the stored PREPARED Sepolia swap, blocks a second swap, then verifies | Restyle only. Signing and verification logic is FY's Web3 lane. |
 | Verify route | `src/app/api/investigations/[id]/execution/route.ts`, `src/lib/user-swap-verification.ts` | Owner-only; stores only verified CONFIRMED or REVERTED-of-the-prepared-tx | FY's Web3 lane. |

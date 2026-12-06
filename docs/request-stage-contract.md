@@ -39,7 +39,7 @@ The backend's `StageProgress.status` values are used unchanged: `RUNNING`, `SUCC
 | `review` | `src/lib/trade-analysis-store.ts` (WAITING on completion), `src/lib/investigation-review.ts` (SUCCEEDED on review) | — |
 | `audit` | `src/modules/ai/agents/approval-graph.ts` | — |
 | `execution` | `approval-graph.ts`, `src/lib/user-swap-verification.ts` (MetaMask verify) | — |
-| `evaluation` | **No writer yet** | Always `NOT_STARTED`. The evaluation workflow writes to `evaluationSchedules`, not to `progress.evaluation`. Wiring it is an open backend task. |
+| `evaluation` | `src/lib/forecast-commitment.ts` (WAITING once evaluation is scheduled), `recordBlockedEvaluation` in `src/workflows/steps/schedule-evaluation.ts` (WAITING with the reason when a due evaluation cannot be scored) | No forecast commitment yet means `NOT_STARTED`. A score is never written while the price source is unapproved. |
 
 ## Rules for backend changes
 

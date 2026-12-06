@@ -29,6 +29,7 @@ function deps(overrides: Partial<ForecastCommitmentDeps> = {}): ForecastCommitme
     saveReceipt: vi.fn(async (_id: string, receipt: CommitmentReceipt, scheduleId?: string) => { calls.push(`receipt:${receipt.state}:${scheduleId ?? "-"}`); }),
     verifyCommitment: vi.fn(async () => { calls.push("verify"); return true; }),
     schedule: vi.fn(async () => { calls.push("schedule"); return "schedule-1"; }),
+    reportEvaluation: vi.fn(async (progress: { status: string; detail: string }) => { calls.push(`evaluation:${progress.status}`); }),
     ...overrides,
   };
 }
@@ -38,7 +39,8 @@ it("signs, persists privately before committing, verifies the receipt and schedu
   const d = deps();
   const outcome = await commitMarketForecast(state(), d);
   expect(outcome).toEqual({ status: "SUCCEEDED", detail: expect.stringMatching(/committed on HCS topic .* evaluation scheduled/) });
-  expect(calls).toEqual(["save", "commit", "verify", "schedule", "receipt:VERIFIED:schedule-1"]);
+  expect(calls).toEqual(["save", "commit", "verify", "schedule", "receipt:VERIFIED:schedule-1", "evaluation:WAITING"]);
+  expect(vi.mocked(d.reportEvaluation!).mock.calls[0][0].detail).toBe(`Evaluation scheduled for after ${learned.observationEnd}. Forecast contents stay private until reveal.`);
   const prediction = stored!.signedPrediction.prediction;
   expect(prediction).toMatchObject({ investigationId: "inv-1", network: "hedera-testnet", pair: "0.0.1183558/USD", pBps: 6200, baselinePrice: "0.05",
     commitDeadline: learned.observationStart, observationStart: learned.observationStart, samplingRule: "CLOSE_AT_OR_BEFORE_END", outcomeTolerance: "0", provenance: "LIVE" });

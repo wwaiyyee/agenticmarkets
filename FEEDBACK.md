@@ -350,3 +350,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
   4. For Hedera quotes, `SwapQuote.actor` is the separate trading account ID.
 - Blocker / owner / next action: (a) FY: add public `HEDERA_TOPIC_ID=0.0.11750180`, create and fund a separate trading account (`HEDERA_AGENT_ACCOUNT_ID`/`_PRIVATE_KEY`, ECDSA, a few HBAR), MongoDB URI, Sepolia RPC and Uniswap API key; (b) WY: wire `createHederaWeb3Service` into the service factory and agree the contract notes; (c) Wendy: ENS signing for real forecasts.
 - Next task: atomic daily budget reservation and SaucerSwap swap builder/receipt verification (needs trading account), then Uniswap quote (needs API key).
+
+### 2026-12-06 — FY / Web3 — F-04 local topic configuration
+- Status: IN_REVIEW.
+- Delivered / files: configured the verified topic ID in ignored local settings and updated the handover.
+- Tests run and results: PASS read-only HCS reconciliation, Node environment loading, git ignore check and opt-in live SaucerSwap quote test (1/1). Full suite and build NOT RUN for this configuration-only change.
+- Evidence / sanitized references: topic 0.0.11750180, sequence 1, consensus timestamp 1796497591.959407432.
+- Blocker / owner / next action: WY/FY agree atomic budget storage before enabling autonomous execution.
+- Contract change: none.
+- Next task: WEB-05 daily budget reservation.

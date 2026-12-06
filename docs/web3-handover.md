@@ -226,3 +226,7 @@ Both collections already have the unique indexes the stores rely on: `uniq_event
 ### Updated continuation prompt
 
 > Read AGENTS.md, IMPLEMENTATION.md, FEEDBACK.md and docs/web3-handover.md (including "Session log: 2026-12-06") without modifying the frozen files. FY owns Web3/Hedera on `fy`. HCS setup is applied and VERIFIED; never re-run `--apply` or delete `.env.hcs-setup/`. The HCS outbox, WEB-02 commit/reveal, SaucerSwap quote, autonomous guard and Web3Service adapter are committed. Next: the atomic daily budget reservation (agree storage with WY first), then the SaucerSwap swap builder and receipt verification once a separate trading account exists. Ask FY for explicit approval before any live swap. Check `.env.local` by key name only, never values. Keep execution flags off. Preserve the dirty startup files, and do not run `next dev` or `next build`. Make one small verified behavior per commit, and record evidence in FEEDBACK.
+
+### 2026-12-06 — local topic configuration verified
+
+The HCS topic configuration blocker above is resolved on FY's machine. Read-only reconciliation verified restricted topic `0.0.11750180` and message sequence 1 at `1796497591.959407432`. Node loaded the matching `HEDERA_TOPIC_ID` from the ignored `.env.local`. The opt-in live SaucerSwap quote test passed again. This checkpoint used read-only network calls. The next implementation dependency is WY's decision on atomic daily budget storage. Keep autonomous execution disabled pending that work and the separate trading signer.

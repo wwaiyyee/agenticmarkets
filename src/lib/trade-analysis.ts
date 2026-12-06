@@ -152,8 +152,18 @@ export function createTradeAnalysisHandlers(deps: Deps = {}) {
         const result = await analyzeStoredTrade(reservation.record, deps);
         await store.complete(id, owner, result);
         return respond({ investigationId: id, status: "COMPLETED", result });
-      } catch {
+      } catch (error) {
         if (claimed && store && id && owner) await store.fail(id, owner).catch(() => undefined);
+        // Log server-side error for debugging without exposing sensitive details to client
+        if (error instanceof Error) {
+          console.error('[trade-analysis] Analysis failed:', {
+            investigationId: id,
+            errorName: error.name,
+            errorMessage: error.message,
+            // Don't log stack in production to avoid leaking file paths
+            ...(process.env.NODE_ENV === 'development' ? { stack: error.stack?.split('\n').slice(0, 5).join('\n') } : {})
+          });
+        }
         return respond({ error: "Trade analysis unavailable. No transaction was submitted.", ...(id ? { investigationId: id } : {}) }, 503);
       }
     },

@@ -5,9 +5,9 @@ import { AnalysisResults } from "./AnalysisResults";
 import { RunStatusWidget } from "./RunStatusWidget";
 import { AgentFlow } from "./AgentFlow";
 import { RequestStageTracker } from "./RequestStageTracker";
-export function StoredTradeView({ state, onChanged }: { state: z.infer<typeof TradeAnalysisStatusSchema>; onChanged?: () => void }) {
+export function StoredTradeView({ state, onChanged, onRerun }: { state: z.infer<typeof TradeAnalysisStatusSchema>; onChanged?: () => void; onRerun?: () => void }) {
   const telemetry = state.telemetry ?? state.result?.telemetry;
-  const top = <><RunStatusWidget state={state} onChanged={onChanged} /><AgentFlow state={state} /></>;
+  const top = <><RunStatusWidget state={state} onChanged={onChanged} onRerun={onRerun} /><AgentFlow state={state} /></>;
   if (state.status !== "COMPLETED") return <>{top}<details className="tech-details"><summary>Full technical record</summary><RequestStageTracker state={state} /></details></>;
   if (!state.result) return <p role="alert">Completed result unavailable.</p>;
   const { trade, analysis } = state.result, quote = trade.quoteResult;

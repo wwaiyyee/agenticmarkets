@@ -3,7 +3,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { z } from "zod";
 import { AgentFlow } from "@/components/AgentFlow";
 import { ReviewPanel } from "@/components/ReviewPanel";
-import { deriveRunView, formatAmount, hashscanTx, humanize, keyPoints, summarize } from "@/lib/run-view";
+import { RunStatusWidget } from "@/components/RunStatusWidget";
+vi.mock("@/components/SignPreparedSwap", () => ({ SignPreparedSwap: () => null }));
+import { deriveRunView, formatAmount, hashscanTx, humanize, keyPoints, needsFreshRun, summarize } from "@/lib/run-view";
 import type { TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
 
 type State = z.infer<typeof TradeAnalysisStatusSchema>;
@@ -128,4 +130,37 @@ it("approves with one button that carries both consents, and declines with neith
   fireEvent.click(screen.getByRole("button", { name: "Decline" }));
   await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
   expect(JSON.parse((fetchMock.mock.calls[1] as unknown as [string, RequestInit])[1].body as string)).toMatchObject({ decision: "DECLINE", authorizeAudit: false, authorizeExecution: false });
+});
+
+const withDeadline = (expiresAt: string, overrides: Partial<State> = {}) => {
+  const state = { ...completed(overrides), resultDigest: "d".repeat(64) } as State;
+  (state.result!.trade.quoteResult as { quote: Record<string, unknown> }).quote.expiresAt = expiresAt;
+  return state;
+};
+
+it("counts down a live quote next to Approve, then removes Approve and offers a fresh run once it expires", () => {
+  const onRerun = vi.fn();
+  const live = withDeadline(new Date(Date.now() + 95_000).toISOString());
+  const { unmount } = render(<RunStatusWidget state={live} onRerun={onRerun} />);
+  expect(screen.getByRole("timer").textContent).toMatch(/Quote valid for 1:3\d/);
+  expect(screen.getByRole("button", { name: "Approve & swap" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Run again/ })).toBeNull();
+  unmount();
+  const expired = withDeadline(new Date(Date.now() - 1_000).toISOString());
+  expect(deriveRunView(expired).headline).toMatchObject({ tone: "failed", title: "Quote expired" });
+  render(<RunStatusWidget state={expired} onRerun={onRerun} />);
+  expect(screen.queryByRole("button", { name: "Approve & swap" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Run again with a fresh quote" }));
+  expect(onRerun).toHaveBeenCalledOnce();
+});
+
+it("explains skipped HCS and swap after a review-only approval and offers a fresh run", () => {
+  const reviewed = withDeadline(new Date(Date.now() - 1_000).toISOString(), {
+    review: { resultDigest: "d".repeat(64), decision: "APPROVE", authorizeAudit: false, authorizeExecution: false, reviewedAt: at },
+    continuation: { status: "REVIEWED", updatedAt: at, reasons: ["The owner approved review only; no swap was requested."] },
+  } as unknown as Partial<State>);
+  expect(deriveRunView(reviewed).headline.detail).toMatch(/skipped/);
+  expect(needsFreshRun(reviewed)).toBe(true);
+  render(<RunStatusWidget state={reviewed} />);
+  expect(screen.getByRole("link", { name: "Start a new analysis" }).getAttribute("href")).toBe("/");
 });

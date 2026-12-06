@@ -117,7 +117,23 @@ function firstReason(reasons: string[] | undefined): string | undefined {
   return reasons?.find(reason => !reason.startsWith("Overridden:") && !reason.startsWith("TESTNET DEMO OVERRIDE"));
 }
 
-export function deriveRunView(state: State): RunView {
+/** Quote deadline (ms) of the stored result, when a quote exists. */
+export function quoteDeadline(state: State): number | undefined {
+  const quote = state.result?.trade?.quoteResult;
+  const deadline = quote?.status === "AVAILABLE" ? Date.parse(quote.quote.expiresAt) : NaN;
+  return Number.isFinite(deadline) ? deadline : undefined;
+}
+/** The run is over without a swap, so the only way forward is a fresh analysis. */
+export function needsFreshRun(state: State, now = Date.now()): boolean {
+  if (state.status === "ERROR") return true;
+  if (state.status !== "COMPLETED") return false;
+  const status = state.continuation?.status;
+  if (!state.review) { const deadline = quoteDeadline(state); return deadline !== undefined && now >= deadline; }
+  return Boolean(status) && !["QUEUED", "RUNNING", "PREPARED", "CONFIRMED"].includes(status!);
+}
+export const countdown = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
+
+export function deriveRunView(state: State, now = Date.now()): RunView {
   const { stages: list, current } = deriveRequestStages(state);
   const stages = Object.fromEntries(list.map(stage => [stage.id, stage])) as Record<FlowStage, RequestStage>;
   const phases = PHASES.map(phase => ({ id: phase.id, label: phase.label, tone: phaseTone(phase.stages.map(id => stages[id]), stages[phase.final]), detail: stages[phase.final].detail }));
@@ -129,13 +145,14 @@ export function deriveRunView(state: State): RunView {
   let headline: Headline;
   if (state.status === "ERROR") headline = { tone: "failed", title: "Analysis stopped", detail: state.error ?? "No swap was submitted." };
   else if (state.status === "RUNNING") headline = { tone: "running", title: "Agents are analysing your swap", detail: current ? `${current.label}: ${current.detail}` : "Starting…" };
+  else if (!continuation && !state.review && needsFreshRun(state, now)) headline = { tone: "failed", title: "Quote expired", detail: "This result can no longer be approved. Run the analysis again for a fresh quote." };
   else if (!continuation) headline = state.review ? { tone: "running", title: "Starting approval…", detail: "Your decision is being processed." }
     : { tone: "waiting", title: "Your approval is needed", detail: `Policy verdict: ${state.result?.analysis.policy.analysisRecommendation ?? state.result?.analysis.policy.decision ?? "unknown"}. Review the result below, then approve or decline.` };
   else switch (continuation.status) {
     case "QUEUED": case "RUNNING": headline = { tone: "running", title: "Executing", detail: stages.audit.status === "SUCCEEDED" ? "Decision recorded on Hedera. Swapping now…" : "Recording the decision on Hedera Consensus Service…" }; break;
     case "PREPARED": headline = { tone: "waiting", title: "Sign the swap in MetaMask", detail: "The guarded transaction is ready for your signature." }; break;
     case "CONFIRMED": headline = { tone: "done", title: "Swap confirmed", detail: received && quote ? `You received ${formatAmount(received, quote.tokenOut)}.` : "The swap receipt was verified." }; break;
-    case "DECLINED": case "REVIEWED": headline = { tone: "skipped", title: "No swap requested", detail: continuation.status === "DECLINED" ? "You declined this result." : "You approved review only." }; break;
+    case "DECLINED": case "REVIEWED": headline = { tone: "skipped", title: "No swap requested", detail: continuation.status === "DECLINED" ? "You declined this result." : "You approved without allowing the Hedera record and swap, so both were skipped." }; break;
     default: headline = { tone: continuation.status === "FAILED" ? "failed" : "waiting", title: "Swap not executed", detail: firstReason(continuation.reasons) ?? "A safety check did not pass." };
   }
 

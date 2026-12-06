@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { z } from "zod";
 import type { TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
-import { hashscanTx } from "@/lib/run-view";
+import { countdown, hashscanTx, quoteDeadline } from "@/lib/run-view";
 import { SignPreparedSwap } from "./SignPreparedSwap";
 
 type State = z.infer<typeof TradeAnalysisStatusSchema>;
@@ -42,7 +42,7 @@ function ContinuationStatus({ state }: { state: State }) {
  * stores the review once, and runs the approval workflow. Nothing here authorizes execution:
  * the policy, HCS proof and transaction guards decide on the server.
  */
-export function ReviewPanel({ state, onChanged, compact = false }: { state: State; onChanged?: () => void; compact?: boolean }) {
+export function ReviewPanel({ state, onChanged, compact = false, now = Date.now() }: { state: State; onChanged?: () => void; compact?: boolean; now?: number }) {
   const [authorizeAudit, setAuthorizeAudit] = useState(false);
   const [authorizeExecution, setAuthorizeExecution] = useState(false);
   const [pending, setPending] = useState(false);
@@ -87,11 +87,15 @@ export function ReviewPanel({ state, onChanged, compact = false }: { state: Stat
   }
 
   // One click is the consent: the button names both actions it allows. The server still checks policy, proofs, caps and guards.
+  const deadline = quoteDeadline(state), left = deadline === undefined ? undefined : deadline - now;
+  // An expired quote can never pass the server's checks, so do not offer an approval that would only be skipped.
+  if (compact && left !== undefined && left <= 0) return null;
   if (compact) return <form className="review-compact review-form" aria-label="Owner review" onSubmit={event => event.preventDefault()}>
     <p className="review-consent">Approving records the final decision on Hedera Consensus Service (a small testnet fee) and runs the guarded swap for exactly these terms, only if every safety check passes.</p>
     <div className="review-actions">
       <button type="button" className="button button-primary" disabled={pending} onClick={() => void submit("APPROVE", { audit: true, execution: true })}>{pending ? "Saving…" : "Approve & swap"}</button>
       <button type="button" className="button button-secondary" disabled={pending} onClick={() => void submit("DECLINE", { audit: false, execution: false })}>Decline</button>
+      {left !== undefined && <span className={`quote-timer${left < 30_000 ? " quote-timer-low" : ""}`} role="timer">Quote valid for {countdown(left)}</span>}
     </div>
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}

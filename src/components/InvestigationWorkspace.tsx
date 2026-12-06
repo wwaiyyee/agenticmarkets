@@ -44,7 +44,7 @@ function TradeForm() {
       <button type="submit" className="button button-primary" disabled={pending || result.data?.status === "RUNNING"}>{pending ? "Collecting quote, agent findings and ENS proof…" : "Analyze supported swap"}</button></form>
     {pending && <div role="status"><label htmlFor="analysis-progress">Fetching a quote and starting the agents…</label><progress id="analysis-progress" aria-label="Analysis in progress" /></div>}
     {error && <p role="alert">{error}</p>}{id && <p className="form-note"><Link href={`/investigations/${id}`}>Open saved investigation</Link></p>}</section>
-    {id && (result.isPending ? <p role="status">Loading stored result…</p> : result.isError ? <p role="alert">{result.error.message}</p> : result.data && <StoredTradeView state={result.data} onChanged={() => void result.refetch()} />)}</>;
+    {id && (result.isPending ? <p role="status">Loading stored result…</p> : result.isError ? <p role="alert">{result.error.message}</p> : result.data && <StoredTradeView state={result.data} onChanged={() => void result.refetch()} onRerun={() => { window.scrollTo({ top: 0, behavior: "smooth" }); void submit(); }} />)}</>;
 }
 export function InvestigationWorkspace() {
   const session = useWalletSession();

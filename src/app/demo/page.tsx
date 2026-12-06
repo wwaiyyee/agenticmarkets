@@ -5,7 +5,6 @@ import { InvestigationWorkspace } from "@/components/InvestigationWorkspace";
 import { useState } from "react";
 import Link from "next/link";
 import { agentRoles } from "@/lib/agentRoles";
-import { STRESS_CATALOG_VERSION, STRESS_QUESTIONS } from "@/modules/ai/simulation/questions";
 import { Icon } from "@/components/Icon";
 
 const stages = [
@@ -19,9 +18,6 @@ const stages = [
 
 export default function DemoPage() {
   const [selected, setSelected] = useState(0);
-  const [category, setCategory] = useState("all");
-  const [questionFilter, setQuestionFilter] = useState("");
-  const questions = STRESS_QUESTIONS.filter(question => (category === "all" || question.category === category) && question.question.toLowerCase().includes(questionFilter.toLowerCase()));
   const [checking, setChecking] = useState(false);
   const [availability, setAvailability] = useState<string | null>(null);
   const role = agentRoles[selected];
@@ -57,14 +53,6 @@ export default function DemoPage() {
       <article className="lifecycle-card"><p className="eyebrow">02 / EXECUTION</p><h3>Authorize each action</h3><p>Requires signed login, verified HCS decision proof, a stored intent, current quote and transaction guards.</p><span className="lifecycle-state">Unavailable · no swap controls</span></article>
       <article className="lifecycle-card"><p className="eyebrow">03 / EVALUATION</p><h3>Measure the forecast</h3><p>Requires a signed commitment before observation, durable scheduling, reveal verification and a reproducible outcome source.</p><span className="lifecycle-state">No committed prediction</span></article>
     </div></section>
-    <section className="panel stress-catalog" aria-labelledby="stress-catalog-title">
-      <div className="table-heading"><div><h2 id="stress-catalog-title">100 fixed simulation questions</h2><p>{STRESS_CATALOG_VERSION} · Scenario definitions, not live findings</p></div></div>
-      <p className="stress-explanation">Each question has a deterministic evaluator. Economic checks require the actual trade valuation, all itemized costs and a current quote. Missing evidence produces unavailable answers. A passed scenario is not a promise of profit.</p>
-      <div className="stress-controls"><label>Category<select value={category} onChange={event => setCategory(event.target.value)}><option value="all">All categories</option>{[...new Set(STRESS_QUESTIONS.map(question => question.category))].map(item => <option key={item} value={item}>{item}</option>)}</select></label><label>Find a question<input value={questionFilter} onChange={event => setQuestionFilter(event.target.value)} placeholder="Search scenario questions" /></label></div>
-      <p className="stress-count">{questions.length} of 100 questions</p>
-      <ol className="stress-questions">{questions.map(question => <li key={question.id}><span>{question.id} / {question.category}</span><p>{question.question}</p></li>)}</ol>
-      {questions.length === 0 && <p className="stress-explanation">No questions match this filter.</p>}
-    </section>
     <section className="panel demo-backend"><div><h2>Check the actual backend</h2><p>This checks the public read-only graph and network metadata route. It cannot submit a transaction.</p></div><button className="button button-primary" disabled={checking} onClick={checkAvailability}>{checking ? "Checking…" : "Check availability"}</button>{availability && <p role="status">{availability}</p>}</section>
     <div className="demo-links"><Link className="button button-secondary" href="/">Prepare a trade draft</Link><Link className="button button-secondary" href="/agents">View identity requirements</Link></div>
   </>;

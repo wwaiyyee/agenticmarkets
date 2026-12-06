@@ -1,4 +1,5 @@
 "use client";
+import { StressSummary } from "./StressSummary";
 import { EconomicPanel } from "./EconomicPanel";
 import { useState } from "react";
 import type { AnalysisResult } from "@/lib/analysis-result-schema";
@@ -23,14 +24,11 @@ function PriceChart({ samples }: { samples: { timestamp: number; price: number }
 }
 export function AnalysisResults({ result }: { result: AnalysisResult }) {
   const [selected, setSelected] = useState("market");
-  const [filter, setFilter] = useState("ALL");
   const reports = agentRoles.map(role => ({ ...role, report: result[`${role.id}Report` as "marketReport"] }));
   const active = reports.find(role => role.id === selected)!;
   const ready = reports.filter(role => role.report.status === "AVAILABLE").length;
   const stress = result.stressResults;
   const validation = stress.validation ?? { passed: stress.passed, failed: stress.failed + stress.unavailable, missingEvidence: stress.unavailable, scenarioBreaches: stress.failed, decisionReady: stress.unavailable === 0 };
-  const checkPassed = (item: typeof stress.results[number]) => item.validationStatus === "PASS" || (!item.validationStatus && item.status === "PASS");
-  const checkMissing = (item: typeof stress.results[number]) => item.failureKind === "MISSING_EVIDENCE" || item.status === "UNAVAILABLE";
   return <section className="analysis-output" aria-label="Analysis results" aria-live="polite">
     {result.proposal && <EconomicPanel proposal={result.proposal} />}
     <header className="analysis-heading"><div><p className="eyebrow">EVIDENCE-BASED ANALYSIS</p><h2>{result.instrument?.name ?? "Token investigation"}</h2><p>{result.instrument ? `${result.instrument.network} · ${result.instrument.tokenId}` : "Read-only specialist review"}</p></div><span className="subtle-badge">{ready}/6 complete · {6 - ready} need more evidence</span></header>
@@ -42,12 +40,7 @@ export function AnalysisResults({ result }: { result: AnalysisResult }) {
     <section className="analysis-findings"><h3>Specialist findings</h3><div className="analysis-agent-tabs" aria-label="Select specialist">{reports.map(role => <button type="button" aria-label={`${role.name}: ${role.report.status === "AVAILABLE" ? "Evidence analyzed" : role.report.status === "PARTIAL" ? "Partial analysis" : "Missing source"}`} aria-pressed={selected === role.id} key={role.id} onClick={() => setSelected(role.id)}>{role.name}<small>{role.report.status === "AVAILABLE" ? "Evidence analyzed" : role.report.status === "PARTIAL" ? "Partial analysis" : "Missing source"}</small></button>)}</div>
       <article><h3>{active.name} findings</h3><p>{active.report.reasoning}</p><h4>Evidence and source timestamps</h4>{active.report.evidence.length ? <ul className="analysis-evidence">{active.report.evidence.map((item, index) => <li key={index}><p>{String(item.value)}</p><small>{item.source} · {new Date(item.observedAt).toISOString()}</small></li>)}</ul> : <p>No source observations are attached to this specialist. Its conclusion is withheld.</p>}</article>
     </section>
-    <section className="analysis-stress"><h3>100-question stress validation</h3><p><strong>{validation.passed} PASS · {validation.failed} FAIL</strong> — {validation.scenarioBreaches} measured breaches; {validation.missingEvidence} missing-evidence failures.</p>
-      <p>{validation.decisionReady ? "Evidence validation complete. Review failed scenario limits before drawing a conclusion." : "Decision readiness: FAIL. Required evidence is missing, so a favorable trade conclusion is withheld."} Missing evidence fails validation; it does not prove a financial loss.</p>
-      <div className="analysis-coverage" role="img" aria-label={`${validation.passed} validation passes, ${validation.failed} validation failures: ${validation.scenarioBreaches} measured breaches and ${validation.missingEvidence} missing-evidence failures`}><span style={{ width: `${validation.passed / stress.total * 100}%` }} /><span className="coverage-fail" style={{ width: `${validation.scenarioBreaches / stress.total * 100}%` }} /><span className="coverage-missing" style={{ width: `${validation.missingEvidence / stress.total * 100}%` }} /></div>
-      <label>Show stress questions<select value={filter} onChange={e => setFilter(e.target.value)}><option value="ALL">All checks</option><option value="PASS">Passed validation</option><option value="FAIL">Failed validation</option><option value="UNAVAILABLE">Missing evidence</option></select></label>
-      <div className="analysis-stress-list">{stress.results.filter(item => filter === "ALL" || (filter === "UNAVAILABLE" ? checkMissing(item) : filter === "PASS" ? checkPassed(item) : !checkPassed(item))).map(item => <details key={item.id}><summary>{item.id} · {checkPassed(item) ? "PASS" : "FAIL"} — {checkMissing(item) ? "Missing evidence" : "Measured check"} — {item.question}</summary><p>{item.reason}</p>{item.status === "UNAVAILABLE" && <p>Financial outcome: UNKNOWN. Validation failed because required inputs were not supplied; no loss or benefit amount was calculated.</p>}{item.metrics && <dl>{Object.entries(item.metrics).map(([key, value]) => <div key={key}><dt>{key.replace(/([A-Z])/g, " $1")}</dt><dd>{value}{key.endsWith("UsdMicros") ? " micro-USD" : ""}</dd></div>)}</dl>}</details>)}</div>
-    </section>
+    <StressSummary stress={stress} />
     <aside className="analysis-verdict"><h3>Analysis conclusion: {result.proposal?.economicAssessment.decision ?? result.policy.decision}</h3><p>{result.decisionReport.status === "PARTIAL" ? "Useful findings are available, but quote, trade-size or cost evidence is incomplete. No final trade recommendation is issued." : "Review specialist evidence before drawing a trade conclusion."}</p><details><summary>Execution and identity requirements</summary><ul>{result.policy.executionBlockers.map(item => <li key={item}>{item}</li>)}</ul></details></aside>
     {result.errors.length > 0 && <details><summary>Source diagnostics</summary>{result.errors.map(item => <p key={item}>{item}</p>)}</details>}
     {result.providerFacts != null && <details><summary>Raw provider data (technical details)</summary><pre>{JSON.stringify(result.providerFacts, null, 2)}</pre></details>}

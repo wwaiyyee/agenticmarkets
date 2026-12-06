@@ -41,6 +41,7 @@ function TradeForm() {
       <label>Maximum slippage (%)<input disabled={pending} inputMode="decimal" value={slippage} onChange={event => setSlippage(event.target.value)} /></label></div>
       <p>Destination: {hedera ? "SAUCE · 0.0.1183558" : "USDC · 0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"}. Login remains on Hedera Testnet; selecting a quote network does not switch your wallet or authorize execution.</p>
       <button type="submit" className="button button-primary" disabled={pending || result.data?.status === "RUNNING"}>{pending ? "Collecting quote, agent findings and ENS proof…" : "Analyze supported swap"}</button></form>
+    {pending && <div role="status"><label htmlFor="analysis-progress">Collecting evidence and running validation…</label><progress id="analysis-progress" aria-label="Analysis in progress" /><p>Check counts appear when the backend returns its result.</p></div>}
     {error && <p role="alert">{error}</p>}{id && <p><Link href={`/investigations/${id}`}>Open saved investigation</Link></p>}</section>
     {id && (result.isPending ? <p role="status">Loading stored result…</p> : result.isError ? <p role="alert">{result.error.message}</p> : result.data && <StoredTradeView state={result.data} />)}</>;
 }

@@ -556,3 +556,26 @@ Copy the following template for each update. Keep entries grouped by task; coord
   - FY: with explicit approval, one guarded `executeAgentSwap` (WEB-05) and one MetaMask-signed Uniswap swap (WEB-03).
 - Contract change: none applied to shared files. Proposed (needs WY and affected owners): optional `prepareUserSwap(intent, { sessionAddress })` on `AuraWeb3Service`, which is assignable to `Web3Service`.
 - Next task: API route handlers for quote, prepare, execute and verify once WY approves the contracts.
+
+### 2026-12-06 — Person 2 (FY) — Wallet foundation fix (needs P1 review: shared root dependencies)
+- Status: IN_REVIEW.
+- Problem: in the browser, `next dev` threw `unhandledRejection: TypeError: r.bindings is not a function`.
+  - Cause: the override `"@walletconnect/logger": { "pino": "10.0.0" }` from `13e83ff`. Logger 2.1.2 calls `logger.bindings()`, but pino 10's browser build sets `bindings` to an object on child loggers.
+  - Reproduced in Node with pino 10.1.0's browser build and logger 2.1.2's exact `getLoggerContext`.
+- Delivered / files: `package.json`, `package-lock.json` (commit `8b6e100`).
+  - The override is now `"@walletconnect/logger": "3.0.2"`. That is upstream's own pino 10.0.0 pairing, so the security intent is kept, and 3.0.2 reads the context key without calling `bindings()`.
+  - Every WalletConnect/Reown importer uses only `generateChildLogger`, `generatePlatformLogger`, `getDefaultLoggerOptions`, `getLoggerContext` and `pino`; 3.0.2 exports all of them.
+  - npm also pruned four nested `zod@3.25.76` copies. They only satisfied the optional zod peer of nested `abitype@1.0.8`, and nothing imports `abitype/zod`.
+- Also: the local working tree had dropped `--webpack` from the scripts and `agentRules: false` / `experimental.agentUpgrade: false` from `next.config.ts`. That caused the Turbopack error and `next dev` rewriting `AGENTS.md`. These files were restored to the committed versions; `AGENTS.md` matches the kickoff baseline again.
+- Tests run and results:
+  - `vitest run`: PASS, 495 passed, 7 skipped.
+  - `tsc --noEmit`: PASS.
+  - `eslint src tests --max-warnings=0`: PASS.
+  - `next dev --webpack` (port 3100): boots, `GET /` returns 200, `AGENTS.md` untouched.
+  - Browser console after the fix: NOT RUN by the agent; FY to confirm after restarting dev.
+- Blocker / owner / next action:
+  - WY: review the override change.
+  - WY: commit the `next-env.d.ts` / `tsconfig.json` updates that Next 16.5 regenerates on every dev run.
+  - Team: `check:baseline` fails only on the committed `IMPLEMENTATION.md` role swap (`6fb7c83`), which needs a team baseline decision.
+- Contract change: none.
+- Next task: none for this fix.

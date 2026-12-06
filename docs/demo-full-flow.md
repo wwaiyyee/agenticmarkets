@@ -27,10 +27,10 @@ Keep `ENABLE_TESTNET_EXECUTION` and `ENABLE_AUTONOMOUS_EXECUTION` **false** for 
 
 | Lane | Market data | Liquidity data | Can policy reach LOW_RISK? |
 |---|---|---|---|
-| **Hedera Testnet → SaucerSwap (SAUCE `0.0.1183558`)** | SaucerSwap Testnet candles: 72 hourly + live 5-minute price (checked 2026-12-06) | 24 hourly candles with liquidity | **Possible**, depends on the live risk scores |
+| **Hedera Testnet → SaucerSwap (SAUCE `0.0.1183558`)** | SaucerSwap Testnet candles: 72 hourly + live 5-minute price (checked 2026-12-06) | 24 hourly candles with liquidity | **No, under the current policy**: HTS key verification is always missing, and SAUCE volatility keeps weighted risk at 31 or more (live run 2026-12-06) |
 | Ethereum Sepolia → Uniswap | **None**. `loadLiveObservations` returns only Etherscan security facts | **None** | **No**. Market report is unavailable, so no forecast and no APPROVE |
 
-So the full flow (forecast → approve → swap → score) runs on **Hedera**, through the autonomous agent lane (`0.0.11755482`). The Sepolia MetaMask lane can be shown up to the honest "blocked" state, or after a Sepolia market/liquidity provider is added (open item).
+So neither lane reaches a guarded swap today. Hedera runs everything except the swap (forecast, decision, score); Sepolia stops earlier because it has no market data. A guarded swap needs a team policy decision (for example an HTS key verifier or a reviewed-token rule, with a policy version bump) and a Sepolia market/liquidity provider.
 
 ## Settings for the demo (in `.env.local`, restart `npm run dev` after editing)
 

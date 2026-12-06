@@ -1,0 +1,76 @@
+{
+  "reviewedCommit": "347d161",
+  "checkedAt": "2026-12-06T06:40:17.501Z",
+  "scope": "Read-only integration review; no runtime wiring, HCS submission, swap or DB mutation performed",
+  "focusedTests": {
+    "files": 10,
+    "passed": 132
+  },
+  "liveChecks": {
+    "providerQuotes": {
+      "files": 2,
+      "passed": 2,
+      "pairs": [
+        "1 HBAR -> SAUCE on Hedera Testnet",
+        "0.001 ETH -> USDC on Ethereum Sepolia"
+      ],
+      "scope": "Provider functions only; not persistent service/API or approved execution"
+    },
+    "auditSigner": {
+      "status": "PASS",
+      "binding": "CURRENT_KEY_MATCH",
+      "signingPerformed": false
+    },
+    "traderSigner": {
+      "status": "PASS",
+      "binding": "CURRENT_KEY_MATCH",
+      "signingPerformed": false
+    },
+    "liquidityEns": {
+      "status": "PASS",
+      "ensName": "liquidity.wendy123.eth",
+      "signingAddress": "0x040a7D6ac64A122D4C21F339B997Bf18826BE58f",
+      "resolvedAtBlock": "12280630",
+      "blockHash": "0xfcfc1dd6a6f2308b678e8b4d7c0bc2a440d7003592361febe8319586d4afc159",
+      "reportHash": "bbd3dc8fe90365666f4d0539ebdafb9b466c150e5fff7e384045b1d79ab5e08b",
+      "verified": true,
+      "tamperedVerified": false,
+      "executionEligible": false
+    }
+  },
+  "integrationState": {
+    "applicationRegistryUsesUnconfiguredWeb3": true,
+    "sharedAIServiceUnconfigured": true,
+    "quoteAuditExecutionRoutesPresent": false,
+    "ensReportOnlyIntegration": true,
+    "forecastSignatureVerificationInWorkflow": false,
+    "bothExecutionFlagsEnabled": false,
+    "configuredAuditAndTraderAreSeparate": true,
+    "saucerswapApiKeyConfigured": false,
+    "saucerswapProviderRequiresApiKey": false
+  },
+  "requestedTrade": {
+    "network": "hedera-testnet",
+    "tokenIn": "HBAR",
+    "tokenOut": "0.0.429274",
+    "amountInTinybars": "100000000000",
+    "feeTinybars": "500000000",
+    "quoteRejectedWith": "UNSUPPORTED",
+    "currentlyAllowlistedOutput": "0.0.1183558",
+    "configuredPerSwapCapTinybars": "1000000000",
+    "hardCeilingTinybars": "10000000000",
+    "executionAuthorized": false
+  },
+  "controlledRevealRecoveryTest": {
+    "classification": "CONTROLLED_TEST_ONLY_NO_NETWORK_NO_HCS_SUBMISSION",
+    "revealCalls": 2,
+    "failedRevealPublishAttempts": 1,
+    "persistedState": "REVEALED",
+    "retryReattemptedAnchor": false,
+    "signatureValid": null,
+    "finalStatus": "PENDING"
+  },
+  "newPaidActions": 0,
+  "newTransactions": 0,
+  "liveAppApprovedExecutionVerified": false
+}

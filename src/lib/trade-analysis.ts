@@ -19,6 +19,8 @@ import { InvestigationTelemetrySchema, type InvestigationTelemetry } from "./inv
 import type { ProgressReporter } from "./investigation-progress";
 import { commitMarketForecast, investigationForecastDeps, marketSigningKey, type ForecastOutcome } from "./forecast-commitment";
 import type { InvestigationState } from "@/modules/ai/agents/types";
+import type { MarketPredictor } from "@/modules/ai/models/pretrained-market";
+import { createVolatilityBaselinePredictor } from "@/modules/ai/models/volatility-baseline";
 
 /** Optional paid service (WEB-07) is not enabled; when it is, the fee-benefit comparison must PASS again. */
 const SERVICE_FEE_CHARGED = false;
@@ -29,9 +31,11 @@ type Deps = {
   limit?: (address: string) => Promise<boolean>;
   store?: () => Promise<TradeAnalysisStore>;
   services?: () => Pick<ReturnType<typeof createServiceRegistry>, "web3" | "ens">;
-  config?: () => Pick<ReturnType<typeof loadServerConfig>, "HEDERA_AGENT_ACCOUNT_ID" | "ENS_PARENT_NAME"> & Partial<Pick<ReturnType<typeof loadServerConfig>, "ENS_AGENT_KEYS_JSON">>;
+  config?: () => Pick<ReturnType<typeof loadServerConfig>, "HEDERA_AGENT_ACCOUNT_ID" | "ENS_PARENT_NAME"> & Partial<Pick<ReturnType<typeof loadServerConfig>, "ENS_AGENT_KEYS_JSON" | "PREDICTION_WINDOW_SECONDS">>;
   /** Forecast sign → private persist → HCS commit → verify → schedule. Defaults to the MongoDB-backed market forecast. */
   afterSpecialists?: (state: InvestigationState) => Promise<ForecastOutcome | void>;
+  /** Market forecaster. Defaults to the deterministic volatility baseline over PREDICTION_WINDOW_SECONDS; null disables forecasting. */
+  marketPredictor?: MarketPredictor | null;
   loadObservations?: typeof loadLiveObservations;
   run?: typeof runInvestigation;
   now?: () => number;
@@ -103,6 +107,7 @@ export async function analyzeStoredTrade(record: TradeAnalysisRecord, deps: Deps
     },
     liquidityIdentity: { service: services.ens, parentName: config.ENS_PARENT_NAME },
     reportIdentity: { service: services.ens, parentName: config.ENS_PARENT_NAME },
+    ...(deps.marketPredictor === null ? {} : { marketPredictor: deps.marketPredictor ?? createVolatilityBaselinePredictor({ horizonSeconds: config.PREDICTION_WINDOW_SECONDS ?? 1800, now }) }),
     afterSpecialists: deps.afterSpecialists ?? (state => commitMarketForecast(state, {
       ...investigationForecastDeps(id, owner), investigationId: id, network: input.network, now,
       marketSigningKey: marketSigningKey(config.ENS_AGENT_KEYS_JSON), web3: services.web3,

@@ -154,6 +154,15 @@ describe("persisted authenticated Web3 → six agents → ENS workflow", () => {
     expect(result.result.analysis.completedStages).toContain("human_review");
     expect(JSON.stringify(result)).not.toContain("private provider detail");
   });
+  it("feeds the default volatility baseline forecast to the commitment step, and none when forecasting is disabled", async () => {
+    const h = harness(), seen: unknown[] = [];
+    const afterSpecialists = async (state: { learnedPrediction?: unknown }) => { seen.push(state.learnedPrediction); };
+    await createTradeAnalysisHandlers({ ...h.deps, afterSpecialists }).POST(http());
+    expect(seen[0]).toMatchObject({ modelId: "aura-volatility-baseline", target: "price-in-range" });
+    const disabled = harness(), none: unknown[] = [];
+    await createTradeAnalysisHandlers({ ...disabled.deps, marketPredictor: null, afterSpecialists: async state => { none.push(state.learnedPrediction); } }).POST(http());
+    expect(none).toEqual([undefined]);
+  });
   it("retains a valid quote when market/control providers fail and signs an honestly partial report", async () => {
     const h = harness();
     const handler = createTradeAnalysisHandlers({ ...h.deps, loadObservations: async () => { throw new Error("provider down"); } });

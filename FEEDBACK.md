@@ -1224,3 +1224,18 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: real fee collection is WEB-07 and stays off until after P0 and a team scope decision (AGENTS.md section 5). Collecting it would also need the economics gate back on (fee versus benefit) and a funding path from the user on the Hedera lane.
 - Contract change: none.
 - Next task: team decision on the fee model.
+
+### 2026-12-06 — Person 3 (FY) — Demo: business model and accountability on the request page
+- Status: IN_REVIEW
+- Delivered / files:
+  - f883415: pricing is now $1.00 per deep investigation with no AURA fee on the swap, still "not collected on testnet".
+  - ae86bed: the status card answers "Should I trade? / Under what conditions? / Can I trust it?" from the stored result.
+  - b10f3e1: trade results keep the measured LLM usage (optional, additive `analysis.usageMetrics`).
+  - a18ce7b: `GET /api/investigations/[id]` adds optional `runCosts` (verified HCS record fees from `audit_events`), read after the owner check; a failure only omits it.
+  - cf955f5: "AURA's economics for this run" shows price, AI cost, Hedera fees and the agent swap fee, with the margin; HBAR stays in HBAR.
+  - this commit: "Direct swap vs AURA" for confirmed, verified swaps (quote at request vs amount received, exact percent, minimum held).
+- Tests run and results: lint PASS, vitest 732 passed / 7 skipped, `npm run build` PASS.
+- Evidence / PR / sanitized references: measured values only. Run 5e8a3ac5: HCS decision fee 660,965 tinybar, agent swap fee 24,747,188 tinybar. Run ca59a029: quoted 55.1759 SAUCE, received 54.9368 SAUCE (−0.43%).
+- Blocker / owner / next action: `usageMetrics` and `runCosts` are additive optional fields on shared schemas; WY to approve. Runs before b10f3e1 show "AI cost: not measured".
+- Contract change: additive optional response fields only; no existing field changed.
+- Next task: FY rehearses on `npm run build && npm start`, then sets the three `ENABLE_*` flags back to false after the demo.

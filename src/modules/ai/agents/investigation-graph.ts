@@ -22,6 +22,7 @@ import { createInvestigationEvent, type InvestigationEvent, type InvestigationEv
 import type { EvidenceRecord } from "../evidence-registry";
 import type { RedTeamChallenge, StructuredAgentReport } from "../reports/agent-report";
 import { buildEvidenceRecordsFromObservations, buildRedTeamChallenges, runCollaborationRound, toStructuredReport } from "../graph/collaboration";
+import { GraphTopologySchema, type GraphTopology } from "@/lib/investigation-topology";
 import type { AgentIdentity } from "@/shared/types";
 
 type Role = AgentReport["role"];
@@ -40,6 +41,8 @@ export interface InvestigationDependencies {
   onProgress?: ProgressReporter;
   onEvent?: InvestigationEventListener;
   /** Persist public report snapshots only; never forecast preimages or salts. */
+  onTopology?: (topology: GraphTopology) => Promise<void>;
+  onDecision?: (policy: PolicyDecision) => Promise<void>;
   onReports?: (reports: Partial<InvestigationState>) => Promise<void>;
   reportIdentity?: ReportIdentityDependencies;
   /** Forecast signing/commitment joins all three specialists before adversarial review. */
@@ -442,6 +445,15 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
       await deps.onProgress?.("policy", { status: "SUCCEEDED", updatedAt: policy.timestamp, detail: `Policy evaluated: ${policy.analysisRecommendation}.` });
       return { policy, completedStages: ["policy"], events: [policyEvent] };
     })
+    .addNode("record_final_decision", async graph => {
+      await deps.onDecision?.(graph.policy);
+      const event = await emitEvent({ type: "POLICY_EVALUATED", nodeId: "record_final_decision", summary: `Final decision: ${graph.policy.decision}. HCS proof remains a separate execution requirement.` });
+      return { events: [event] };
+    })
+    .addNode("return_report", async () => {
+      const event = await emitEvent({ type: "INVESTIGATION_COMPLETED", nodeId: "return_report", summary: "Analysis assembled for persistence and user review. Execution authorization is separate." });
+      return { events: [event] };
+    })
     .addEdge(START, "market").addEdge(START, "security").addEdge(START, "liquidity")
     .addEdge(["market", "security", "liquidity"], "merge_commit")
     .addEdge("merge_commit", "sign_reports")
@@ -463,7 +475,7 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
     })
     .addEdge("targeted_reinvestigation", "redteam")
     .addEdge("human_review", "evaluate_policy")
-    .addEdge("simulation", "decision").addEdge("decision", "evaluate_policy").addEdge("evaluate_policy", END)
+    .addEdge("simulation", "decision").addEdge("decision", "evaluate_policy").addEdge("evaluate_policy", "record_final_decision").addEdge("record_final_decision", "return_report").addEdge("return_report", END)
     .compile();
 }
 
@@ -479,7 +491,13 @@ export async function runInvestigation(tokenSymbol: string, tokenAddress: string
     observations = validateObservations(raw, request, now);
   } catch { errors.push("Observation adapter unavailable or returned invalid evidence"); }
   const input: InvestigationState = { ...request, investigationId: deps.investigationId, observations, analysisAt: new Date(now).toISOString(), errors: [] };
-  const result = await createInvestigationGraph(deps).invoke({ input, errors }, { recursionLimit: 30 });
+  const graph = createInvestigationGraph(deps);
+  const drawable = await graph.getGraphAsync({});
+  await deps.onTopology?.(GraphTopologySchema.parse({ nodes: Object.keys(drawable.nodes),
+    edges: drawable.edges.map(edge => ({ source: edge.source, target: edge.target, conditional: Boolean(edge.conditional) })),
+    mermaid: drawable.drawMermaid(),
+  }));
+  const result = await graph.invoke({ input, errors }, { recursionLimit: 40 });
   return {
     ...input,
     ...result.updates,

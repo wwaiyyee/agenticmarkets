@@ -77,6 +77,7 @@ export async function GET(
       reinvestigationRound: record.reinvestigationRound ?? 0,
       usageMetrics: record.usageMetrics,
       finalReport: record.finalReport,
+      graphTopology: record.graphTopology,
       
       // Approval status
       userApprovedAt: record.userApprovedAt,

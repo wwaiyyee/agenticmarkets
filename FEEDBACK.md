@@ -1038,3 +1038,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: existing typed approval/intent workflow remains the integration path; legacy investigation acknowledgment cannot substitute for it.
 - Contract change: none to shared services; legacy canExecute now correctly false.
 - Next task: persisted graph view and durable worker dispatch.
+
+### 2026-12-06 — Person 1 — UI-01 actual LangGraph topology and detailed persisted view
+- Status: IN_REVIEW.
+- Delivered / files: renders topology exported by the compiled LangGraph (including conditional retry/review edges), with Mermaid source retained. Added explicit final-decision recording/return nodes and public topology persistence. Detailed stages show stored timestamps/reasons, ENS/signature snapshots, full findings, report versions, all retained events and honest missing HCS proof. Saved workflow URLs reopen the owner-scoped investigation; provider failures no longer imply active/completed nodes.
+- Tests run and results: PASS 20 focused graph/topology/rendering tests; full lint/typecheck PASS. Live browser/Mongo/ENS/HCS NOT RUN.
+- Evidence / PR / sanitized references: regression verifies actual merge -> sign -> commitment edges, record node, Mermaid human-review branch and waiting proof rendering.
+- Blocker / owner / next action: legacy workflow remains token-focused; exact trade terms use the existing authenticated trade investigation flow. Forecast commitment and HCS audit verification remain unavailable; no claim of full live acceptance.
+- Contract change: no shared service contract changes; additive P1 public topology schema/status fields.
+- Next task: durable dispatch and integration of this detailed graph into the exact-trade results path.

@@ -16,6 +16,7 @@ import type { InvestigationResult } from "@/modules/ai/agents/investigation-grap
 import type { PolicyDecision } from "@/modules/ai/policy";
 import type { AgentReport, InvestigationState as GraphState } from "@/modules/ai/agents/types";
 import { InternalReportSchema } from "@/modules/ai/agents/report";
+import { GraphTopologySchema, type GraphTopology } from "@/lib/investigation-topology";
 import { LiquidityIdentitySchema } from "./analysis-result-schema";
 import type { AgentMessage } from "@/modules/ai/communication/messages";
 import type { InvestigationEvent } from "@/modules/ai/communication/events";
@@ -134,6 +135,7 @@ export interface InvestigationRecord {
   reinvestigationRound?: number;
   usageMetrics?: UsageMetrics;
   finalReport?: FinalInvestigationReport;
+  graphTopology?: GraphTopology;
 
   // Completed stages
   completedStages: string[];
@@ -172,6 +174,7 @@ export interface InvestigationStore {
   storeObservations(investigationId: string, userAddress: string, observations: { market?: unknown; security?: unknown; liquidity?: unknown; quote?: unknown; hts?: unknown }): Promise<void>;
   storePredictionCommitment(investigationId: string, userAddress: string, receipt: { topicId: string; sequenceNumber: string; consensusTimestamp: string; state: string }): Promise<void>;
   storeAuditReceipt(investigationId: string, userAddress: string, receipt: { topicId: string; sequenceNumber: string; consensusTimestamp: string; state: string }): Promise<void>;
+  saveTopology(investigationId: string, userAddress: string, topology: GraphTopology): Promise<void>;
   saveReports(investigationId: string, userAddress: string, reports: Partial<GraphState>): Promise<void>;
   updateProgress(investigationId: string, userAddress: string, updates: UpdateProgressParams): Promise<void>;
   appendEvent(investigationId: string, userAddress: string, event: InvestigationEvent): Promise<void>;
@@ -349,6 +352,13 @@ export function createInvestigationStore(collection: Collection): InvestigationS
           },
         }
       );
+    },
+
+    async saveTopology(investigationId, userAddress, value) {
+      const topology = GraphTopologySchema.parse(value);
+      const saved = await collection.updateOne({ kind: "INVESTIGATION_V1", investigationId, userAddress: userAddress.toLowerCase() },
+        { $set: { graphTopology: topology } }, { writeConcern: { w: "majority", j: true } });
+      if (!saved.acknowledged || saved.matchedCount !== 1) throw new Error("Graph topology was not stored");
     },
 
     async saveReports(investigationId, userAddress, reports) {

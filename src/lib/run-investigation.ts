@@ -116,6 +116,8 @@ export async function executeInvestigation(params: RunInvestigationParams): Prom
         },
         liquidityIdentity,
         reportIdentity: { service: services.ens, parentName: config.ENS_PARENT_NAME },
+        onTopology: topology => store.saveTopology(params.investigationId, params.userAddress, topology),
+        onDecision: policy => store.updateProgress(params.investigationId, params.userAddress, { policy }),
         onReports: reports => store.saveReports(params.investigationId, params.userAddress, reports),
         agentIdentities: rawAgentIdentities, // Pass raw format to LangGraph
         onProgress: progress, // Pass progress reporter to agents

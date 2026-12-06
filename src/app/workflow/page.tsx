@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useAccount } from "wagmi";
 import Link from "next/link";
+import type { GraphTopology } from "@/lib/investigation-topology";
 import { LiveGraphVisualizer, type LiveAgentMessage, type LiveChallenge, type LiveGraphEvent } from "@/components/LiveGraphVisualizer";
 
 interface InvestigationStatus {
@@ -31,12 +32,19 @@ interface InvestigationStatus {
   events?: LiveGraphEvent[];
   reinvestigationRound?: number;
   finalReport?: { reportHash: string; markdownSummary: string };
+  graphTopology?: GraphTopology;
+  progressUpdates?: Record<string, { status: string; detail: string; updatedAt: string }>;
+  agentIdentities?: Array<{ name: string; role: string; signingAddress: string; version?: string }>;
+  reportIdentities?: Record<string, { status: string; reason?: string; signedReport?: { reportHash: string; signature: string } }>;
+  predictionCommitment?: unknown;
+  auditReceipt?: unknown;
+  reportVersions?: unknown[];
   userApprovedAt?: string;
   userRejectedAt?: string;
 }
 
 export default function WorkflowPage() {
-  const { isConnected } = useAccount();
+  const { isConnected, address } = useAccount();
   const [tokenSymbol, setTokenSymbol] = useState("SAUCE");
   const [tokenAddress, setTokenAddress] = useState("0.0.1183558");
   const [chainId, setChainId] = useState<296 | 11155111>(296);
@@ -46,13 +54,20 @@ export default function WorkflowPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    const id = new URL(window.location.href).searchParams.get("id");
+    if (id && /^[0-9a-f-]{36}$/.test(id)) setInvestigationId(id);
+  }, []);
+
   // Poll for status updates
   useEffect(() => {
-    if (!investigationId) return;
-    
+    if (!investigationId || !address) return;
+    setStatus(null);
+    let active = true;
     const poll = async () => {
       try {
         const res = await fetch(`/api/investigations/${investigationId}/status`);
+        if (!active) return;
         if (res.ok) {
           const data = await res.json();
           setStatus(data);
@@ -61,17 +76,17 @@ export default function WorkflowPage() {
           if (data.state === "COMPLETED" || data.state === "ERROR") {
             return;
           }
-        }
-      } catch (err) {
-        console.error("Poll error:", err);
+        } else { setStatus(null); setError(res.status === 401 ? "Sign in using the header to read this private investigation." : "Investigation unavailable for this wallet."); }
+      } catch {
+        if (active) setError("Could not load the persisted investigation. Retry this saved URL.");
       }
     };
     
     poll(); // Initial poll
     const interval = setInterval(poll, 2000); // Poll every 2 seconds
     
-    return () => clearInterval(interval);
-  }, [investigationId]);
+    return () => { active = false; clearInterval(interval); };
+  }, [investigationId, address]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -102,6 +117,8 @@ export default function WorkflowPage() {
       
       const data = await res.json();
       setInvestigationId(data.investigationId);
+      const url = new URL(window.location.href); url.searchParams.set("id", data.investigationId);
+      window.history.replaceState(null, "", url);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to submit");
     } finally {
@@ -261,7 +278,7 @@ export default function WorkflowPage() {
                       <div className="mt-2 text-sm text-gray-600">
                         <div>Status: {report.status}</div>
                         <div>Risk Score: {report.riskScore ?? "N/A"}</div>
-                        <div className="mt-1 text-xs">{report.reasoning?.substring(0, 150)}...</div>
+                        <details className="mt-1 text-xs"><summary>Full findings and evidence</summary><p className="whitespace-pre-wrap">{report.reasoning}</p><pre className="overflow-auto whitespace-pre-wrap">{JSON.stringify(report, null, 2)}</pre></details>
                       </div>
                     )}
                   </div>
@@ -279,9 +296,18 @@ export default function WorkflowPage() {
                 redTeamChallenges={status.redTeamChallenges ?? []}
                 reinvestigationRound={status.reinvestigationRound ?? 0}
                 finalReportHash={status.finalReport?.reportHash}
+                topology={status.graphTopology}
+                progress={status.progressUpdates}
               />
             </div>
 
+            <details className="mt-4"><summary>ENS identities and report signature verification</summary>
+              {status.agentIdentities?.length ? status.agentIdentities.map(identity => <div key={identity.role} className="my-3"><strong>{identity.role} · {identity.name}</strong><p className="break-all">Signer: {identity.signingAddress} · version {identity.version ?? "unavailable"}</p><p>Signature: {status.reportIdentities?.[identity.role]?.status ?? "UNVERIFIED"}</p></div>) : <p>No ENS identities were persisted.</p>}
+              <pre className="overflow-auto whitespace-pre-wrap">{JSON.stringify(status.reportIdentities ?? {}, null, 2)}</pre>
+            </details>
+            <details className="mt-4"><summary>Immutable report versions ({status.reportVersions?.length ?? 0})</summary><pre className="overflow-auto whitespace-pre-wrap">{JSON.stringify(status.reportVersions ?? [], null, 2)}</pre></details>
+            <details className="mt-4"><summary>HCS commitment and final decision proof</summary><p>Prediction: {status.predictionCommitment ? "Receipt available; inspect verification state" : "No verified commitment recorded"}</p><p>Decision: {status.auditReceipt ? "Receipt available; inspect verification state" : "No verified HCS decision proof recorded"}</p><pre className="overflow-auto whitespace-pre-wrap">{JSON.stringify({ prediction: status.predictionCommitment ?? null, decision: status.auditReceipt ?? null }, null, 2)}</pre></details>
+            {status.finalReport && <details className="mt-4" open><summary>Persisted investigation report</summary><pre className="overflow-auto whitespace-pre-wrap">{status.finalReport.markdownSummary}</pre><p className="break-all">Report digest: {status.finalReport.reportHash}</p></details>}
             {status.errors.length > 0 && (
               <div className="mt-4 bg-red-50 border border-red-200 rounded p-3">
                 <div className="font-medium text-red-800 mb-1">Errors:</div>

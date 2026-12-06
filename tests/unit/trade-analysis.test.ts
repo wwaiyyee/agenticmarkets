@@ -4,7 +4,8 @@ import { privateKeyToAccount } from "viem/accounts";
 import type { Hex } from "viem";
 import { createTradeAnalysisHandlers } from "@/lib/trade-analysis";
 import { createTradeAnalysisStore } from "@/lib/trade-analysis-store";
-import { FeePaymentError } from "@/lib/service-fees";
+import { FeePaymentError, swapFeeTinybars } from "@/lib/service-fees";
+import { createReviewHandler } from "@/lib/investigation-review";
 import { TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
 import { createEnsService } from "@/modules/ens/service";
 import { createWeb3Service } from "@/modules/web3/service";
@@ -156,6 +157,30 @@ describe("persisted authenticated Web3 → six agents → ENS workflow", () => {
     const paid = await createTradeAnalysisHandlers({ ...h.deps, fees: () => fees, verifyFee }).POST(paidRequest);
     expect(paid.status).toBe(200);
     expect(verifyFee).toHaveBeenLastCalledWith(expect.objectContaining({ txHash: `0x${"ab".repeat(32)}`, purpose: "ANALYSIS", minTinybars: 100_000_000n, payer: expect.stringMatching(/^0x/) }));
+  });
+  it("requires a verified swap fee only for a Hedera approval that allows execution", async () => {
+    const h = harness();
+    const done = await (await createTradeAnalysisHandlers(h.deps).POST(http())).json();
+    // The test collection matches filters by equality, so drop the $exists guard it cannot evaluate.
+    const collection = { ...h.collection, updateOne: (filter: Document, update: Document) => h.collection.updateOne(Object.fromEntries(Object.entries(filter).filter(([, value]) => !(value && typeof value === "object" && "$exists" in value))), update as never) };
+    const fees = { recipientAccountId: "0.0.9", recipientEvm: `0x${"0".repeat(39)}9` as `0x${string}`, analysisFeeTinybars: 100_000_000n, swapFeeBps: 30 };
+    const verifyFee = vi.fn(async () => { throw new FeePaymentError("MISSING"); }), dispatch = vi.fn(async () => undefined);
+    const review = createReviewHandler({ origin: () => "https://aura.test", session: async () => ({ address: OWNER }), limit: async () => true, collection: async () => collection as never, dispatch, now: () => ANALYSIS_NOW, fees: () => fees, verifyFee });
+    const post = (body: Document) => review(new Request(`https://aura.test/api/investigations/${done.investigationId}/review`, { method: "POST", headers: { origin: "https://aura.test" }, body: JSON.stringify(body) }), done.investigationId);
+    const approve = { resultDigest: done.resultDigest, decision: "APPROVE", authorizeAudit: true, authorizeExecution: true };
+    const unpaid = await post(approve);
+    expect(unpaid.status).toBe(402);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect([...h.rows.values()][0].review).toBeUndefined();
+    verifyFee.mockResolvedValue(300_000n as never);
+    const paid = await post({ ...approve, feeTx: `0x${"cd".repeat(32)}` });
+    expect(paid.status).toBe(202);
+    expect(verifyFee).toHaveBeenLastCalledWith(expect.objectContaining({ txHash: `0x${"cd".repeat(32)}`, purpose: "SWAP_FEE", investigationId: done.investigationId, minTinybars: swapFeeTinybars(INPUT.amountIn, 30) }));
+    expect(dispatch).toHaveBeenCalledOnce();
+    // A conflicting second review is refused before any payment is checked.
+    verifyFee.mockClear();
+    expect((await post({ ...approve, authorizeExecution: false })).status).toBe(409);
+    expect(verifyFee).not.toHaveBeenCalled();
   });
   it("adds verified HCS fees to a completed result for its owner, and omits them if they cannot be read", async () => {
     const h = harness(), runCosts = vi.fn(async () => ({ hcsMessages: 2, hcsFeeTinybars: "1321930" }));

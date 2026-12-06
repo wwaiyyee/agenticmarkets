@@ -6,6 +6,7 @@ import { COLLECTIONS, getCollection } from "./mongodb";
 import { mongoRateLimiter } from "./rate-limit";
 import { ReviewInputSchema } from "./investigation-review-schema";
 import { TradeAnalysisRecordSchema } from "./trade-analysis-store";
+import { FeePaymentError, loadFeeSettings, swapFeeTinybars, verifyFeePayment, type FeeSettings } from "./service-fees";
 import { canonicalizeJson, sha256Hex } from "@/shared/canonical";
 import { EvmAddressSchema, Sha256HexSchema } from "@/shared/schemas";
 
@@ -16,6 +17,9 @@ type Dependencies = {
   limit?: (owner: string) => Promise<boolean>;
   dispatch: (id: string) => Promise<void>;
   now?: () => number;
+  /** Service fee schedule; null when fees are off. Defaults to ENABLE_SERVICE_FEES config. */
+  fees?: () => FeeSettings | null;
+  verifyFee?: typeof verifyFeePayment;
 };
 export function createReviewHandler(deps: Dependencies) {
   return async (http: Request, id: string): Promise<Response> => {
@@ -43,6 +47,20 @@ export function createReviewHandler(deps: Dependencies) {
       const record = TradeAnalysisRecordSchema.parse(row);
       if (record.investigationState !== "COMPLETED" || !record.result) return json({ error: "Read the completed agent reports before reviewing" }, 409);
       if (sha256Hex(canonicalizeJson(record.result)) !== parsed.data.resultDigest) return json({ error: "Result changed; reload and review its current digest" }, 409);
+      if (record.review) {
+        // Refuse a conflicting review before touching any payment.
+        if (canonicalizeJson({ ...record.review, reviewedAt: null }) !== canonicalizeJson({ ...parsed.data, reviewedAt: null })) return json({ error: "This result already has a different immutable review" }, 409);
+      }
+      // A Hedera swap approval is paid: the wallet's swap-fee transfer must verify on chain first.
+      const fees = (deps.fees ?? (() => loadFeeSettings()))();
+      if (fees && parsed.data.decision === "APPROVE" && parsed.data.authorizeExecution && record.request.network === "hedera-testnet") {
+        try {
+          await (deps.verifyFee ?? verifyFeePayment)({ txHash: parsed.data.feeTx, payer: owner, purpose: "SWAP_FEE", investigationId: id, minTinybars: swapFeeTinybars(record.request.amountIn, fees.swapFeeBps), settings: fees });
+        } catch (error) {
+          if (error instanceof FeePaymentError) return json({ error: error.message, code: error.code }, 402);
+          throw error;
+        }
+      }
       const now = new Date((deps.now ?? Date.now)()).toISOString();
       const review = { ...parsed.data, reviewedAt: now };
       await collection.updateOne({ ...filter, review: { $exists: false }, investigationState: "COMPLETED" }, { $set: {

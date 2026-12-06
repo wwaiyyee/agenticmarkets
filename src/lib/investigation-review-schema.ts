@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { ApprovedTradeIntentSchema, AuditReceiptSchema, ExecutionReceiptSchema, PolicyDecisionSchema, Sha256HexSchema, UnsignedTransactionSchema, UtcIsoTimestampSchema } from "@/shared/schemas";
 
-export const ReviewInputSchema = z.object({ resultDigest: Sha256HexSchema, decision: z.enum(["APPROVE", "DECLINE"]), authorizeAudit: z.boolean(), authorizeExecution: z.boolean() }).strict()
+// feeTx: the wallet's swap-fee transaction on Hedera Testnet, required only when service fees are on.
+export const ReviewInputSchema = z.object({ resultDigest: Sha256HexSchema, decision: z.enum(["APPROVE", "DECLINE"]), authorizeAudit: z.boolean(), authorizeExecution: z.boolean(), feeTx: z.string().regex(/^0x[0-9a-fA-F]{64}$/).optional() }).strict()
   .refine(value => value.decision === "APPROVE" || !value.authorizeExecution, "Declining cannot authorize execution");
 export const UserReviewSchema = ReviewInputSchema.safeExtend({ reviewedAt: UtcIsoTimestampSchema });
 export type UserReview = z.infer<typeof UserReviewSchema>;

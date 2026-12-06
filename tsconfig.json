@@ -36,8 +36,6 @@
     "next-env.d.ts",
     "src/**/*.ts",
     "src/**/*.tsx",
-    ".next/types/**/*.ts",
-    ".next-dev/types/**/*.ts",
     "tests/**/*.ts",
     "tests/**/*.tsx",
     "vitest.config.ts"

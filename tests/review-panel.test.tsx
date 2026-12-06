@@ -77,3 +77,27 @@ it("renders nothing until the analysis is completed with a digest", () => {
   const { container } = render(<ReviewPanel state={{ investigationId: id, status: "RUNNING" } as State} />);
   expect(container.innerHTML).toBe("");
 });
+
+it("retries a queued review only after a click, with its saved digest and consents", async () => {
+  const fetch = vi.fn(async () => Response.json({ queued: false }, { status: 202 }));
+  vi.stubGlobal("fetch", fetch);
+  const onChanged = vi.fn();
+  const reviewedAt = "2026-12-06T10:00:00.000Z";
+  const review = { resultDigest: digest, decision: "APPROVE", authorizeAudit: true, authorizeExecution: true } as const;
+  const state: State = {
+    ...completed,
+    review: { ...review, reviewedAt },
+    continuation: { status: "QUEUED", updatedAt: reviewedAt, reasons: [] },
+  };
+  const view = render(<ReviewPanel state={state} onChanged={onChanged} />);
+  expect(fetch).not.toHaveBeenCalled();
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Retry checks" }));
+  await screen.findByText("Review saved. Checks have not started.");
+  const [url, options] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+  expect(url).toBe(`/api/investigations/${id}/review`);
+  expect(JSON.parse(options.body as string)).toEqual(review);
+  expect(onChanged).toHaveBeenCalledOnce();
+  view.rerender(<ReviewPanel state={{ ...state, continuation: { ...state.continuation!, status: "RUNNING" } }} />);
+  expect(screen.queryByRole("button", { name: "Retry checks" })).toBeNull();
+});

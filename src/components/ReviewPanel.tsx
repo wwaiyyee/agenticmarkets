@@ -75,16 +75,36 @@ export function ReviewPanel({ state, onChanged }: { state: State; onChanged?: ()
       <p>You {review.decision === "APPROVE" ? "approved" : "declined"} this review on <time dateTime={review.reviewedAt}>{new Date(review.reviewedAt).toLocaleString()}</time>.</p>
       <p>Hedera record: {review.authorizeAudit ? "Allowed" : "Not allowed"}. Test swap: {review.authorizeExecution ? "Allowed if checks pass" : "Not allowed"}.</p>
       <ContinuationStatus state={state} />
+      {state.continuation?.status === "QUEUED" && (
+        <>
+          <button type="button" className="button button-secondary" disabled={pending} onClick={() => void submit(review.decision)}>
+            {pending ? "Retrying checks..." : "Retry checks"}
+          </button>
+          {message && <p role="status">{message}</p>}
+          {error && <p role="alert">{error}</p>}
+        </>
+      )}
       <SignPreparedSwap state={state} onChanged={onChanged} />
     </section>;
   }
 
   async function submit(decision: Decision) {
     setPending(true); setError(null); setMessage(null);
+    const savedReview = state.review;
     try {
       const response = await fetch(`/api/investigations/${state.investigationId}/review`, {
         method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resultDigest: state.resultDigest, decision, authorizeAudit, authorizeExecution: decision === "APPROVE" && authorizeExecution }),
+        body: JSON.stringify(savedReview ? {
+          resultDigest: savedReview.resultDigest,
+          decision: savedReview.decision,
+          authorizeAudit: savedReview.authorizeAudit,
+          authorizeExecution: savedReview.authorizeExecution,
+        } : {
+          resultDigest: state.resultDigest,
+          decision,
+          authorizeAudit,
+          authorizeExecution: decision === "APPROVE" && authorizeExecution,
+        }),
       });
       if (response.status === 202) {
         const body = await response.json().catch(() => ({})) as { queued?: boolean };
@@ -92,9 +112,9 @@ export function ReviewPanel({ state, onChanged }: { state: State; onChanged?: ()
         onChanged?.();
         return;
       }
-      throw new Error(reviewErrors[response.status] ?? "Review could not be saved. No execution was authorized.");
+      throw new Error(reviewErrors[response.status] ?? (savedReview ? "Checks could not be restarted. Try again." : "Review could not be saved. No execution was authorized."));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Review could not be saved. No execution was authorized.");
+      setError(cause instanceof Error ? cause.message : (savedReview ? "Checks could not be restarted. Try again." : "Review could not be saved. No execution was authorized."));
     } finally { setPending(false); }
   }
 

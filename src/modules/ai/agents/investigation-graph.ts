@@ -143,7 +143,7 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
             const observation = state.observations.market;
             if (prediction.sourcePayloadDigest !== observation.payloadDigest || prediction.source !== observation.source || prediction.baselinePriceUsd !== observation.priceUsd) throw new Error("Prediction source mismatch");
             update.learnedPrediction = prediction;
-            update.marketReport = { ...update.marketReport, reasoning: update.marketReport.reasoning + ` Learned range probability: ${prediction.probabilityBps}/10000, model ${prediction.modelId}@${prediction.modelVersion}. Unsigned and uncommitted; not execution evidence.` };
+            update.marketReport = { ...update.marketReport, reasoning: update.marketReport.reasoning + ` Forecast range probability: ${prediction.probabilityBps}/10000, model ${prediction.modelId}@${prediction.modelVersion}. Signing and HCS commitment are reported by the forecast commitment stage; a forecast is never execution evidence.` };
           } catch { update.errors = [...(update.errors ?? []), "Pretrained inference unavailable; technical baseline retained"]; }
         }
         return update;

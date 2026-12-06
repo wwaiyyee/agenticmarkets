@@ -1,16 +1,14 @@
 import { ApprovedTradeIntentSchema, SwapQuoteSchema } from "@/shared/schemas";
 import type { ApprovedTradeIntent, CommitmentReceipt, SwapQuote } from "@/shared/types";
+import { AGENT_LIMIT_DEFAULTS, type AgentLaneLimits } from "./agent-limits";
 import { SAUCERSWAP_TESTNET } from "./saucerswap/config";
 
 /**
- * Proposed demo caps from IMPLEMENTATION.md section 9 (testnet defaults, not production
+ * Default demo caps from IMPLEMENTATION.md section 9 (testnet defaults, not production
  * safeguards): 5 HBAR per swap, 20 HBAR per UTC day, 100 bps slippage, HBAR input only.
+ * Operators can configure other values within ceilings; see agent-limits.ts.
  */
-export const AGENT_LANE_LIMITS = {
-  maxAmountInTinybars: 500_000_000n,
-  dailyLimitTinybars: 2_000_000_000n,
-  maxSlippageBps: 100,
-} as const;
+export const AGENT_LANE_LIMITS = AGENT_LIMIT_DEFAULTS;
 
 /** The verified HCS record the intent's auditProofRef points to, as loaded server-side. */
 export type DecisionAuditRecord = Pick<CommitmentReceipt, "eventId" | "eventType" | "state" | "provenance"> & { digest: string };
@@ -25,6 +23,8 @@ export type AgentGuardContext = {
   quote: SwapQuote | null;
   /** Loaded from server storage by intent.auditProofRef; never from the client. */
   decisionAudit: DecisionAuditRecord | null;
+  /** Configured lane limits; defaults to AGENT_LANE_LIMITS. */
+  limits?: AgentLaneLimits;
 };
 
 export type GuardResult = { allowed: true; intent: ApprovedTradeIntent } | { allowed: false; violations: string[] };
@@ -37,9 +37,10 @@ export type GuardResult = { allowed: true; intent: ApprovedTradeIntent } | { all
 export function checkAgentIntent(input: unknown, ctx: AgentGuardContext): GuardResult {
   const violations: string[] = [];
   const fail = (reason: string) => violations.push(reason);
+  const limits = ctx.limits ?? AGENT_LANE_LIMITS;
 
   if (!ctx.executionEnabled || !ctx.autonomousEnabled) fail("Testnet and autonomous execution must both be enabled.");
-  if (ctx.killSwitch) fail("Autonomous execution kill switch is active.");
+  if (ctx.killSwitch || limits.killSwitch) fail("Autonomous execution kill switch is active.");
 
   const parsed = ApprovedTradeIntentSchema.safeParse(input);
   if (!parsed.success) return { allowed: false, violations: [...violations, "Intent does not match the ApprovedTradeIntent schema."] };
@@ -55,8 +56,8 @@ export function checkAgentIntent(input: unknown, ctx: AgentGuardContext): GuardR
   if (intent.allowlistedRouter !== SAUCERSWAP_TESTNET.routerV1) fail("Router is not the verified SaucerSwap V1 Testnet router.");
   if (intent.tokenIn !== "HBAR") fail("Autonomous lane accepts HBAR input only.");
   if (!(SAUCERSWAP_TESTNET.allowedTokenOut as readonly string[]).includes(intent.tokenOut)) fail("Output token is not allowlisted.");
-  if (BigInt(intent.amountIn) > AGENT_LANE_LIMITS.maxAmountInTinybars) fail("Amount exceeds the per-swap cap.");
-  if (intent.slippageBps > AGENT_LANE_LIMITS.maxSlippageBps) fail("Slippage exceeds the lane maximum.");
+  if (BigInt(intent.amountIn) > limits.maxAmountInTinybars) fail("Amount exceeds the per-swap cap.");
+  if (intent.slippageBps > limits.maxSlippageBps) fail("Slippage exceeds the lane maximum.");
   if (Date.parse(intent.expiresAt) <= ctx.now) fail("Intent has expired.");
 
   const quote = ctx.quote ? SwapQuoteSchema.safeParse(ctx.quote) : null;

@@ -29,10 +29,11 @@ export async function decisionAgentNode(state: InvestigationState): Promise<Part
   const validation = stress?.validation;
   const rejectedBy = supplied.filter(report => report.recommendation === "REJECT").map(report => LABELS[report.role] ?? report.role);
   const allAvailable = supplied.length === 5 && supplied.every(report => report.status === "AVAILABLE");
+  const openChallenges = (state.redTeamChallenges ?? []).filter(challenge => challenge.resolutionStatus !== "ADDRESSED");
 
   const recommendation: AgentReport["recommendation"] =
     rejectedBy.length > 0 || (scored.length > 0 && riskScore > 65) ? "REJECT"
-      : allAvailable && scored.length > 0 && riskScore < 30 && validation?.decisionReady && validation.scenarioBreaches === 0 ? "APPROVE"
+      : allAvailable && openChallenges.length === 0 && scored.length > 0 && riskScore < 30 && validation?.decisionReady && validation.scenarioBreaches === 0 ? "APPROVE"
         : "INVESTIGATE";
 
   const headline = recommendation === "APPROVE"
@@ -43,6 +44,7 @@ export async function decisionAgentNode(state: InvestigationState): Promise<Part
 
   const reasons: string[] = [];
   if (rejectedBy.length > 0) reasons.push(`${rejectedBy.join(", ")} flagged high risk (REJECT).`);
+  if (openChallenges.length > 0) reasons.push(`${openChallenges.length} red-team challenge(s) remain unresolved and need human review.`);
   if (stress && validation) {
     reasons.push(`Simulation ran ${stress.total} stress checks: ${validation.passed} passed, ${validation.failed} failed (${validation.scenarioBreaches} scenario breaches, ${validation.missingEvidence} missing-evidence checks).`);
   }

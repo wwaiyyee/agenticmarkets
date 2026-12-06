@@ -423,15 +423,13 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
         events,
       };
     })
-    .addNode("human_review", async graph => {
-      const state = assembleState(graph);
-      const detail = "Unresolved evidence requires human review; simulation and decision synthesis were skipped.";
+    .addNode("human_review", async () => {
+      // Simulation and decision still run so the owner sees all six reports and the stress test.
+      // The open challenge keeps policy at REVIEW and stops the decision agent approving.
+      const detail = "Unresolved red-team challenge flagged for human review. Simulation and decision still run; policy cannot be LOW_RISK while it is open.";
       await deps.onProgress?.("human_review", { status: "PARTIAL", updatedAt: nowIso(), detail });
       const event = await emitEvent({ type: "HUMAN_REVIEW_REQUIRED", nodeId: "human_review", summary: detail });
-      return { updates: {
-        simulationReport: unavailable("simulation", detail, state),
-        decisionReport: unavailable("decision", detail, state),
-      }, errors: [detail], completedStages: ["human_review"], events: [event] };
+      return { errors: [detail], completedStages: ["human_review"], events: [event] };
     })
     .addNode("simulation", tracked("simulation")).addNode("decision", tracked("decision"))
     .addNode("evaluate_policy", async graph => {
@@ -473,7 +471,7 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
       simulation: "simulation",
     })
     .addEdge("targeted_reinvestigation", "redteam")
-    .addEdge("human_review", "evaluate_policy")
+    .addEdge("human_review", "simulation")
     .addEdge("simulation", "decision").addEdge("decision", "evaluate_policy").addEdge("evaluate_policy", "record_final_decision").addEdge("record_final_decision", "return_report").addEdge("return_report", END)
     .compile();
 }

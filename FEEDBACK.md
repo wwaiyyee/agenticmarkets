@@ -1239,3 +1239,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: `usageMetrics` and `runCosts` are additive optional fields on shared schemas; WY to approve. Runs before b10f3e1 show "AI cost: not measured".
 - Contract change: additive optional response fields only; no existing field changed.
 - Next task: FY rehearses on `npm run build && npm start`, then sets the three `ENABLE_*` flags back to false after the demo.
+
+### 2026-12-06 — Person 3 (FY) — Decision: FY approves WY-area changes from this session
+- Status: DECISION RECORDED
+- Delivered / files: none (decision only).
+- Tests run and results: not applicable.
+- Evidence / PR / sanitized references: FY, who took over WY's handover items, approved directly the changes this session flagged for WY: the request-page redesign, one-click "Approve & swap" consent, the displayed pricing, and the additive optional `analysis.usageMetrics` and `runCosts` response fields. The earlier "WY to approve" notes are resolved by this entry.
+- Blocker / owner / next action: none. The testnet demo override remains a departure from AGENTS.md section 1 for the team to keep or remove.
+- Contract change: approved by FY (additive optional fields only).
+- Next task: push `fy`; FY rehearses the demo.

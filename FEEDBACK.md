@@ -461,3 +461,39 @@ Copy the following template for each update. Keep entries grouped by task; coord
   - Then: Sepolia receipt verifier (tx to router, sender, value, decoded calldata, USDC Transfer to recipient ≥ minOut), then one live user-signed swap after FY's explicit approval.
 - Contract change: none. `UnsignedTransaction.calldata` carries the provider calldata including the tolerated tag.
 - Next task: Sepolia receipt verification, then service wiring with WY.
+
+### 2026-12-06 — FY / Web3 — WEB-03 receipt verifier, live route fixes, quote storage
+- Status: IN_REVIEW for code. WEB-03 live acceptance is still BLOCKED: it needs a real audited decision (INT-01) and FY's explicit approval of a user-signed swap. FY funded `0x67F8…2579` and the trading alias `0x5497…9b30` with 0.05 Sepolia ETH each, and asked for testing with our own test inputs first. No transaction was signed or broadcast.
+- Delivered / commits:
+  - `b87cfa9` `uniswap/receipt.ts`: read-only Sepolia receipt verification against the stored intent.
+    - Transaction checks: the RPC must report chain 11155111, and the transaction must be from the actor, to the router, with the approved decoded action. Optionally the signed calldata must equal the prepared calldata exactly.
+    - Block checks: the block must still be canonical (re-read by number and hash compared), and there must be at least 2 confirmations.
+    - Outcome: CONFIRMED only when the recipient's net output-token Transfer logs reach minOut. A revert returns REVERTED; anything else returns UNKNOWN.
+    - The RPC URL and provider errors never appear in results.
+  - `dee17b8` fix found by the live check:
+    - The Trading API alternates between a v4 pool and a v3 route (`WRAP_ETH` + `V3_SWAP_EXACT_IN`, Router 2.1.2 layout with `minHopPriceX36`). The decoder now also accepts the strict single-hop v3 shape: wrap exactly amountIn inside the router, path WETH -> standard fee tier -> tokenOut, output to the recipient, `payerIsUser=false`, no per-hop limits.
+    - `/swap` ignores the requested `deadline` and sets about 30 minutes. The server now shortens it (never extends) to the intent expiry after a full canonical decode, keeps the provider tag, and re-checks the result.
+  - `96c2f61` opt-in live test `tests/live/uniswap-prepare-simulation.live.test.ts`. It runs a real quote and `/swap` through `prepareUniswapSwap`, using a TEST-INPUT intent and decision record that are built in the test and never stored, then an independent `eth_call` and `eth_estimateGas`. It is not WEB-03 acceptance evidence.
+  - `d7bc8ba` `src/modules/web3/quote-store.ts`: immutable quotes in the shared `quotes` collection (unique `quoteId`), with majority/journaled writes. Uniswap records carry the provider quote, and loading re-verifies `routeDigest`. Duplicates are refused, never overwritten.
+  - `011e6cc` `service.ts`:
+    - `getQuote` serves Sepolia quotes (when `uniswapApiKey` is set) only after storing them with their provider quote.
+    - Hedera quotes are stored when a quote store is configured.
+    - `createHederaWeb3Service` defaults to the shared `quotes` collection.
+- Tests run and results:
+  - PASS: full suite, 448 passed and 4 opt-in skipped, across 38 files.
+  - PASS: strict typecheck; eslint `--max-warnings=0` on src, tests and scripts.
+  - Build/dev NOT RUN (unchanged reason).
+- Live evidence (read-only; nothing signed):
+  - Live prepare and simulation PASS: 0.001 ETH -> expectedOut 46760375, minOut 46292771.
+  - Route was v3 (730-byte calldata). The deadline was tightened to the test intent expiry (`1796527691`).
+  - `eth_call` from `0x67F8…2579` did not revert; `eth_estimateGas` 362565.
+  - routeDigest `10a017bdbd7fda7db9c2704118de3f68a58067c3eb6607703f4aa05e9ce888f5`.
+- Contract notes for BASE-02 / WY (no shared schema changed):
+  5. `Web3Service.prepareUserSwap(intent)` has no authenticated session, but the guard must bind the intent actor to the session wallet. Proposal: `prepareUserSwap(intent, { sessionAddress })`, or a request-scoped service.
+  6. There is no intents collection yet. Both guards need the server-stored single-use intent, plus the verified DECISION_FINALIZED record loaded from `audit_events`.
+  7. Sepolia `verifyTransaction(network, txId, intentId)` needs the stored intent and the prepared calldata. Proposal: persist prepared calldata in `executions` keyed by intentId, matching the SaucerSwap reservation pattern.
+- Blocker / owner / next action:
+  - WY: decide notes 5–7 and wire routes.
+  - FY: explicit approval for one user-signed Sepolia swap (suggested cap: 0.001 ETH) once INT-01 yields a real audited decision.
+  - Daily budget enforcement remains deferred by FY.
+- Next task: Sepolia `verifyTransaction` and `prepareUserSwap` wiring once notes 5–7 are agreed.

@@ -311,3 +311,32 @@ To re-run the live quote check:
 - One live user-signed swap, only after FY's explicit approval.
 
 **Concurrent sessions.** Another session committed SaucerSwap work to this same branch and folder at the same time. Check `git log` before every commit, and prefer separate worktrees (AGENTS section 3).
+
+### 2026-12-06 — WEB-03 receipt verifier, live route fixes, quote storage
+
+**New commits:**
+
+| Commit | File | What it does |
+|---|---|---|
+| `b87cfa9` | `uniswap/receipt.ts` | Sepolia receipt verifier: canonical block, at least 2 confirmations, decoded action, net USDC to the recipient of at least minOut |
+| `dee17b8` | `router-actions.ts` | Accepts the v3 route, and shortens the provider's 30-minute deadline to the intent expiry |
+| `96c2f61` | opt-in live test | Prepare plus Sepolia simulation, with no signing |
+| `d7bc8ba` | `quote-store.ts` | Immutable quote store |
+| `011e6cc` | `service.ts` | `getQuote` serves stored Sepolia quotes |
+
+**Two live findings now handled:**
+- The Trading API switches between v4 and v3 routes.
+- `/swap` ignores the requested deadline.
+
+The live simulation passed: the v3 route did not revert in `eth_call` from the funded `0x67F8…2579`, with estimated gas 362565. Nothing was signed.
+
+To re-run the live simulation (the swapper needs Sepolia ETH):
+
+`AURA_LIVE=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/live/uniswap-prepare-simulation.live.test.ts`
+
+**Open, needs WY** (FEEDBACK contract notes 5–7):
+- The session wallet for `prepareUserSwap`.
+- Intent storage.
+- Prepared-calldata persistence for Sepolia `verifyTransaction`.
+
+**Still needs FY:** explicit approval of one user-signed swap, after a real audited decision exists. Daily budget enforcement remains deferred.

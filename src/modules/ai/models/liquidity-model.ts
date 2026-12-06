@@ -138,13 +138,8 @@ export class LiquidityModel {
     // Calculate recommended max trade size (0.5% slippage threshold)
     const recommendedMaxTrade = this.calculateMaxTradeSize(pool.tvl);
 
-    // Add specific warnings
-    if (slippage1k > 1) {
-      warnings.push(`High slippage for small trades (${slippage1k.toFixed(2)}% for $1k)`);
-    }
-    if (slippage10k > 3) {
-      warnings.push(`Very high slippage for $10k trades (${slippage10k.toFixed(2)}%)`);
-    }
+    // TVL-only sensitivity metrics are not executable slippage observations.
+    // Never turn these fixed-size calculations into user-facing trade warnings.
 
     // Calculate confidence based on data quality
     const confidence = this.calculateConfidence(pool);

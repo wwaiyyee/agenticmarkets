@@ -27,20 +27,22 @@ function evaluate(question: Readonly<StressQuestion>, observations: ObservationS
     const m = observations.market, s = observations.security, l = observations.liquidity;
     const fields: Record<string, unknown> = { market: m, history: m?.history, volume: m?.volume24hUsd, security: s ?? observations.hts,
       source: s?.sourceCode, verified: s?.verified, liquidity: l?.tvlUsd, liquidityHistory: l?.tvl7daysAgoUsd,
-      volumeHistory: l?.volumeHistoryUsd, impact: l?.quotePriceImpactBps };
+      volumeHistory: l?.volumeHistoryUsd, impact: observations.quote?.quote.priceImpactBps ?? l?.quotePriceImpactBps };
     const value = fields[question.check!];
     if (value === undefined) return { ...base, status: "FAIL", failureKind: "MISSING_EVIDENCE", reason: `Evidence-presence check failed: ${question.check} was not supplied. This is not an observed financial loss.` };
     return { ...base, status: value === false ? "FAIL" : "PASS", reason: value === false ? "Observed source verification is false." : "Required observation is present and passed origin validation.", sources: Object.values(observations).filter(Boolean).map(v => v.source) };
   }
   const trade = observations.stress;
+  if (question.category === "expiry") {
+    const expiresAt = observations.quote?.quote.expiresAt ?? trade?.quoteExpiresAt;
+    if (!expiresAt) return unknown("A source-bound quote expiry is required.");
+    const deadline = now + question.delaySeconds! * 1000;
+    return { ...base, sources: [observations.quote?.source ?? trade!.source], status: deadline < Date.parse(expiresAt) ? "PASS" : "FAIL",
+      reason: "Quote must remain valid strictly after the hypothetical execution time; this does not model inclusion probability.",
+      assumptions: [`Execution delayed by ${question.delaySeconds} seconds`], metrics: { hypotheticalExecutionAt: new Date(deadline).toISOString(), quoteExpiresAt: expiresAt } };
+  }
   if (!trade) return unknown("Trade valuation, itemized costs, quote deadline and declared budgets are required; no defaults supplied.");
   base.sources = [trade.source];
-  if (question.category === "expiry") {
-    const deadline = now + question.delaySeconds! * 1000;
-    return { ...base, status: deadline < Date.parse(trade.quoteExpiresAt) ? "PASS" : "FAIL",
-      reason: "Quote must remain valid strictly after the hypothetical execution time; this does not model inclusion probability.",
-      assumptions: [`Execution delayed by ${question.delaySeconds} seconds`], metrics: { hypotheticalExecutionAt: new Date(deadline).toISOString(), quoteExpiresAt: trade.quoteExpiresAt } };
-  }
   const principal = BigInt(trade.principalUsdMicros);
   if (question.category === "liquidity") {
     const pool = observations.liquidity;

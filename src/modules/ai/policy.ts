@@ -52,7 +52,7 @@ export function evaluatePolicy(state: InvestigationState, now = Date.now()): Pol
   if (observations?.security?.verified === false) criticalViolations.push("Explorer reports source unverified");
   if (!observations?.security?.sourceCode) missingEvidence.push("Source screening unavailable");
   if (!observations?.liquidity) missingEvidence.push("Pool evidence unavailable");
-  if (observations?.liquidity?.quotePriceImpactBps === undefined) missingEvidence.push("Trade-specific quote impact unavailable");
+  if (observations?.liquidity?.quotePriceImpactBps === undefined && observations?.quote?.quote.priceImpactBps == null) missingEvidence.push("Trade-specific quote impact unavailable");
   if (state.stressResults && !state.stressResults.validation.decisionReady) missingEvidence.push(`Stress validation failed: ${state.stressResults.validation.missingEvidence} required evidence checks failed`);
   const stressBreaches = state.stressResults?.validation.scenarioBreaches ?? 0;
   const stressReasons = stressBreaches ? [`${stressBreaches} measured stress limits failed; favorable assessment withheld`] : [];

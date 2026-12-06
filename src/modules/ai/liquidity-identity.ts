@@ -19,8 +19,8 @@ export async function signAndVerifyLiquidity(
   deps: LiquidityIdentityDependencies,
 ): Promise<SignedReport> {
   const findings = InternalReportSchema.parse(value);
-  const source = state.observations?.liquidity;
-  if (findings.role !== "liquidity" || findings.status !== "AVAILABLE" || !source) {
+  const sources = [state.observations?.liquidity, state.observations?.quote].filter(source => source !== undefined);
+  if (findings.role !== "liquidity" || findings.status === "UNAVAILABLE" || !sources.length) {
     throw new Error("Available source-backed Liquidity findings required");
   }
   if (!deps.parentName) throw new Error("ENS parent is not configured");
@@ -33,10 +33,11 @@ export async function signAndVerifyLiquidity(
     investigationId, reportId: randomUUID(), identitySnapshot: identity, role: "liquidity",
     riskScore: findings.riskScore ?? null,
     // Provider payload validation, not independent assurance that the market is safe.
-    evidence: [{ sourceId: source.source, observedAt: source.observedAt, reference: source.blockRef,
-      payloadDigest: source.payloadDigest, evidenceType: "liquidity-observation", status: "VERIFIED" }],
+    evidence: sources.map(source => ({ sourceId: source.source, observedAt: source.observedAt, reference: source.blockRef,
+      payloadDigest: source.payloadDigest, evidenceType: "liquidity-observation", status: "VERIFIED" })),
     // Bind complete findings, timestamp, method and asset/network context, not only prose.
-    summary: canonicalizeJson({ instrument: { chainId: state.chainId, tokenAddress: state.tokenAddress, tokenSymbol: state.tokenSymbol }, findings }),
+    summary: canonicalizeJson({ instrument: { chainId: state.chainId, tokenAddress: state.tokenAddress, tokenSymbol: state.tokenSymbol }, findings,
+      ...(state.observations?.quote ? { tradeQuote: state.observations.quote.quote } : {}) }),
     criticalFlags: findings.recommendation === "REJECT" ? ["Liquidity specialist recommends rejection"] : [],
     schemaVersion: SCHEMA_VERSION, provenance: "LIVE",
   });

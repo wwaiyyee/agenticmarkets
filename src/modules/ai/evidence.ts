@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { SwapQuoteSchema } from "@/shared/schemas";
+import { canonicalizeJson, sha256Hex } from "@/shared/canonical";
 
 const finitePositive = z.number().finite().positive();
 const nonnegative = z.number().finite().nonnegative();
@@ -61,6 +63,7 @@ export const StressObservationSchema = OriginSchema.extend({
   maxPoolShareBps: z.number().int().min(1).max(10000),
 }).strict();
 export const ObservationSetSchema = z.object({
+  quote: OriginSchema.extend({ quote: SwapQuoteSchema }).strict().optional(),
   hts: OriginSchema.extend({ deleted: z.boolean(), paused: z.boolean(), adminKey: z.boolean(), freezeKey: z.boolean(), wipeKey: z.boolean(), supplyKey: z.boolean() }).strict().optional(),
   market: MarketObservationSchema.optional(),
   security: SecurityObservationSchema.optional(),
@@ -86,6 +89,13 @@ export function validateObservations(raw: unknown, input: { tokenSymbol: string;
   const observations = ObservationSetSchema.parse(raw);
   for (const observation of Object.values(observations)) {
     if (observation) validateOrigin(observation, request, now);
+  }
+  if (observations.quote) {
+    const source = observations.quote, quote = source.quote;
+    if (quote.provenance !== "LIVE" || quote.network !== (request.chainId === 296 ? "hedera-testnet" : "ethereum-sepolia") ||
+        quote.tokenOut.toLowerCase() !== request.tokenAddress.toLowerCase() || quote.createdAt !== source.observedAt ||
+        Date.parse(quote.expiresAt) <= now || BigInt(quote.minOut) > BigInt(quote.expectedOut) ||
+        source.payloadDigest !== sha256Hex(canonicalizeJson(quote))) throw new Error("Quote origin, expiry or digest mismatch");
   }
   const stress = observations.stress;
   if (stress && (stress.tokenOut.toLowerCase() !== request.tokenAddress.toLowerCase() || stress.tokenIn.toLowerCase() === stress.tokenOut.toLowerCase() || Date.parse(stress.quoteExpiresAt) <= now)) {

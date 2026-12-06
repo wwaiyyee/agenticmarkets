@@ -13,7 +13,7 @@ export async function redteamAgentNode(state: InvestigationState): Promise<Parti
     }
   }
   if (state.observations?.market?.volume24hUsd === undefined) issues.push("market: volume confirmation unavailable");
-  if (state.observations?.liquidity?.quotePriceImpactBps === undefined) issues.push("liquidity: trade-specific quote impact unavailable");
+  if (state.observations?.liquidity?.quotePriceImpactBps === undefined && state.observations?.quote?.quote.priceImpactBps == null) issues.push("liquidity: trade-specific quote impact unavailable");
   if (state.observations?.security?.sourceCode === undefined) issues.push("security: source screening unavailable");
   const summary = issues.length ? issues.join("; ") : "Source timestamps and supplied report coverage checked. Differing specialist recommendations are not factual contradictions.";
   return { redteamReport: {

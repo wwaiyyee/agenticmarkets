@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET as getHealth } from "@/app/api/health/route";
 import { ServiceUnavailableError } from "@/lib/errors";
-import { createServiceRegistry } from "@/lib/services";
+import { createServiceRegistry, unconfiguredENSService } from "@/lib/services";
 import {
   fixtureAgentIdentity,
   fixtureAgentReport,
@@ -18,6 +18,15 @@ import {
 
 describe("BASE-01 service factory and health endpoint", () => {
   afterEach(() => vi.unstubAllEnvs());
+  it("constructs the merged ENS adapter for configured reads and preserves dependency overrides", async () => {
+    const env = { ENS_PARENT_NAME: "aura-test.eth", SEPOLIA_RPC_URL: "https://rpc.example.test" };
+    const registry = createServiceRegistry({ env });
+    expect(registry.ens).not.toBe(unconfiguredENSService);
+    expect(registry.readiness.ens).toBe(false); // No signer configured; reads alone are not signing readiness.
+    await expect(registry.ens.resolveAgent("liquidity.other.eth")).rejects.toThrow("outside the configured agent roster");
+    expect(createServiceRegistry({ env, ens: unconfiguredENSService }).ens).toBe(unconfiguredENSService);
+    expect(() => createServiceRegistry({ env: { ...env, ENS_AGENT_KEYS_JSON: "invalid" } })).toThrow("signer configuration is invalid");
+  });
   it("does not expose configuration values in health errors", async () => {
     vi.stubEnv("ENABLE_TESTNET_EXECUTION", "sensitive-value");
     const response = await getHealth();

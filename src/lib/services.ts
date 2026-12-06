@@ -2,6 +2,7 @@ import "server-only";
 import { getIntegrationReadiness, loadServerConfig, type IntegrationReadiness } from "./config";
 import { ServiceUnavailableError } from "./errors";
 import type { AIService, ENSService, Web3Service } from "@/shared/interfaces";
+import { createEnsService } from "@/modules/ens/service";
 
 export type ServiceRegistry = {
   ai: AIService;
@@ -83,7 +84,9 @@ export function createServiceRegistry(overrides: ServiceOverrides = {}): Service
   const config = loadServerConfig(overrides.env);
   return {
     ai: overrides.ai ?? unconfiguredAIService,
-    ens: overrides.ens ?? unconfiguredENSService,
+    ens: overrides.ens ?? (config.ENS_PARENT_NAME && config.SEPOLIA_RPC_URL
+      ? createEnsService({ parentName: config.ENS_PARENT_NAME, rpcUrl: config.SEPOLIA_RPC_URL, agentKeysJson: config.ENS_AGENT_KEYS_JSON })
+      : unconfiguredENSService),
     web3: overrides.web3 ?? unconfiguredWeb3Service,
     readiness: getIntegrationReadiness(config),
   };

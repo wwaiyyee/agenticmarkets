@@ -182,6 +182,22 @@ describe("BASE-01 wallet nonce/signature authentication", () => {
     expect(afterLogoutRes.status).toBe(200);
   });
 
+  it("binds Sepolia challenges to Sepolia and rejects cross-chain nonce use", async () => {
+    const handlers = createAuthHandlers({ store: createMemoryAuthStore(), limiter: { consume: async () => ({ allowed: true, retryAfterSeconds: 60 }) }, env: TEST_ENV });
+    const post = (path: string, body: unknown) => new Request(`${TEST_ORIGIN}/api/auth/${path}`, { method: "POST", headers: { "content-type": "application/json", origin: TEST_ORIGIN }, body: JSON.stringify(body) });
+    const issued = await handlers.handleNonce(post("nonce", { address: account.address, chainId: 11155111 }));
+    expect(issued.status).toBe(200);
+    const { nonce, message } = await issued.json() as { nonce: string; message: string };
+    const signature = await account.signMessage({ message });
+    expect(message).toContain("Chain ID: 11155111");
+    expect((await handlers.handleVerify(post("verify", { address: account.address, chainId: 296, nonce, signature }))).status).toBe(401);
+    const verified = await handlers.handleVerify(post("verify", { address: account.address, chainId: 11155111, nonce, signature }));
+    expect(verified.status).toBe(200);
+    expect(await verified.json()).toMatchObject({ authenticated: true, chainId: 11155111 });
+    const session = await handlers.handleSession(new Request(TEST_ORIGIN, { headers: { cookie: extractSessionCookie(verified) } }));
+    expect(await session.json()).toMatchObject({ authenticated: true, chainId: 11155111 });
+  });
+
   it("rejects wrong origin, wrong chain, wrong signer, expired nonce, and unconfigured auth", async () => {
     let clock = new Date("2026-12-05T10:00:00.000Z");
     const handlers = createAuthHandlers({

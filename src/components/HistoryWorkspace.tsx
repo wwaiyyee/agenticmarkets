@@ -57,7 +57,7 @@ export function HistoryWorkspace() {
         </> : <div className="history-empty">
           <span className="empty-icon"><Icon name="lock" size={28} /></span>
           <h2>Sign in to view your history</h2>
-          <p>{session.walletReady ? "Sign a login message to authenticate this wallet. Signing in does not authorize a trade." : "Connect a wallet on Hedera Testnet first. Private history requires signed login."}</p>
+          <p>{session.walletReady ? "Sign a login message to authenticate this wallet. Signing in does not authorize a trade." : "Connect MetaMask on Hedera Testnet or Sepolia first. Private history requires signed login."}</p>
           {session.checking ? <span role="status">Checking signed session…</span> :
             <button type="button" className="button button-primary" disabled={!session.walletReady || session.pending} onClick={session.signIn}>{session.pending ? "Waiting for sign-in…" : "Sign in with wallet"}</button>}
           {session.error && <p role="alert">{session.error}</p>}

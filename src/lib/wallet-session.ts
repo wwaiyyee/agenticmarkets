@@ -5,12 +5,12 @@ import { useAccount, useAccountEffect, useConfig, useSignMessage } from "wagmi";
 import { getAccount } from "wagmi/actions";
 import { parseSiweMessage, validateSiweMessage } from "viem/siwe";
 import { z } from "zod";
-import { connectionChain } from "./wagmi";
+import { isSupportedWalletChain } from "./wallet-networks";
 import { EvmAddressSchema, UtcIsoTimestampSchema } from "@/shared/schemas";
 
 const SessionSchema = z.discriminatedUnion("authenticated", [
   z.object({ authenticated: z.literal(false) }),
-  z.object({ authenticated: z.literal(true), address: EvmAddressSchema, chainId: z.literal(296), expiresAt: UtcIsoTimestampSchema }),
+  z.object({ authenticated: z.literal(true), address: EvmAddressSchema, chainId: z.union([z.literal(296), z.literal(11155111)]), expiresAt: UtcIsoTimestampSchema }),
 ]);
 const ChallengeSchema = z.object({
   nonce: z.string().regex(/^[a-f0-9]{32}$/),
@@ -38,7 +38,7 @@ export function useWalletSession() {
   const config = useConfig();
   const { signMessageAsync } = useSignMessage();
   const queryClient = useQueryClient();
-  const walletReady = account.isConnected && account.chainId === connectionChain.id;
+  const walletReady = account.isConnected && isSupportedWalletChain(account.chainId);
   const session = useQuery({
     queryKey: ["wallet-session", account.address?.toLowerCase(), account.chainId],
     queryFn: async () => SessionSchema.parse(await authRequest("session")),
@@ -46,33 +46,34 @@ export function useWalletSession() {
     refetchInterval: 30_000,
   });
 
-  function assertCurrentWallet(address: string) {
+  function assertCurrentWallet(address: string, chainId: number) {
     const current = getAccount(config);
-    if (!current.isConnected || current.chainId !== connectionChain.id || current.address?.toLowerCase() !== address.toLowerCase()) {
-      throw new Error("Wallet or network changed. Sign in again with the current wallet on Hedera Testnet.");
+    if (!current.isConnected || current.chainId !== chainId || current.address?.toLowerCase() !== address.toLowerCase()) {
+      throw new Error("Wallet or network changed. Sign in again with the current wallet on the selected testnet.");
     }
   }
 
   const signIn = useMutation({
     mutationFn: async () => {
       const address = account.address;
-      if (!address || !walletReady) throw new Error("Connect a wallet on Hedera Testnet first.");
-      assertCurrentWallet(address);
-      const challenge = ChallengeSchema.parse(await authRequest("nonce", { address, chainId: connectionChain.id }));
+      const chainId = account.chainId;
+      if (!address || !walletReady || !isSupportedWalletChain(chainId)) throw new Error("Connect MetaMask on Hedera Testnet or Sepolia first.");
+      assertCurrentWallet(address, chainId);
+      const challenge = ChallengeSchema.parse(await authRequest("nonce", { address, chainId }));
       const message = parseSiweMessage(challenge.message);
       if (!validateSiweMessage({ message, address, domain: window.location.host, nonce: challenge.nonce }) ||
-        message.uri !== window.location.origin || message.chainId !== connectionChain.id ||
+        message.uri !== window.location.origin || message.chainId !== chainId ||
         message.expirationTime?.toISOString() !== challenge.expiresAt ||
         new Date(challenge.expiresAt).getTime() <= Date.now()) {
         throw new Error("The sign-in challenge does not match this wallet, site or network.");
       }
-      assertCurrentWallet(address);
+      assertCurrentWallet(address, chainId);
       const signature = await signMessageAsync({ message: challenge.message, account: address });
-      assertCurrentWallet(address);
-      const verified = SessionSchema.parse(await authRequest("verify", { address, chainId: connectionChain.id, nonce: challenge.nonce, signature }));
+      assertCurrentWallet(address, chainId);
+      const verified = SessionSchema.parse(await authRequest("verify", { address, chainId, nonce: challenge.nonce, signature }));
       try {
-        assertCurrentWallet(address);
-        if (!verified.authenticated || verified.address.toLowerCase() !== address.toLowerCase()) throw new Error("Session wallet mismatch.");
+        assertCurrentWallet(address, chainId);
+        if (!verified.authenticated || verified.address.toLowerCase() !== address.toLowerCase() || verified.chainId !== chainId) throw new Error("Session wallet mismatch.");
       } catch (error) {
         await authRequest("logout", {});
         throw error;

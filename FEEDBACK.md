@@ -953,3 +953,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: signed login remains Hedera-only in this small connector change; extend chain-bound auth as the next independent behavior. Existing RainbowKit dependency/test transport mocks will be cleaned separately without changing lockfile manually.
 - Contract change: none to shared service interfaces/schemas.
 - Next task: P02 chain-bound login on both supported testnets, then unused connector dependency cleanup.
+
+### 2026-12-06 — Person 1 — BASE-01/F-01 / two-testnet signed login P02
+- Status: IN_REVIEW.
+- Delivered / files: server and client login now allow exactly Hedera Testnet/Sepolia, bind nonce consumption/challenge/session verification to the selected chain, and reject unsupported persisted sessions. Captured account/chain are rechecked before/after signature and after verification; changing chain does not carry an authenticated private view. Updated affected UI guidance and README.
+- Tests run and results: PASS 17 focused auth/session/trade-workspace tests; strict typecheck/full lint PASS. Tests include a real test-key Sepolia signature, cross-chain nonce rejection, Sepolia client login and chain-change-during-signature rejection. Live wallet/Mongo login/browser acceptance NOT RUN; test fixtures do not establish it.
+- Evidence / PR / sanitized references: local regression output only; no live signature, transaction or provider mutation.
+- Blocker / owner / next action: live browser acceptance still required. Execution retains its separate intent/proof/chain gates.
+- Contract change: none to shared service schemas/interfaces; login request chainId was already numeric, now validates the two required testnets.
+- Next task: remove unused RainbowKit dependency/test SDK transports and run full clean verification.

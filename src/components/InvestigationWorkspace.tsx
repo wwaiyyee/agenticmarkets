@@ -39,7 +39,7 @@ function TradeForm() {
       <label>Supported pair<select disabled={pending} value={network} onChange={event => { setNetwork(event.target.value); setAmount(""); setId(null); setError(null); reservation.current = null; }}><option value="hedera-testnet">Hedera Testnet · HBAR → SAUCE</option><option value="ethereum-sepolia">Ethereum Sepolia · ETH → USDC</option></select></label>
       <label>Amount ({hedera ? "HBAR" : "ETH"})<input disabled={pending} inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} /></label>
       <label>Maximum slippage (%)<input disabled={pending} inputMode="decimal" value={slippage} onChange={event => setSlippage(event.target.value)} /></label></div>
-      <p>Destination: {hedera ? "SAUCE · 0.0.1183558" : "USDC · 0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"}. Login remains on Hedera Testnet; selecting a quote network does not switch your wallet or authorize execution.</p>
+      <p>Destination: {hedera ? "SAUCE · 0.0.1183558" : "USDC · 0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"}. Login is bound to your connected testnet; selecting a quote network does not switch your wallet or authorize execution.</p>
       <button type="submit" className="button button-primary" disabled={pending || result.data?.status === "RUNNING"}>{pending ? "Collecting quote, agent findings and ENS proof…" : "Analyze supported swap"}</button></form>
     {pending && <div role="status"><label htmlFor="analysis-progress">Collecting evidence and running validation…</label><progress id="analysis-progress" aria-label="Analysis in progress" /><p>Check counts appear when the backend returns its result.</p></div>}
     {error && <p role="alert">{error}</p>}{id && <p><Link href={`/investigations/${id}`}>Open saved investigation</Link></p>}</section>
@@ -48,5 +48,5 @@ function TradeForm() {
 export function InvestigationWorkspace() {
   const session = useWalletSession();
   if (session.authenticated && session.address) return <TradeForm key={session.address.toLowerCase()} />;
-  return <section className="panel demo-detail"><h2>Sign in to investigate</h2><p>Connect MetaMask on Hedera Testnet using the header, then sign a login message. Both supported quote networks use this private session.</p><button type="button" className="button button-primary" disabled={!session.walletReady || session.pending || session.checking} onClick={session.signIn}>{session.pending ? "Waiting for signature…" : session.checking ? "Checking session…" : "Sign in with wallet"}</button>{session.error && <p role="alert">{session.error}</p>}</section>;
+  return <section className="panel demo-detail"><h2>Sign in to investigate</h2><p>Connect MetaMask on Hedera Testnet or Sepolia using the header, then sign a login message. Both supported quote networks use this private session.</p><button type="button" className="button button-primary" disabled={!session.walletReady || session.pending || session.checking} onClick={session.signIn}>{session.pending ? "Waiting for signature…" : session.checking ? "Checking session…" : "Sign in with wallet"}</button>{session.error && <p role="alert">{session.error}</p>}</section>;
 }

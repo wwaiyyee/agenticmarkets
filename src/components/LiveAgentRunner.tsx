@@ -34,7 +34,7 @@ export function LiveAgentRunner() {
       <button type="submit" className="button button-primary" disabled={!session.authenticated || pending}>{pending ? "Running agents and verifying Liquidity…" : "Investigate + verify Liquidity identity"}</button>
     </form>
     {session.error && <p role="alert">{session.error}</p>}{error && <p role="alert">{error}</p>}
-    {!session.walletReady && <p>Connect your wallet on Hedera Testnet in the header, then sign in. The investigation network is selected separately.</p>}
+    {!session.walletReady && <p>Connect MetaMask on Hedera Testnet or Sepolia in the header, then sign in. The investigation network is selected separately.</p>}
     {result && <AnalysisResults result={result} />}
   </section>;
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { isSupportedWalletChain } from "./wallet-networks";
 import { createHmac, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -203,9 +204,9 @@ export function createAuthHandlers(deps: AuthDependencies = {}) {
         if (!parsed.success) {
           return authJson({ error: "Invalid nonce request." }, { status: 400 });
         }
-        if (parsed.data.chainId !== LOGIN_CHAIN_ID) {
+        if (!isSupportedWalletChain(parsed.data.chainId)) {
           return authJson(
-            { error: `Wallet login requires Hedera Testnet (chainId ${LOGIN_CHAIN_ID}).` },
+            { error: "Wallet login requires Hedera Testnet or Ethereum Sepolia." },
             { status: 400 },
           );
         }
@@ -262,9 +263,9 @@ export function createAuthHandlers(deps: AuthDependencies = {}) {
         if (!parsed.success) {
           return authJson({ error: "Invalid verification payload." }, { status: 400 });
         }
-        if (parsed.data.chainId !== LOGIN_CHAIN_ID) {
+        if (!isSupportedWalletChain(parsed.data.chainId)) {
           return authJson(
-            { error: `Wallet login requires Hedera Testnet (chainId ${LOGIN_CHAIN_ID}).` },
+            { error: "Wallet login requires Hedera Testnet or Ethereum Sepolia." },
             { status: 400 },
           );
         }
@@ -387,7 +388,7 @@ export function createAuthHandlers(deps: AuthDependencies = {}) {
       const token = extractSessionTokenFromRequest(request);
       if (!token) return null;
       const session = await store.findActiveSession(hashSessionToken(token, secret), getNow());
-      if (!session) return null;
+      if (!session || !isSupportedWalletChain(session.chainId)) return null;
       return {
         address: getAddress(session.address),
         chainId: session.chainId,
@@ -418,7 +419,7 @@ export async function getAuthenticatedSession(): Promise<{ address: string; chai
   const token = cookieStore.get(SESSION_COOKIE_NAME)?.value;
   if (!token) return null;
   const session = await mongoAuthStore.findActiveSession(hashSessionToken(token, secret), new Date());
-  if (!session) return null;
+  if (!session || !isSupportedWalletChain(session.chainId)) return null;
   return {
     address: getAddress(session.address),
     chainId: session.chainId,

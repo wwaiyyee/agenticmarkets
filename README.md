@@ -29,7 +29,7 @@ Click **Connect Wallet** in the top-right header to connect the MetaMask browser
 
 The stack uses wagmi 2.19.5, viem 2.39.0 and `@tanstack/react-query`. `src/lib/wagmi.ts` configures only `injected({ target: "metaMask" })` with provider discovery disabled, and permits Hedera Testnet (296) and Sepolia (11155111). Public browser RPC overrides must use public endpoints; server credentials remain private. Tests exercise the real connector against a test-only EIP-1193 provider. Genuine browser wallet acceptance remains pending.
 
-Signed login currently requires Hedera Testnet; support for chain-bound Sepolia login is tracked separately in the completion checklist. A network switch invalidates the current private view rather than authorizing execution.
+Signed login accepts Hedera Testnet and Sepolia. Each nonce, signature and session is bound to the selected chain; changing account or chain while signing rejects verification. A network switch hides the current private view until the new wallet/chain session matches. Login does not authorize execution.
 
 ## Frontend workspace
 

@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => ({
   signMessageAsync: vi.fn(),
   disconnect: (() => undefined) as () => void,
 }));
-vi.mock("@/lib/wagmi", () => ({ connectionChain: { id: 296 } }));
 vi.mock("wagmi", () => ({
   useAccount: () => mocks.account, useConfig: () => ({}),
   useSignMessage: () => ({ signMessageAsync: mocks.signMessageAsync }),
@@ -21,7 +20,7 @@ let signedIn = false;
 let challengeDomain: string;
 let historyMode: "unavailable" | "empty" | "page";
 const clients: QueryClient[] = [];
-const session = () => ({ authenticated: true, address: mocks.account.address, chainId: 296, expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
+const session = () => ({ authenticated: true, address: mocks.account.address, chainId: mocks.account.chainId, expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
 
 function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -46,7 +45,7 @@ beforeEach(() => {
       const nonce = "a".repeat(32);
       return Response.json({ nonce, expiresAt: expiresAt.toISOString(), message: buildLoginMessage({
         domain: challengeDomain, address: mocks.account.address, uri: window.location.origin,
-        chainId: 296, nonce, issuedAt, expiresAt,
+        chainId: mocks.account.chainId, nonce, issuedAt, expiresAt,
       }) });
     }
     if (path.endsWith("/verify")) { signedIn = true; return Response.json(session()); }
@@ -75,6 +74,26 @@ describe("signed wallet session UI", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(await screen.findByRole("button", { name: "Sign in with wallet" })).toBeTruthy();
     expect(signedIn).toBe(false);
+  });
+
+  it("signs in on Sepolia and rejects a chain change while signing", async () => {
+    mocks.account.chainId = 11155111;
+    const view = mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Sign in with wallet" }));
+    await screen.findByRole("button", { name: "Sign out" });
+    expect(mocks.signMessageAsync.mock.calls[0][0].message).toContain("Chain ID: 11155111");
+    view.unmount();
+    signedIn = false;
+    let complete: (signature: string) => void = () => undefined;
+    mocks.signMessageAsync.mockImplementation(() => new Promise<string>(resolve => { complete = resolve; }));
+    mount();
+    fireEvent.click(await screen.findByRole("button", { name: "Sign in with wallet" }));
+    await waitFor(() => expect(mocks.signMessageAsync).toHaveBeenCalledTimes(2));
+    mocks.account.chainId = 296;
+    vi.mocked(fetch).mockClear();
+    await act(async () => complete("0x1234"));
+    expect((await screen.findByRole("alert")).textContent).toContain("Wallet or network changed");
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith("/verify"))).toBe(false);
   });
 
   it("shows unavailable auth and rejected signatures without an authenticated state", async () => {

@@ -980,3 +980,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: R07 team baseline resolution; E04 owner-reviewed original forecast signing/verification; Q01/F-05 source and sampling acceptance; A02/A03 commitment-to-schedule recovery and trigger; D03/D04 approved-intent storage/session-context contract; guarded app swaps, browser wallet acceptance and deployment remain pending. Unconfigured evaluation records BLOCKED without fabricating a terminal prediction result. Existing unrelated staged/untracked status drafts remain untouched and excluded from commits.
 - Contract change: none to shared service interfaces/schemas; no ENS/Web3 owner internals rewritten. No live HCS transaction, swap, permission mutation, paid model call or deployment performed.
 - Next task: concrete E04/F-05 integration contracts/evidence, then signed forecast commitment and independent due scheduling. Continue independent P1 work within the checklist; owner gates cannot be bypassed.
+
+### 2026-12-06 — Person 1 — AI-01/AI-05/UI-01 end-to-end workflow progress
+- Status: IN_REVIEW. User prioritizes submit -> agents work -> review outputs -> explicit approval on one simple page. This directs P1 integration work; real-only execution and frozen-file protections remain in force.
+- Delivered / files: real LangGraph stage transitions, parallel-specialist join ordering, provider/discovery/quote progress, atomic per-stage MongoDB updates and owner-only status projection. Durable worker and inline test harness use the same reporter; no simulated percentages or timed fake stage transitions. Analysis completion persists WAITING for user review.
+- Tests run and results: PASS 23 focused graph/persistence tests, strict typecheck and full lint; diff whitespace PASS. Live browser/Workflow acceptance NOT RUN for this change.
+- Evidence / PR / sanitized references: event-order regression proves specialist completion precedes Red-team and all six stage transitions precede final policy.
+- Blocker / owner / next action: no prerequisite stops this P1 slice; user approval/continuation and the single-page view follow as separate atomic changes. No on-chain or paid model call performed.
+- Contract change: none to shared service interfaces/schemas; additive private progress/status fields.
+- Next task: immutable owner-bound approve/decline action and simple persisted workflow UI.

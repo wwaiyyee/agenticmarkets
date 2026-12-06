@@ -16,7 +16,7 @@ export async function performTradeAnalysis(investigationId: string): Promise<voi
     const store = createTradeAnalysisStore(collection);
     if (Date.parse(record.leaseExpiresAt) <= Date.now()) { await store.fail(investigationId, record.userAddress); return; }
     try {
-      const result = await analyzeStoredTrade(record);
+      const result = await analyzeStoredTrade(record, { onProgress: (stage, value) => store.progress!(investigationId, record.userAddress, stage, value) });
       await store.complete(investigationId, record.userAddress, result);
     } catch {
       await store.fail(investigationId, record.userAddress);

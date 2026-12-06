@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { AnalysisResultSchema } from "./analysis-result-schema";
 import { AgentIdentitySchema, NetworkSchema, SwapQuoteSchema, TradeRequestSchema } from "@/shared/schemas";
+import { InvestigationProgressSchema } from "./investigation-progress";
 
 // Native-input, read-only request. Ownership, IDs, quotes and authorization are server-owned.
 export const TradeAnalysisInputSchema = z.object({
@@ -31,6 +32,7 @@ export const StoredTradeResultSchema = z.object({ analysis: AnalysisResultSchema
 export const TradeAnalysisStatusSchema = z.object({
   investigationId: z.string().regex(/^[a-f0-9]{64}$/), status: z.enum(["RUNNING", "COMPLETED", "ERROR"]),
   result: StoredTradeResultSchema.optional(), error: z.string().optional(),
+  progress: InvestigationProgressSchema.optional(),
 });
 export type StoredTradeResult = z.infer<typeof StoredTradeResultSchema>;
 export type TradeAnalysisMeta = z.infer<typeof TradeAnalysisMetaSchema>;

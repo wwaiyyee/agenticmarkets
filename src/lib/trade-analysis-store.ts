@@ -4,11 +4,13 @@ import { z } from "zod";
 import { InvestigationSummarySchema } from "./history-schema";
 import { StoredTradeResultSchema, TradeAnalysisInputSchema, type StoredTradeResult } from "./trade-analysis-schema";
 import { TradeRequestSchema } from "@/shared/schemas";
+import { FlowStageSchema, InvestigationProgressSchema, StageProgressSchema, type ProgressReporter } from "./investigation-progress";
 
 export const TradeAnalysisRecordSchema = InvestigationSummarySchema.extend({
   kind: z.literal("READ_ONLY_TRADE_ANALYSIS_V1"), inputHash: z.string().regex(/^[a-f0-9]{64}$/),
   userAddress: z.string().regex(/^0x[0-9a-f]{40}$/), request: TradeRequestSchema, input: TradeAnalysisInputSchema,
   leaseExpiresAt: z.string().datetime(), result: StoredTradeResultSchema.optional(), error: z.string().optional(),
+  progress: InvestigationProgressSchema.optional(),
 });
 export type TradeAnalysisRecord = z.infer<typeof TradeAnalysisRecordSchema>;
 export interface TradeAnalysisStore {
@@ -16,6 +18,7 @@ export interface TradeAnalysisStore {
   get(id: string, owner: string): Promise<TradeAnalysisRecord | null>;
   complete(id: string, owner: string, result: StoredTradeResult): Promise<void>;
   fail(id: string, owner: string): Promise<void>;
+  progress?(id: string, owner: string, ...event: Parameters<ProgressReporter>): Promise<void>;
 }
 
 /** Uses the existing unique investigationId and owner/history indexes; no transaction signing. */
@@ -37,6 +40,12 @@ export function createTradeAnalysisStore(collection: Collection<Document>, clock
   }
   return {
     get,
+    async progress(id, owner, stageValue, progressValue) {
+      const stage = FlowStageSchema.parse(stageValue), progress = StageProgressSchema.parse(progressValue);
+      const saved = await collection.updateOne({ kind, investigationId: id, userAddress: owner.toLowerCase(), investigationState: "INVESTIGATING" },
+        { $set: { [`progress.${stage}`]: progress } }, { writeConcern });
+      if (saved.acknowledged === false || saved.matchedCount === 0) throw new Error("Investigation progress could not be stored");
+    },
     async claim(value) {
       const record = TradeAnalysisRecordSchema.parse(value);
       try {
@@ -56,7 +65,8 @@ export function createTradeAnalysisStore(collection: Collection<Document>, clock
       const validated = StoredTradeResultSchema.parse(JSON.parse(JSON.stringify(StoredTradeResultSchema.parse(result))));
       if (validated.trade.investigationId !== id || validated.trade.request.investigationId !== id || validated.trade.request.userAddress.toLowerCase() !== owner.toLowerCase()) throw new Error("Analysis result binding mismatch");
       const saved = await collection.updateOne({ kind, investigationId: id, userAddress: owner.toLowerCase(), investigationState: "INVESTIGATING" },
-        { $set: { investigationState: "COMPLETED", result: validated } }, { writeConcern });
+        { $set: { investigationState: "COMPLETED", result: validated,
+          "progress.review": { status: "WAITING", updatedAt: new Date(clock()).toISOString(), detail: "Read the six reports and policy decision, then approve or decline this result." } } }, { writeConcern });
       if (saved.modifiedCount !== 1) throw new Error("Analysis completion was not stored");
     },
     async fail(id, owner) {

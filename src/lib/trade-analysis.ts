@@ -15,6 +15,7 @@ import { bounded, runInvestigation } from "@/modules/ai/agents/investigation-gra
 import { loadLiveObservations } from "@/modules/ai/live-observations";
 import { bindTradeQuote } from "@/modules/ai/trade-quote";
 import { validateObservations } from "@/modules/ai/evidence";
+import type { ProgressReporter } from "./investigation-progress";
 
 type Deps = {
   origin?: () => string | undefined;
@@ -27,6 +28,7 @@ type Deps = {
   run?: typeof runInvestigation;
   now?: () => number;
   dispatch?: (investigationId: string) => Promise<void>;
+  onProgress?: ProgressReporter;
 };
 const reasons = {
   UNSUPPORTED: "The current Web3 adapter does not support this exact pair. Your requested destination and amount were kept unchanged.",
@@ -43,7 +45,7 @@ function quoteFailure(error: unknown): Extract<TradeAnalysisMeta["quoteResult"],
 function project(record: TradeAnalysisRecord) {
   return TradeAnalysisStatusSchema.parse({ investigationId: record.investigationId,
     status: record.investigationState === "COMPLETED" ? "COMPLETED" : record.investigationState === "ERROR" ? "ERROR" : "RUNNING",
-    ...(record.result ? { result: record.result } : {}), ...(record.error ? { error: record.error } : {}) });
+    ...(record.result ? { result: record.result } : {}), ...(record.error ? { error: record.error } : {}), ...(record.progress ? { progress: record.progress } : {}) });
 }
 
 /** Internal read-only worker. Its caller owns session authorization and durable request reservation. */
@@ -58,23 +60,32 @@ export async function analyzeStoredTrade(record: TradeAnalysisRecord, deps: Deps
   }
   const services = (deps.services ?? createServiceRegistry)();
   const config = (deps.config ?? loadServerConfig)();
+  const progress: ProgressReporter = async (stage, value) => { await deps.onProgress?.(stage, value); };
+  const report = (stage: Parameters<ProgressReporter>[0], status: Parameters<ProgressReporter>[1]["status"], detail: string) => progress(stage, { status, detail, updatedAt: new Date(now()).toISOString() });
+  await report("discovery", "RUNNING", "Resolving configured ENS agent identities.");
   const roster = await bounded(() => services.ens.discoverAgents(), 10000).catch(() => []);
+  await report("discovery", roster.length === 6 ? "SUCCEEDED" : "PARTIAL", `${roster.length} of 6 configured identities resolved.`);
   const actor = input.network === "hedera-testnet" ? config.HEDERA_AGENT_ACCOUNT_ID : owner;
   let quoteResult: TradeAnalysisMeta["quoteResult"];
+  await report("quote", "RUNNING", "Fetching and binding the provider quote to your exact trade terms.");
   try {
     const quote = await bounded(() => services.web3.getQuote(request), 20000);
     try { bindTradeQuote(quote, request, actor ?? "", now()); }
     catch { throw Object.assign(new Error("Invalid quote binding"), { code: "INVALID_QUOTE" }); }
     quoteResult = { status: "AVAILABLE", quote };
   } catch (error) { quoteResult = quoteFailure(error); }
+  await report("quote", quoteResult.status === "AVAILABLE" ? "SUCCEEDED" : "FAILED", quoteResult.status === "AVAILABLE" ? "Provider quote stored and bound to this investigation." : quoteResult.reason);
   const chainId = input.network === "hedera-testnet" ? 296 : 11155111;
   const analysis = await (deps.run ?? runInvestigation)(input.tokenSymbol, input.tokenOut, chainId, {
     investigationId: id,
     now,
+    onProgress: progress,
     liquidityIdentity: { service: services.ens, parentName: config.ENS_PARENT_NAME },
     loadObservations: async (query, signal) => {
       let facts = {};
+      await report("sources", "RUNNING", "Reading network-bound market, security and liquidity providers.");
       try { facts = validateObservations(await (deps.loadObservations ?? loadLiveObservations)(query, signal), query, now()); } catch { /* A provider outage cannot erase a valid independent quote. */ }
+      await report("sources", Object.keys(facts).length ? "SUCCEEDED" : "PARTIAL", `${Object.keys(facts).length} validated provider observations collected. Missing facts remain unknown.`);
       if (quoteResult.status === "AVAILABLE") {
         try { return { ...facts, quote: bindTradeQuote(quoteResult.quote, request, actor ?? "", now()) }; }
         catch { quoteResult = { status: "UNAVAILABLE", code: "INVALID_QUOTE", reason: reasons.INVALID_QUOTE }; }
@@ -149,7 +160,10 @@ export function createTradeAnalysisHandlers(deps: Deps = {}) {
           }
         }
         claimed = true;
-        const result = await analyzeStoredTrade(reservation.record, deps);
+        const result = await analyzeStoredTrade(reservation.record, { ...deps, onProgress: async (stage, value) => {
+          await store!.progress?.(id!, owner!, stage, value);
+          await deps.onProgress?.(stage, value);
+        } });
         await store.complete(id, owner, result);
         return respond({ investigationId: id, status: "COMPLETED", result });
       } catch (error) {

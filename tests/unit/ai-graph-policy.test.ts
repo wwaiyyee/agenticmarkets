@@ -20,6 +20,20 @@ function completeState(risk: number): InvestigationState {
 }
 
 describe("parallel graph and analysis policy", () => {
+  it("emits real stage transitions before downstream agents and finishes policy", async () => {
+    const events: { stage: string; status: string }[] = [];
+    await runInvestigation("TEST", "0.0.123", 296, {
+      now: () => now, loadObservations: async () => observations,
+      onProgress: async (stage, progress) => { events.push({ stage, status: progress.status }); },
+    });
+    for (const role of roles) {
+      expect(events.filter(event => event.stage === role)).toHaveLength(2);
+      expect(events.find(event => event.stage === role)?.status).toBe("RUNNING");
+    }
+    const redteamStart = events.findIndex(event => event.stage === "redteam");
+    for (const role of ["market", "security", "liquidity"]) expect(events.findIndex(event => event.stage === role && event.status !== "RUNNING")).toBeLessThan(redteamStart);
+    expect(events.at(-1)).toEqual({ stage: "policy", status: "SUCCEEDED" });
+  });
   it("screens native HTS controls without demanding EVM source, while retaining unknown authority risk", async () => {
     const state = completeState(10);
     state.observations = { market: observations.market, liquidity: observations.liquidity,

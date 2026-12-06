@@ -13,6 +13,7 @@ import { decisionAgentNode } from "./decision-agent";
 import { AnalysisRequestSchema, validateObservations, type AnalysisRequest } from "../evidence";
 import { InternalReportSchema, unavailable } from "./report";
 import { evaluatePolicy, type PolicyDecision } from "../policy";
+import type { ProgressReporter } from "@/lib/investigation-progress";
 
 type Role = AgentReport["role"];
 type Node = (state: InvestigationState, signal: AbortSignal) => Promise<Partial<InvestigationState>>;
@@ -27,6 +28,7 @@ export interface InvestigationDependencies {
   now?: () => number;
   /** Opaque server-owned ID binds report signatures to the persisted trade request. */
   investigationId?: string;
+  onProgress?: ProgressReporter;
 }
 export interface InvestigationResult extends InvestigationState { policy: PolicyDecision; completedStages: string[] }
 
@@ -103,10 +105,24 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
         errors: [`${role}: analysis unavailable`], completedStages: [role] };
     }
   };
+  const tracked = (role: Role) => async (graph: typeof GraphState.State) => {
+    const updatedAt = () => new Date((deps.now ?? Date.now)()).toISOString();
+    await deps.onProgress?.(role, { status: "RUNNING", updatedAt: updatedAt(), detail: `${role} agent is processing source evidence.` });
+    const result = await node(role)(graph);
+    const updates: Partial<InvestigationState> = result.updates;
+    const report = InternalReportSchema.parse(updates[`${role}Report`]);
+    await deps.onProgress?.(role, { status: report.status === "AVAILABLE" ? "SUCCEEDED" : report.status === "PARTIAL" ? "PARTIAL" : "FAILED", updatedAt: updatedAt(),
+      detail: report.status === "AVAILABLE" ? `${role} report saved for downstream review.` : `${role} agent completed with ${report.status.toLowerCase()} evidence; its limitations remain in the report.` });
+    return result;
+  };
   return new StateGraph(GraphState)
-    .addNode("market", node("market")).addNode("security", node("security")).addNode("liquidity", node("liquidity"))
-    .addNode("redteam", node("redteam")).addNode("simulation", node("simulation")).addNode("decision", node("decision"))
-    .addNode("evaluate_policy", graph => ({ policy: evaluatePolicy({ ...graph.input, ...graph.updates, errors: graph.errors }, (deps.now ?? Date.now)()), completedStages: ["policy"] }))
+    .addNode("market", tracked("market")).addNode("security", tracked("security")).addNode("liquidity", tracked("liquidity"))
+    .addNode("redteam", tracked("redteam")).addNode("simulation", tracked("simulation")).addNode("decision", tracked("decision"))
+    .addNode("evaluate_policy", async graph => {
+      const policy = evaluatePolicy({ ...graph.input, ...graph.updates, errors: graph.errors }, (deps.now ?? Date.now)());
+      await deps.onProgress?.("policy", { status: "SUCCEEDED", updatedAt: policy.timestamp, detail: `Policy evaluated: ${policy.analysisRecommendation}.` });
+      return { policy, completedStages: ["policy"] };
+    })
     .addEdge(START, "market").addEdge(START, "security").addEdge(START, "liquidity")
     .addEdge(["market", "security", "liquidity"], "redteam")
     .addEdge("redteam", "simulation").addEdge("simulation", "decision").addEdge("decision", "evaluate_policy").addEdge("evaluate_policy", END)

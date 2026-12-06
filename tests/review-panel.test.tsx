@@ -5,6 +5,7 @@ import { ReviewPanel, continuationInProgress } from "@/components/ReviewPanel";
 import type { TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
 
 vi.mock("wagmi", () => ({ useAccount: () => ({}), useSwitchChain: () => ({}), useSendTransaction: () => ({}) }));
+vi.mock("@/lib/fee-payment", () => ({ useFeeSchedule: () => ({ enabled: false }), payFee: vi.fn(), swapFee: () => 1n, walletErrorMessage: String }));
 
 type State = z.infer<typeof TradeAnalysisStatusSchema>;
 const id = "a".repeat(64), digest = "b".repeat(64);

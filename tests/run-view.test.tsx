@@ -5,6 +5,9 @@ import { AgentFlow } from "@/components/AgentFlow";
 import { ReviewPanel } from "@/components/ReviewPanel";
 import { RunStatusWidget } from "@/components/RunStatusWidget";
 vi.mock("@/components/SignPreparedSwap", () => ({ SignPreparedSwap: () => null }));
+vi.mock("@/lib/fee-payment", async importOriginal => ({ ...await importOriginal<typeof import("@/lib/fee-payment")>(), useFeeSchedule: vi.fn(() => ({ enabled: false })), payFee: vi.fn() }));
+vi.mock("@/lib/wagmi", () => ({ wagmiConfig: {} }));
+import { payFee, useFeeSchedule } from "@/lib/fee-payment";
 import { deriveComparison, deriveEconomics, deriveRunView, formatAmount, hashscanTx, humanize, keyPoints, needsFreshRun, summarize } from "@/lib/run-view";
 import type { TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
 
@@ -203,4 +206,28 @@ it("compares AURA's delivered amount with the direct-swap quote, even when it is
   expect(deriveComparison(confirmed("54000000"))?.aboveMinimum).toBe(false);
   expect(deriveComparison(confirmed("54936826", false))).toBeUndefined();
   expect(deriveComparison(completed())).toBeUndefined();
+});
+
+it("pays the 0.3% swap fee from the wallet before approving, reuses it on retry, and refuses near expiry", async () => {
+  const schedule = { enabled: true as const, chainId: 296 as const, recipientAccountId: "0.0.11755482", recipientEvm: "0x0000000000000000000000000000000000b35fda", analysisFeeTinybars: "100000000", swapFeeBps: 30 };
+  vi.mocked(useFeeSchedule).mockReturnValue(schedule);
+  vi.mocked(payFee).mockResolvedValue(`0x${"cd".repeat(32)}`);
+  const fetchMock = vi.fn(async () => new Response(JSON.stringify({ error: "The fee payment was not found on Hedera Testnet yet." }), { status: 402 }));
+  vi.stubGlobal("fetch", fetchMock);
+  const state = withDeadline(new Date(Date.now() + 95_000).toISOString());
+  (state.result!.trade.request as Record<string, unknown>).network = "hedera-testnet";
+  const view = render(<RunStatusWidget state={state} />);
+  expect(screen.getByText(/pay AURA's 0.3% swap fee \(0.003 HBAR\)/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Pay fee & approve swap" }));
+  await screen.findByText(/Approve again to reuse the same payment/);
+  expect(payFee).toHaveBeenCalledWith(schedule, 300_000n);
+  expect(JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toMatchObject({ decision: "APPROVE", authorizeAudit: true, authorizeExecution: true, feeTx: `0x${"cd".repeat(32)}` });
+  fireEvent.click(screen.getByRole("button", { name: "Pay fee & approve swap" }));
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  expect(payFee).toHaveBeenCalledOnce();
+  view.unmount(); vi.mocked(payFee).mockClear();
+  render(<RunStatusWidget state={withDeadline(new Date(Date.now() + 10_000).toISOString(), { result: { ...state.result! } } as Partial<State>)} />);
+  fireEvent.click(screen.getByRole("button", { name: "Pay fee & approve swap" }));
+  await screen.findByText(/expires in under 20 seconds/);
+  expect(payFee).not.toHaveBeenCalled();
 });

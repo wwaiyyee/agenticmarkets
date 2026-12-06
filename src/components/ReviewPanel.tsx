@@ -1,8 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { z } from "zod";
 import type { TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
-import { countdown, hashscanTx, quoteDeadline } from "@/lib/run-view";
+import { countdown, formatAmount, hashscanTx, quoteDeadline } from "@/lib/run-view";
+import { payFee, swapFee, useFeeSchedule, walletErrorMessage } from "@/lib/fee-payment";
 import { SignPreparedSwap } from "./SignPreparedSwap";
 
 type State = z.infer<typeof TradeAnalysisStatusSchema>;
@@ -48,6 +49,9 @@ export function ReviewPanel({ state, onChanged, compact = false, now = Date.now(
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const fees = useFeeSchedule();
+  // At most one swap-fee payment per result: a retry after a failed save reuses it.
+  const paidFee = useRef<`0x${string}` | null>(null);
   if (state.status !== "COMPLETED" || !state.result || !state.resultDigest) return null;
 
   if (state.review && compact) {
@@ -67,13 +71,14 @@ export function ReviewPanel({ state, onChanged, compact = false, now = Date.now(
     </section>;
   }
 
-  async function submit(decision: Decision, consent = { audit: authorizeAudit, execution: authorizeExecution }) {
+  async function submit(decision: Decision, consent = { audit: authorizeAudit, execution: authorizeExecution }, feeTx?: string) {
     setPending(true); setError(null); setMessage(null);
     try {
       const response = await fetch(`/api/investigations/${state.investigationId}/review`, {
         method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resultDigest: state.resultDigest, decision, authorizeAudit: consent.audit, authorizeExecution: decision === "APPROVE" && consent.execution }),
+        body: JSON.stringify({ resultDigest: state.resultDigest, decision, authorizeAudit: consent.audit, authorizeExecution: decision === "APPROVE" && consent.execution, ...(feeTx ? { feeTx } : {}) }),
       });
+      if (response.status === 402) throw new Error(`${(await response.json().catch(() => ({})) as { error?: string }).error ?? "The swap fee could not be verified."} Approve again to reuse the same payment.`);
       if (response.status === 202) {
         const body = await response.json().catch(() => ({})) as { queued?: boolean };
         setMessage(body.queued === false ? "Review saved, but the workflow could not be queued yet. Submitting the same review again retries it." : "Review saved. The approval workflow is running.");
@@ -90,10 +95,26 @@ export function ReviewPanel({ state, onChanged, compact = false, now = Date.now(
   const deadline = quoteDeadline(state), left = deadline === undefined ? undefined : deadline - now;
   // An expired quote can never pass the server's checks, so do not offer an approval that would only be skipped.
   if (compact && left !== undefined && left <= 0) return null;
+  const request = state.result.trade?.request;
+  const fee = fees.enabled && request?.network === "hedera-testnet" ? swapFee(request.amountIn, fees.swapFeeBps) : null;
+  async function approveAndSwap() {
+    let feeTx: string | undefined;
+    if (fees.enabled && fee !== null) {
+      // Do not take a fee for a quote the server will refuse as expired.
+      if (left !== undefined && left < 20_000) { setError("The quote expires in under 20 seconds. Run again for a fresh quote before paying."); return; }
+      setPending(true); setError(null); setMessage(`Confirm the ${formatAmount(fee.toString(), "HBAR", 8)} swap fee in your wallet…`);
+      try { feeTx = paidFee.current ?? await payFee(fees, fee); paidFee.current = feeTx as `0x${string}`; }
+      catch (cause) { setPending(false); setMessage(null); setError(walletErrorMessage(cause)); return; }
+      setMessage("Verifying your payment on Hedera…");
+    }
+    await submit("APPROVE", { audit: true, execution: true }, feeTx);
+  }
   if (compact) return <form className="review-compact review-form" aria-label="Owner review" onSubmit={event => event.preventDefault()}>
-    <p className="review-consent">Approving records the final decision on Hedera Consensus Service (a small testnet fee) and runs the guarded swap for exactly these terms, only if every safety check passes. AURA adds no fee to the swap.</p>
+    {fee !== null && fees.enabled
+      ? <p className="review-consent">Approving asks your wallet to pay AURA&apos;s {fees.swapFeeBps / 100}% swap fee ({formatAmount(fee.toString(), "HBAR", 8)}), then records the final decision on Hedera Consensus Service and runs the guarded swap for exactly these terms, only if every safety check passes. On testnet the fee is not refunded if a later check stops the swap.</p>
+      : <p className="review-consent">Approving records the final decision on Hedera Consensus Service (a small testnet fee) and runs the guarded swap for exactly these terms, only if every safety check passes. AURA adds no fee to the swap.</p>}
     <div className="review-actions">
-      <button type="button" className="button button-primary" disabled={pending} onClick={() => void submit("APPROVE", { audit: true, execution: true })}>{pending ? "Saving…" : "Approve & swap"}</button>
+      <button type="button" className="button button-primary" disabled={pending} onClick={() => void approveAndSwap()}>{pending ? "Working…" : fee !== null ? "Pay fee & approve swap" : "Approve & swap"}</button>
       <button type="button" className="button button-secondary" disabled={pending} onClick={() => void submit("DECLINE", { audit: false, execution: false })}>Decline</button>
       {left !== undefined && <span className={`quote-timer${left < 30_000 ? " quote-timer-low" : ""}`} role="timer">Quote valid for {countdown(left)}</span>}
     </div>

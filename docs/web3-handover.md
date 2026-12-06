@@ -275,8 +275,8 @@ FY made two manual SaucerSwap UI swaps outside AURA. They are **not** AURA execu
 
 Their mirror child records show the receipt pattern the verifier should check: router call with HBAR value, WHBAR mint, WHBAR to the pair, SAUCE from the pair to the recipient.
 
-In the "Still blocked" table above, the topic ID and trading-account rows are now cleared. MongoDB is configured but connectivity has not been tested. To verify the trading key, clear the agent variables and map them into the base names:
+In the "Still blocked" table above, the topic ID and trading-account rows are now cleared. This supersedes the "no SAUCE association" note in "Separate trader configured": the association now exists. MongoDB connectivity was verified separately; see "MongoDB reservation recovery verified live". To verify the trading key, clear the agent variables and map them into the base names:
 
 `env -u HEDERA_AGENT_ACCOUNT_ID -u HEDERA_AGENT_PRIVATE_KEY HEDERA_ACCOUNT_ID=<agent id> HEDERA_PRIVATE_KEY=<agent key from env> node scripts/hedera/verify-signer.mjs`
 
-Next: the swap builder and receipt verifier (no submission), then the budget reservation, then one live capped swap after FY's explicit approval.
+Correction: the unsigned swap builder, receipt reconciliation and reservation store already exist (sections above), and FY deferred the daily budget. Next: Uniswap Sepolia lane, then one live capped SaucerSwap swap after FY's explicit approval.

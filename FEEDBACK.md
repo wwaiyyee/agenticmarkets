@@ -404,7 +404,7 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Tests run and results:
   - PASS: read-only `verify-signer.mjs`, run with the agent variables mapped in, returned CURRENT_KEY_MATCH for trading account `0.0.11755482` (ECDSA, Testnet chain 296).
   - PASS: trading account ID differs from the audit payer `0.0.11749638`.
-  - NOT RUN: MongoDB connectivity.
+  - MongoDB connectivity: verified separately (see the live reservation recovery entry).
 - Evidence (public mirror, read-only):
   - Trading account `0.0.11755482`, EVM `0x5497bc241e85e9a442c23495a2c2b548dacb9b30`, created by `0.0.2-1796524942-746305937` and funded with 100 HBAR. It was completed and associated with SAUCE in `0.0.7314364@1796525345.295367468` (relay ETHEREUMTRANSACTION to token `0.0.1183558`, fee 116238080 tinybars).
   - At check time the trading account held 4860693920 tinybars (48.6 HBAR), 2763196928 raw SAUCE and had unlimited auto-associations.
@@ -422,8 +422,8 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Limits: these are user wallet swaps, not AURA-guarded executions. They are not WEB-05 proof and must not be shown as AURA results. The audit payer was used for a swap. For key separation, keep it for HCS fees only from now on.
 - Blocker / owner / next action:
   - Topic and trading-account blockers are cleared.
-  - Daily budget storage still needs agreement with WY.
+  - Daily budget enforcement is deferred by FY for this development stage.
   - A live AURA swap still needs FY's explicit capped approval.
   - `SEPOLIA_RPC_URL` and `UNISWAP_API_KEY` are still absent.
 - Contract change: none.
-- Next task: SaucerSwap swap builder and receipt verifier (unit-tested, no submission), then the budget reservation.
+- Next task: Uniswap Sepolia quote lane. The SaucerSwap builder, receipt reconciliation and reservation store were already committed in 2c8414f, 4b40434 and 6e69f16.

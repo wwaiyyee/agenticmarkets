@@ -9,7 +9,7 @@ function setup() {
   const record = flowFixture();
   const save = vi.fn<(state: Continuation) => Promise<void>>(async () => undefined);
   const execute = vi.fn(async () => ({ ...fixtureExecutionReceipt, status: "CONFIRMED" as const, verified: true, provenance: "LIVE" as const }));
-  const deps: ApprovalDependencies = { now: () => FLOW_NOW, executionEnabled: true, autonomousEnabled: true, route: () => "0.0.19264", save, progress: vi.fn(async () => undefined),
+  const deps: ApprovalDependencies = { sleep: async () => undefined, now: () => FLOW_NOW, executionEnabled: true, autonomousEnabled: true, route: () => "0.0.19264", save, progress: vi.fn(async () => undefined),
     ens: { ...unconfiguredENSService, verifySignature: vi.fn(async () => true) }, verifyForecast: vi.fn(async () => true), prepareUserSwap: vi.fn(async () => []),
     web3: { ...unconfiguredWeb3Service, recordDecision: vi.fn(async () => ({ ...fixtureCommitmentReceipt, eventId: `decision-finalized:${record.investigationId}`, eventType: "DECISION_FINALIZED" as const, state: "VERIFIED" as const, provenance: "LIVE" as const })), executeAgentSwap: execute } };
   return { record, deps, save, execute };
@@ -105,4 +105,18 @@ it("testnet demo override executes a REVIEW verdict only when flagged, records i
   expect(blocked.decision?.decision).toBe("REVIEW");
   expect(blocked.reasons.join(" ")).toMatch(/Not applied: other checks failed/);
   for (const s of [off, rejected, hard]) expect(s.execute).not.toHaveBeenCalled();
+});
+it("re-checks a submitted HCS decision while the mirror indexes it, then executes; gives up after bounded checks", async () => {
+  const { record, deps, execute } = setup();
+  const verified = await deps.web3.recordDecision({} as never);
+  let calls = 0;
+  deps.web3.recordDecision = vi.fn(async () => { if (++calls < 3) throw new Error("test-only mirror lag"); return verified; });
+  expect((await runApprovalGraph(record, deps)).status).toBe("CONFIRMED");
+  expect(deps.web3.recordDecision).toHaveBeenCalledTimes(3);
+  expect(execute).toHaveBeenCalledOnce();
+  const never = setup();
+  never.deps.web3.recordDecision = vi.fn(async () => { throw new Error("test-only pending"); });
+  expect((await runApprovalGraph(never.record, never.deps)).status).toBe("INELIGIBLE");
+  expect(never.deps.web3.recordDecision).toHaveBeenCalledTimes(4);
+  expect(never.execute).not.toHaveBeenCalled();
 });

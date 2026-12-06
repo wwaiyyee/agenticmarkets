@@ -58,7 +58,7 @@ export type SaucerSwapQuoteOptions = {
  * Long enough for the ~20 s analysis, owner review and the HCS decision receipt. The guard re-checks
  * quote and intent expiry right before signing, and minOut plus the on-chain deadline bound price movement.
  */
-export const SAUCERSWAP_QUOTE_TTL_SECONDS = 120;
+export const SAUCERSWAP_QUOTE_TTL_SECONDS = 180;
 /**
  * HBAR -> allowlisted token quote on SaucerSwap V1 (Hedera Testnet). The router result is
  * cross-checked against the pair's reserves; any disagreement fails closed. A quote is a

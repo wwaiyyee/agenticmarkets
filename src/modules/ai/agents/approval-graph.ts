@@ -22,7 +22,12 @@ export interface ApprovalDependencies {
   save: (state: Continuation) => Promise<void>;
   progress: ProgressReporter;
   now?: () => number;
+  /** Waits between HCS decision re-checks; injectable for tests. */
+  sleep?: (ms: number) => Promise<void>;
 }
+
+/** Re-checks of a submitted decision while the mirror indexes it. Repeating publish never re-sends a live attempt. */
+const AUDIT_CHECKS = 4, AUDIT_RECHECK_MS = 5_000;
 
 export const DEMO_OVERRIDE_NOTE = "TESTNET DEMO OVERRIDE: the owner executed although deterministic policy said REVIEW.";
 export const DEMO_OVERRIDE_VERSION_SUFFIX = "+testnet-demo-override";
@@ -89,7 +94,12 @@ export async function runApprovalGraph(record: TradeAnalysisRecord, deps: Approv
       }
       await deps.progress("audit", { status: "RUNNING", updatedAt: iso(), detail: "Publishing the exact final policy decision through the HCS outbox." });
       try {
-        const receipt = state.outcome.auditReceipt ?? await deps.web3.recordDecision(state.decision);
+        const sleep = deps.sleep ?? (ms => new Promise<void>(resolve => setTimeout(resolve, ms)));
+        let receipt = state.outcome.auditReceipt;
+        for (let check = 1; !receipt; check++) {
+          try { receipt = await deps.web3.recordDecision(state.decision); }
+          catch (error) { if (check >= AUDIT_CHECKS) throw error; await sleep(AUDIT_RECHECK_MS); }
+        }
         if (receipt.provenance !== "LIVE" || receipt.state !== "VERIFIED" || receipt.eventType !== "DECISION_FINALIZED" || receipt.eventId !== `decision-finalized:${record.investigationId}`) throw new Error("Unverified decision receipt");
         await deps.progress("audit", { status: "SUCCEEDED", updatedAt: iso(), detail: `Decision verified on topic ${receipt.topicId}, sequence ${receipt.sequenceNumber}.` });
         return { outcome: await persist({ ...state.outcome, auditReceipt: receipt, updatedAt: iso() }) };

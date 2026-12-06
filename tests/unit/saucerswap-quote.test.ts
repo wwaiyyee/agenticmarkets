@@ -46,7 +46,7 @@ describe("SaucerSwap V1 Testnet quote", () => {
     expect(quote).toMatchObject({
       provenance: "LIVE", network: "hedera-testnet", provider: "saucerswap-v1", actor: "0.0.7777", tokenIn: "HBAR", tokenOut: "0.0.1183558",
       amountIn: "100000000", expectedOut: "55689035", minOut: "55132144", priceImpactBps: 0, feeAmount: "300000",
-      createdAt: "2026-12-06T03:00:00.000Z", expiresAt: "2026-12-06T03:02:00.000Z",
+      createdAt: "2026-12-06T03:00:00.000Z", expiresAt: "2026-12-06T03:03:00.000Z",
     });
     expect(fetchFn.mock.calls.every(([url, init]) => url === "https://testnet.mirrornode.hedera.com/api/v1/contracts/call" && init?.method === "POST" && init.redirect === "error")).toBe(true);
   });

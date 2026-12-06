@@ -5,12 +5,16 @@ import { InvestigationSummarySchema } from "./history-schema";
 import { StoredTradeResultSchema, TradeAnalysisInputSchema, type StoredTradeResult } from "./trade-analysis-schema";
 import { TradeRequestSchema } from "@/shared/schemas";
 import { FlowStageSchema, InvestigationProgressSchema, StageProgressSchema, type ProgressReporter } from "./investigation-progress";
+import { ContinuationSchema, UserReviewSchema } from "./investigation-review-schema";
+import { PrivateForecastSchema } from "./forecast-record";
 
 export const TradeAnalysisRecordSchema = InvestigationSummarySchema.extend({
   kind: z.literal("READ_ONLY_TRADE_ANALYSIS_V1"), inputHash: z.string().regex(/^[a-f0-9]{64}$/),
   userAddress: z.string().regex(/^0x[0-9a-f]{40}$/), request: TradeRequestSchema, input: TradeAnalysisInputSchema,
   leaseExpiresAt: z.string().datetime(), result: StoredTradeResultSchema.optional(), error: z.string().optional(),
   progress: InvestigationProgressSchema.optional(),
+  review: UserReviewSchema.optional(), continuation: ContinuationSchema.optional(),
+  privateForecast: PrivateForecastSchema.optional(),
 });
 export type TradeAnalysisRecord = z.infer<typeof TradeAnalysisRecordSchema>;
 export interface TradeAnalysisStore {

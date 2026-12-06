@@ -45,7 +45,8 @@ function quoteFailure(error: unknown): Extract<TradeAnalysisMeta["quoteResult"],
 function project(record: TradeAnalysisRecord) {
   return TradeAnalysisStatusSchema.parse({ investigationId: record.investigationId,
     status: record.investigationState === "COMPLETED" ? "COMPLETED" : record.investigationState === "ERROR" ? "ERROR" : "RUNNING",
-    ...(record.result ? { result: record.result } : {}), ...(record.error ? { error: record.error } : {}), ...(record.progress ? { progress: record.progress } : {}) });
+    ...(record.result ? { result: record.result, resultDigest: sha256Hex(canonicalizeJson(record.result)) } : {}), ...(record.error ? { error: record.error } : {}),
+    ...(record.progress ? { progress: record.progress } : {}), ...(record.review ? { review: record.review } : {}), ...(record.continuation ? { continuation: record.continuation } : {}) });
 }
 
 /** Internal read-only worker. Its caller owns session authorization and durable request reservation. */

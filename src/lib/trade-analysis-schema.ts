@@ -2,6 +2,7 @@ import { z } from "zod";
 import { AnalysisResultSchema } from "./analysis-result-schema";
 import { AgentIdentitySchema, NetworkSchema, SwapQuoteSchema, TradeRequestSchema } from "@/shared/schemas";
 import { InvestigationProgressSchema } from "./investigation-progress";
+import { ContinuationSchema, UserReviewSchema } from "./investigation-review-schema";
 
 // Native-input, read-only request. Ownership, IDs, quotes and authorization are server-owned.
 export const TradeAnalysisInputSchema = z.object({
@@ -26,13 +27,16 @@ export const TradeAnalysisMetaSchema = z.object({
   investigationId: z.string().regex(/^[a-f0-9]{64}$/), request: TradeRequestSchema,
   roster: z.array(AgentIdentitySchema),
   quoteResult: TradeQuoteResultSchema,
-  economicDecision: z.literal("FAIL"), economicReasons: z.array(z.string()), executionAuthorized: z.literal(false),
+  economicDecision: z.enum(["PASS", "FAIL", "UNAVAILABLE"]), economicReasons: z.array(z.string()), executionAuthorized: z.literal(false),
 });
 export const StoredTradeResultSchema = z.object({ analysis: AnalysisResultSchema, trade: TradeAnalysisMetaSchema });
 export const TradeAnalysisStatusSchema = z.object({
   investigationId: z.string().regex(/^[a-f0-9]{64}$/), status: z.enum(["RUNNING", "COMPLETED", "ERROR"]),
   result: StoredTradeResultSchema.optional(), error: z.string().optional(),
   progress: InvestigationProgressSchema.optional(),
+  resultDigest: z.string().regex(/^[a-f0-9]{64}$/).optional(),
+  review: UserReviewSchema.optional(),
+  continuation: ContinuationSchema.optional(),
 });
 export type StoredTradeResult = z.infer<typeof StoredTradeResultSchema>;
 export type TradeAnalysisMeta = z.infer<typeof TradeAnalysisMetaSchema>;

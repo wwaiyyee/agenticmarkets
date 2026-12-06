@@ -213,7 +213,10 @@ export function deriveEconomics(state: State): Economics | undefined {
   const swapFee = receipt && receipt.network === "hedera-testnet" && receipt.feeUnit === "tinybar" && receipt.feeAmount && /^\d+$/.test(receipt.feeAmount) ? BigInt(receipt.feeAmount) : 0n;
   const hcsFee = costs ? BigInt(costs.hcsFeeTinybars) : 0n, hbar = hcsFee + swapFee;
   const rows: Fact[] = [{ label: "Price", value: `${analysisPriceLabel}${SERVICE_FEE_COLLECTED ? "" : " (not collected on testnet)"}` }];
-  rows.push({ label: "AI cost", value: usage ? `${usd(usage.estimatedCostUsd)} · ${usage.llmCalls} calls, ${usage.totalTokens.toLocaleString("en-US")} tokens` : "not measured for this run" });
+  // The agents run on AURA's own server (statistical forecaster and rule-based analysts); a paid model API is optional.
+  rows.push(usage && usage.llmCalls > 0
+    ? { label: "AI cost", value: `${usd(usage.estimatedCostUsd)} · ${usage.llmCalls} model API call${usage.llmCalls === 1 ? "" : "s"}, ${usage.totalTokens.toLocaleString("en-US")} tokens` }
+    : { label: "AI cost", value: usage ? "$0.00 · agents run on AURA's own server, no paid model API" : "not measured for this run" });
   rows.push({ label: "Hedera records", value: costs ? `${formatAmount(costs.hcsFeeTinybars, "HBAR", 4) ?? "0 HBAR"} · ${costs.hcsMessages} message${costs.hcsMessages === 1 ? "" : "s"}` : "not available" });
   if (swapFee > 0n) rows.push({ label: "Swap network fee", value: `${formatAmount(swapFee.toString(), "HBAR", 4)} · paid by the AURA agent account` });
   const gross = Number(ANALYSIS_PRICE_USD) - (usage?.estimatedCostUsd ?? 0);

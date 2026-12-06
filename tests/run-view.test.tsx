@@ -182,12 +182,15 @@ it("shows AURA's own economics from measured AI usage and the Hedera fees actual
   const economics = deriveEconomics(state)!;
   expect(economics.rows.map(row => [row.label, row.value])).toEqual([
     ["Price", "$1.00 (not collected on testnet)"],
-    ["AI cost", "$0.0007 · 3 calls, 3,000 tokens"],
+    ["AI cost", "$0.0007 · 3 model API calls, 3,000 tokens"],
     ["Hedera records", "0.0132 HBAR · 2 messages"],
     ["Swap network fee", "0.2474 HBAR · paid by the AURA agent account"],
   ]);
   expect(economics.margin).toBe("$1.00 − 0.2606 HBAR");
   expect(deriveEconomics(completed())!.rows[1].value).toBe("not measured for this run");
+  const local = completed();
+  (local.result!.analysis as Record<string, unknown>).usageMetrics = { model: "gpt-4o", llmCalls: 0, promptTokens: 0, completionTokens: 0, totalTokens: 0, estimatedCostUsd: 0 };
+  expect(deriveEconomics(local)!.rows[1].value).toBe("$0.00 · agents run on AURA's own server, no paid model API");
   expect(deriveEconomics({ investigationId: id, status: "RUNNING" } as State)).toBeUndefined();
 });
 

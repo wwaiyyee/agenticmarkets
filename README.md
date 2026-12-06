@@ -38,10 +38,25 @@ Real wallet prompts and live MongoDB login remain acceptance checks; unit tests 
 ## Frontend workspace
 
 - `/`: trade drafts for user-signed Uniswap Sepolia or restricted-project SaucerSwap Hedera routes; six specialist role slots, evidence/audit views and independent decision/execution/prediction states.
-- `/agents`: the six planned roles; live ENS identities, evaluations and scores are explicitly unavailable.
+- `/agents`: reads the six-role live ENS roster when configured; missing identities are shown as unavailable. Evaluation scores remain unimplemented.
+- `/demo`: public unsigned analysis and wallet-authenticated investigation. The authenticated flow signs and verifies one Liquidity report through the merged ENS service before downstream synthesis; failed attribution withholds that report.
 - `/history`: signed login/logout and paginated, owner-scoped MongoDB investigation status history, with distinct loading, empty and unavailable states.
 
 The shared header contains the RainbowKit wallet control at the top right. Entry requests Hedera Testnet (296); returning from an external chain change is explicit. Sepolia is a future same-chain swap target requiring its own approved execution integration; it is not in the entry-network chooser and no bridge is implemented.
+
+### Try the integrated Liquidity ENS report
+
+Configure `ENS_PARENT_NAME=wendy123.eth`, `SEPOLIA_RPC_URL` and server-only `ENS_AGENT_KEYS_JSON` with a `liquidity` private key matching the full finalized address of `liquidity.wendy123.eth`. Never paste the key into chat or commit it. Wallet login also requires `MONGODB_URI`, `AUTH_SECRET` (at least 32 characters) and `APP_ORIGIN` matching the local app origin. Restart the server after updating its environment.
+
+In `/demo`, connect your wallet, sign in, select Hedera Testnet and enter HBAR / HBAR (explicit wrapped-market context) or WHBAR / 0.0.15058. Select **Investigate + verify Liquidity identity**. The result shows unsigned, FAIL or VERIFIED attribution with public proof fields. Missing liquidity observations, lookup failure, signer mismatch or failed verification withhold the report. Public analysis buttons stay unsigned. One verified report does not imply economic PASS or execution authorization.
+
+For the backend acceptance check without browser login:
+
+```bash
+AURA_LIVE_ENS_SMOKE=1 node --conditions=react-server --import tsx tests/manual/liquidity-ens-smoke.ts
+```
+
+This uses actual wrapped-HBAR Testnet observations and off-chain report signing. Acceptance requires the original report to verify and a changed summary to fail verification. It submits no transaction. Forecast signing, HCS, persistent investigation creation and the other five agent signatures remain separate integration work. Missing backend settings are NOT RUN, not a passing live test.
 
 Draft fields and view tabs work locally. Drafts are not submitted or persisted; investigations and execution remain disabled until live authenticated services and guards are connected. No runtime reports, prices, identities, transaction records or scores are fabricated.
 

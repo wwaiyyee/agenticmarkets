@@ -7,6 +7,8 @@ import { canonicalizeJson, sha256Hex } from "@/shared/canonical";
 import { fixtureAgentIdentity } from "../fixtures/contracts";
 import type { ENSService } from "@/shared/interfaces";
 import type { AgentIdentity } from "@/shared/types";
+import { createInvestigationHandler } from "@/lib/investigate";
+import { AnalysisResultSchema } from "@/components/AnalysisResults";
 
 // Test-only signer and source; never imported by runtime.
 const key = `0x${"1".repeat(64)}` as Hex;
@@ -22,6 +24,26 @@ async function run(ens: ENSService, extra = {}) {
 }
 
 describe("Liquidity graph integration with the merged ENS service", () => {
+  it.each([true, false])("returns the verified=%s attribution state through the authenticated API and frontend schema", async valid => {
+    const ens = service();
+    const adapter = valid ? ens : { ...ens, verifySignature: async () => false };
+    const handler = createInvestigationHandler({ origin: () => "https://aura.test", session: async () => ({ address: "test-wallet" }), limit: async () => true,
+      liquidityIdentity: () => ({ service: adapter, parentName: config.parentName }),
+      run: (symbol, address, chain, deps) => runInvestigation(symbol, address, chain, { ...deps, now: () => now,
+        loadObservations: async () => ({ liquidity: { ...observation, chainId: chain, tokenAddress: address } }) }),
+    });
+    const response = await handler(new Request("https://aura.test/api/investigate", { method: "POST", headers: { origin: "https://aura.test" },
+      body: JSON.stringify({ tokenSymbol: "TEST", tokenAddress: `0x${"1".repeat(40)}`, chainId: 11155111 }) }));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.mode).toBe(valid ? "READ_ONLY_LIQUIDITY_SIGNED" : "READ_ONLY_UNSIGNED");
+    expect(body.observations).toBeUndefined();
+    expect(JSON.stringify(body)).not.toContain(key);
+    const parsed = AnalysisResultSchema.parse(body);
+    expect(parsed.liquidityIdentity?.status).toBe(valid ? "VERIFIED" : "FAILED");
+    expect(parsed.liquidityReport.status).toBe(valid ? "AVAILABLE" : "UNAVAILABLE");
+    expect(parsed.policy.executionEligible).toBe(false);
+  });
   it("signs actual specialist findings and verifies before Red-team consumes them", async () => {
     const ens = service();
     const redteam = vi.fn(async (state) => {

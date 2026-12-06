@@ -1120,3 +1120,21 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Dependency evidence: npm ci reported 52 pinned dependency vulnerabilities (28 moderate, 24 high) plus transitive peer/deprecation warnings. No dependency versions changed and no automatic audit fix was run.
 - Contract change: additive P1-private telemetry/topology/status projections only; src/shared service schemas/interfaces unchanged.
 - Next task: owner-reviewed F-05/original forecast proof integration, verified immutable HCS commitment + independent evaluation dispatch, final decision anchoring and live end-to-end acceptance. Push the reviewed implementation/evidence commits to assigned wy; no main push or deployment.
+
+### 2026-12-06 — Person 3 (FY, Web3) — WEB-06 + cross-module integration fixes (branch `fy-integration-fixes`)
+- Status: IN_REVIEW. Cross-module changes made at the user's request for WY review in a PR; WY must approve before merge (AGENTS.md ownership). Nothing marked DONE.
+- Delivered / files:
+  - `2403f5d` UI review panel (`src/components/ReviewPanel.tsx`): saved result digest + explicit HCS-audit and execution consent → `POST /api/investigations/[id]/review`; shows stored review, continuation status, HCS receipt and reasons; result views poll while QUEUED/RUNNING. Fixes "UI never calls the review route" (item 5).
+  - `68fd4b2` `POST /api/investigations/[id]/execution` (`src/lib/user-swap-verification.ts`): owner-only verification of the MetaMask tx for a PREPARED Sepolia intent via `Web3Service.verifyTransaction`; stores only verified CONFIRMED or REVERTED-of-the-prepared-tx; pending/unrelated hashes change nothing (WEB-06).
+  - `4e2ead1` `src/components/SignPreparedSwap.tsx`: signs exactly the stored prepared SWAP in MetaMask (switches to Sepolia), refuses wrong wallet/expired/multi-step, remembers the hash per intent to block a second swap, then verifies (WEB-06).
+  - `9629b89` `src/lib/forecast-commitment.ts` + default `afterSpecialists` in `analyzeStoredTrade`: sign once → persist private forecast + original report → `commitPrediction` → `verifyStoredCommitment` → `scheduleEvaluation`; retries reuse the saved forecast; hook outcome now drives commitment progress (one small edit in `investigation-graph.ts`). Items 3–4 plumbing.
+- Tests run and results: PASS full suite 693 passed / 7 skipped (opt-in live), 79 files; PASS `eslint src tests`; PASS strict typecheck; PASS `npm run build` (Next 15.5.29; new execution route listed). NOT RUN: live MetaMask swap, live forecast commitment, browser check.
+- Evidence / PR / sanitized references: unit/UI tests only; no on-chain or HCS action performed.
+- Blocker / owner / next action:
+  - Forecast commitment produces nothing live until an approved market model supplies `learnedPrediction` (WY README: none installed) and `ENS_AGENT_KEYS_JSON.market` matches `market.wendy123.eth` (Wendy).
+  - Pair/source naming in the forecast (`<tokenAddress>/USD`, model `source`, `CLOSE_AT_OR_BEFORE_END`, tolerance 0) is a proposal; WY/team must agree it together with the outcome observer.
+  - Item 6 (evaluator): not changed. `performPredictionEvaluation` still records BLOCKED because no approved historical price observer exists; needs the team's source/pair/candle decision first.
+  - Item 7: economics still hard-coded FAIL (`trade-analysis.ts:119`) and approval requires six verified signatures while only three are produced (`investigation-graph.ts:223` vs `approval-graph.ts:43–60`). Left for WY/team decision; until resolved the decision cannot become APPROVE, so no swap is prepared.
+  - Item 8: frozen baseline unchanged (team decision).
+- Contract change: none to `src/shared`. Additive: new route, new lib modules, optional `afterSpecialists` return value (backward compatible).
+- Next task: WY review/merge; agree forecast pair/source + observer; resolve six-vs-three signatures and economics; then live acceptance (one forecast → HCS receipt → schedule; one MetaMask Sepolia swap) with explicit authorization.

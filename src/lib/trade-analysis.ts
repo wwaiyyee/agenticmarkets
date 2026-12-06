@@ -9,6 +9,7 @@ import { mongoRateLimiter } from "./rate-limit";
 import { createTradeAnalysisStore, type TradeAnalysisRecord, type TradeAnalysisStore } from "./trade-analysis-store";
 import { StoredTradeResultSchema, TradeAnalysisInputSchema, TradeAnalysisStatusSchema, type RunCosts, type TradeAnalysisMeta } from "./trade-analysis-schema";
 import { loadRunCosts } from "./run-costs";
+import { FeePaymentError, loadFeeSettings, verifyFeePayment, type FeeSettings } from "./service-fees";
 import { AnalysisResultSchema } from "./analysis-result-schema";
 import { EvmAddressSchema, TradeRequestSchema } from "@/shared/schemas";
 import { canonicalizeJson, sha256Hex } from "@/shared/canonical";
@@ -40,6 +41,9 @@ type Deps = {
   loadObservations?: typeof loadLiveObservations;
   /** Verified HCS fees for a run; defaults to the audit-event store. A failure only omits the costs. */
   runCosts?: (investigationId: string) => Promise<RunCosts>;
+  /** Service fee schedule; null when fees are off. Defaults to ENABLE_SERVICE_FEES config. */
+  fees?: () => FeeSettings | null;
+  verifyFee?: typeof verifyFeePayment;
   run?: typeof runInvestigation;
   now?: () => number;
   dispatch?: (investigationId: string) => Promise<void>;
@@ -178,6 +182,16 @@ export function createTradeAnalysisHandlers(deps: Deps = {}) {
           tokenOut: input.tokenOut, amountIn: input.amountIn, slippageBps: input.slippageBps, createdAt, schemaVersion: "1.0.0" });
         const allowed = await (deps.limit ?? (async address => (await mongoRateLimiter.consume(`trade-analysis:${address}`, 5, 60000, new Date(now()))).allowed))(owner);
         if (!allowed) return respond({ error: "Investigation rate limit reached." }, 429);
+        // Hedera analyses are paid: the wallet's fee transfer must verify on chain before any provider work.
+        const fees = (deps.fees ?? (() => loadFeeSettings()))();
+        if (fees && input.network === "hedera-testnet") {
+          try {
+            await (deps.verifyFee ?? verifyFeePayment)({ txHash: http.headers.get("x-aura-fee-tx"), payer: owner, purpose: "ANALYSIS", investigationId: id, minTinybars: fees.analysisFeeTinybars, settings: fees });
+          } catch (error) {
+            if (error instanceof FeePaymentError) return respond({ error: error.message, code: error.code, investigationId: id }, 402);
+            throw error;
+          }
+        }
         store = await getStore();
         const reservation = await store.claim({ kind: "READ_ONLY_TRADE_ANALYSIS_V1", investigationId: id, userAddress: owner,
           network: input.network, createdAt, request, input, inputHash, investigationState: "INVESTIGATING", executionState: "NOT_REQUESTED",

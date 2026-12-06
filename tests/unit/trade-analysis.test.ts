@@ -4,6 +4,7 @@ import { privateKeyToAccount } from "viem/accounts";
 import type { Hex } from "viem";
 import { createTradeAnalysisHandlers } from "@/lib/trade-analysis";
 import { createTradeAnalysisStore } from "@/lib/trade-analysis-store";
+import { FeePaymentError } from "@/lib/service-fees";
 import { TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
 import { createEnsService } from "@/modules/ens/service";
 import { createWeb3Service } from "@/modules/web3/service";
@@ -56,7 +57,7 @@ function harness() {
   const services = vi.fn(() => ({ ens, web3: createWeb3Service({ quoteHedera: quoteProvider, saveQuote }) }));
   const fixture = stressFixture(); delete fixture.observations!.stress;
   const deps = { origin: () => "https://aura.test", session: async () => ({ address: OWNER }), limit: async () => true,
-    store: async () => store, services, config: () => ({ HEDERA_AGENT_ACCOUNT_ID: "0.0.2", ENS_PARENT_NAME: "aura-test.eth" }), now: () => ANALYSIS_NOW, runCosts: async () => ({ hcsMessages: 0, hcsFeeTinybars: "0" }),
+    store: async () => store, services, config: () => ({ HEDERA_AGENT_ACCOUNT_ID: "0.0.2", ENS_PARENT_NAME: "aura-test.eth" }), now: () => ANALYSIS_NOW, runCosts: async () => ({ hcsMessages: 0, hcsFeeTinybars: "0" }), fees: () => null,
     loadObservations: async () => fixture.observations ?? {} };
   return { rows, collection, store, quoteProvider, quote, saveQuote, deps, ens };
 }
@@ -142,6 +143,19 @@ describe("persisted authenticated Web3 → six agents → ENS workflow", () => {
     expect((await handler.GET(read, investigationId)).status).toBe(200);
     const other = createTradeAnalysisHandlers({ ...h.deps, session: async () => ({ address: `0x${"2".repeat(40)}` }) });
     expect((await other.GET(read, investigationId)).status).toBe(404);
+  });
+  it("requires a verified analysis fee for Hedera before any provider work, and passes the payment details", async () => {
+    const h = harness(), fees = { recipientAccountId: "0.0.9", recipientEvm: `0x${"0".repeat(39)}9` as `0x${string}`, analysisFeeTinybars: 100_000_000n, swapFeeBps: 30 };
+    const verifyFee = vi.fn(async () => { throw new FeePaymentError("MISSING"); });
+    const unpaid = await createTradeAnalysisHandlers({ ...h.deps, fees: () => fees, verifyFee }).POST(http());
+    expect(unpaid.status).toBe(402);
+    expect(await unpaid.json()).toMatchObject({ code: "MISSING" });
+    expect(h.quoteProvider).not.toHaveBeenCalled();
+    verifyFee.mockResolvedValue(100_000_000n as never);
+    const paidRequest = http(); paidRequest.headers.set("x-aura-fee-tx", `0x${"ab".repeat(32)}`);
+    const paid = await createTradeAnalysisHandlers({ ...h.deps, fees: () => fees, verifyFee }).POST(paidRequest);
+    expect(paid.status).toBe(200);
+    expect(verifyFee).toHaveBeenLastCalledWith(expect.objectContaining({ txHash: `0x${"ab".repeat(32)}`, purpose: "ANALYSIS", minTinybars: 100_000_000n, payer: expect.stringMatching(/^0x/) }));
   });
   it("adds verified HCS fees to a completed result for its owner, and omits them if they cannot be read", async () => {
     const h = harness(), runCosts = vi.fn(async () => ({ hcsMessages: 2, hcsFeeTinybars: "1321930" }));

@@ -36,7 +36,7 @@ function TradeForm() {
     } catch (cause) { setError(cause instanceof Error && cause.name !== "ZodError" ? cause.message : "Check amount and slippage (0.01–50%)."); }
     finally { setPending(false); }
   }
-  return <><section className="panel demo-detail trade-form"><h2>Investigate a supported swap</h2><p>Six AI agents check the trade before anything moves. This analysis submits no swap or service payment; you approve any swap afterwards.</p>
+  return <><section className="panel demo-detail trade-form"><h2>Investigate a supported swap</h2><p className="questions"><strong>Should I trade? Under what conditions? Can I trust the answer?</strong> Six AI agents answer, each signed by its ENS identity, with the forecast recorded on Hedera before the outcome.</p><p>This analysis submits no swap or service payment; you approve any swap afterwards.</p>
     <form onSubmit={event => { event.preventDefault(); void submit(); }}><div className="stress-controls">
       <label>Supported pair<select disabled={pending} value={network} onChange={event => { setNetwork(event.target.value); setAmount(""); setId(null); setError(null); reservation.current = null; }}><option value="hedera-testnet">Hedera Testnet · HBAR → SAUCE</option><option value="ethereum-sepolia">Ethereum Sepolia · ETH → USDC</option></select></label>
       <label>Amount ({hedera ? "HBAR" : "ETH"})<input disabled={pending} inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} /></label>

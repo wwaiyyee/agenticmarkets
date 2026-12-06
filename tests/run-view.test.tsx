@@ -19,7 +19,7 @@ const completed = (overrides: Partial<State> = {}) => ({
     merge: ok("Merged."), sign: ok("3 of 3 signed."), commitment: ok("Forecast committed on HCS topic 0.0.11750180, sequence 11."), redteam: ok("1 challenge."),
     simulation: ok("Stress done."), decision: ok("Decision signed."), policy: ok("REVIEW.") },
   result: {
-    trade: { request: { amountIn: "100000000", tokenIn: "HBAR" }, quoteResult: { status: "AVAILABLE", quote }, roster: [] },
+    trade: { request: { amountIn: "100000000", tokenIn: "HBAR", slippageBps: 100 }, quoteResult: { status: "AVAILABLE", quote }, roster: [] },
     analysis: { policy: { decision: "REVIEW", analysisRecommendation: "REVIEW", score: 41 },
       marketReport: report("INVESTIGATE", 85, "Testnet volatility is high. More detail follows here."), securityReport: report("INVESTIGATE", 40, "HTS key ownership unavailable."),
       liquidityReport: report("APPROVE", 10, "Pool depth is adequate."), redteamReport: report("INVESTIGATE", 50, "Challenged the HTS keys."),
@@ -50,8 +50,11 @@ it("asks for approval after analysis and lists only the key facts, with the fore
   const view = deriveRunView(completed());
   expect(view.headline).toMatchObject({ tone: "waiting", title: "Your approval is needed" });
   expect(view.facts.map(fact => [fact.label, fact.value])).toEqual([
-    ["You pay", "1 HBAR"], ["AURA analysis fee", "$1.00 · not collected on testnet"], ["You get (quoted)", "55.1759 SAUCE · min 54.6241 SAUCE"], ["Policy", "REVIEW · risk 41/100"], ["Forecast on HCS", "#11"]]);
-  expect(view.facts.at(-1)?.href).toBe("https://hashscan.io/testnet/topic/0.0.11750180");
+    ["You pay", "1 HBAR"], ["AURA analysis fee", "$1.00 · not collected on testnet"], ["You get (quoted)", "55.1759 SAUCE · min 54.6241 SAUCE"]]);
+  expect(view.answers.map(item => [item.question, item.answer])).toEqual([
+    ["Should I trade?", "Only with your review"], ["Under what conditions?", "At least 54.6241 SAUCE"], ["Can I trust it?", "0 of 6 reports signed"]]);
+  expect(view.answers[1].detail).toMatch(/^Slippage at most 1%/);
+  expect(view.answers[2].links[0]).toMatchObject({ label: "Forecast", value: "HCS #11", href: "https://hashscan.io/testnet/topic/0.0.11750180" });
   expect(view.overridden).toBe(false);
 });
 
@@ -66,7 +69,7 @@ it("shows a confirmed swap with the received amount, both HCS records and the de
   expect(view.overridden).toBe(true);
   const facts = Object.fromEntries(view.facts.map(fact => [fact.label, fact]));
   expect(facts["You received"].value).toBe("54.9368 SAUCE");
-  expect(facts["Policy"].value).toContain("demo override");
+  expect(view.answers[0].detail).toContain("demo override");
   expect(facts["Decision on HCS"]).toMatchObject({ value: "#12", href: "https://hashscan.io/testnet/transaction/0.0.11749638-1796563510-000000001" });
   expect(facts["Swap transaction"].href).toBe("https://hashscan.io/testnet/transaction/0.0.11755482-1796563524-988800074");
 });

@@ -112,7 +112,9 @@ function phaseTone(stages: RequestStage[], final: RequestStage): Tone {
 
 export type Headline = { tone: Tone; title: string; detail: string };
 export type Fact = { label: string; value: string; href?: string };
-export type RunView = { headline: Headline; phases: Phase[]; facts: Fact[]; stages: Record<FlowStage, RequestStage>; overridden: boolean };
+/** One of the three questions AURA answers, with the evidence behind the answer. */
+export type Answer = { question: string; answer: string; detail: string; tone: Tone; links: Fact[] };
+export type RunView = { headline: Headline; phases: Phase[]; facts: Fact[]; answers: Answer[]; stages: Record<FlowStage, RequestStage>; overridden: boolean };
 
 function firstReason(reasons: string[] | undefined): string | undefined {
   return reasons?.find(reason => !reason.startsWith("Overridden:") && !reason.startsWith("TESTNET DEMO OVERRIDE"));
@@ -161,13 +163,40 @@ export function deriveRunView(state: State, now = Date.now()): RunView {
   if (trade) facts.push({ label: "You pay", value: formatAmount(trade.request.amountIn, trade.request.tokenIn) ?? trade.request.amountIn });
   if (trade) facts.push({ label: "AURA analysis fee", value: `${analysisPriceLabel}${PRICING_NOTE ? ` · ${PRICING_NOTE}` : ""}` });
   if (quote) facts.push({ label: continuation?.status === "CONFIRMED" ? "You received" : "You get (quoted)", value: `${formatAmount(received ?? quote.expectedOut, quote.tokenOut)}${continuation?.status === "CONFIRMED" ? "" : ` · min ${formatAmount(quote.minOut, quote.tokenOut)}`}` });
-  const policy = state.result?.analysis.policy;
-  if (policy) facts.push({ label: "Policy", value: `${policy.analysisRecommendation ?? policy.decision}${policy.score === undefined ? "" : ` · risk ${Math.round(policy.score)}/100`}${overridden ? " · demo override" : ""}` });
-  const forecast = forecastAnchor(stages.commitment.detail);
-  if (forecast) facts.push({ label: "Forecast on HCS", value: `#${forecast.sequence}`, href: hashscanTopic(forecast.topicId) });
   if (continuation?.auditReceipt) facts.push({ label: "Decision on HCS", value: `#${continuation.auditReceipt.sequenceNumber}`, href: hashscanTx("hedera-testnet", continuation.auditReceipt.transactionId) });
   if (continuation?.receipt) facts.push({ label: "Swap transaction", value: continuation.receipt.status, href: hashscanTx(continuation.receipt.network, continuation.receipt.transactionRef) });
-  return { headline, phases, facts, stages, overridden };
+  return { headline, phases, facts, answers: deriveAnswers(state, stages, overridden), stages, overridden };
+}
+
+const VERDICT: Record<string, { answer: string; tone: Tone }> = {
+  LOW_RISK: { answer: "Yes, low risk", tone: "done" },
+  REVIEW: { answer: "Only with your review", tone: "waiting" },
+  REJECT: { answer: "No", tone: "failed" },
+};
+/**
+ * The three questions AURA answers: should I trade, under what conditions, and can I trust the answer.
+ * Every answer is derived from the stored result; nothing is shown before the analysis has it.
+ */
+function deriveAnswers(state: State, stages: Record<FlowStage, RequestStage>, overridden: boolean): Answer[] {
+  const analysis = state.result?.analysis, trade = state.result?.trade;
+  if (!analysis || !trade) return [];
+  const policy = analysis.policy, verdict = policy.analysisRecommendation ?? policy.decision;
+  const quote = trade.quoteResult.status === "AVAILABLE" ? trade.quoteResult.quote : undefined;
+  const open = (state.telemetry ?? state.result?.telemetry)?.redTeamChallenges?.filter(challenge => challenge.resolutionStatus !== "ADDRESSED").length ?? 0;
+  const signed = Object.values(analysis.reportIdentities ?? {}).filter(identity => identity?.status === "VERIFIED").length;
+  const forecast = forecastAnchor(stages.commitment.detail), audit = state.continuation?.auditReceipt;
+  const links: Fact[] = [];
+  if (forecast) links.push({ label: "Forecast", value: `HCS #${forecast.sequence}`, href: hashscanTopic(forecast.topicId) });
+  if (audit) links.push({ label: "Decision", value: `HCS #${audit.sequenceNumber}`, href: hashscanTx("hedera-testnet", audit.transactionId) });
+  links.push({ label: "Agent track records", value: "/agents", href: "/agents" });
+  return [
+    { question: "Should I trade?", answer: VERDICT[verdict]?.answer ?? verdict, tone: VERDICT[verdict]?.tone ?? "waiting",
+      detail: `Weighted risk ${policy.score === undefined ? "unknown" : `${Math.round(policy.score)}/100`}${open ? ` · ${open} open red-team challenge${open > 1 ? "s" : ""}` : ""}${overridden ? " · executed under the testnet demo override" : ""}.`, links: [] },
+    { question: "Under what conditions?", answer: quote ? `At least ${formatAmount(quote.minOut, quote.tokenOut)}` : "No live quote", tone: quote ? "done" : "failed",
+      detail: `Slippage at most ${(trade.request.slippageBps / 100).toFixed(2).replace(/\.?0+$/, "")}%, before the quote expires, and only after the decision is recorded on Hedera and every guard passes.`, links: [] },
+    { question: "Can I trust it?", answer: `${signed} of 6 reports signed`, tone: signed === 6 ? "done" : signed ? "waiting" : "failed",
+      detail: "Each report is signed by an ENS-named agent; the forecast is committed on Hedera before the outcome and scored afterwards.", links },
+  ];
 }
 
 /** Reports for the agent graph: the saved result when complete, live telemetry while running. */

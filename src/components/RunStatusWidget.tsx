@@ -24,6 +24,14 @@ export function RunStatusWidget({ state, onChanged, onRerun }: { state: State; o
         <span className="phase-dot" aria-hidden="true" /><span>{phase.label}</span>
       </li>)}
     </ol>
+    {view.answers.length > 0 && <div className="run-answers">{view.answers.map(item => <article key={item.question} className={`answer answer-${item.tone}`}>
+      <h3>{item.question}</h3>
+      <p className="answer-main">{item.answer}</p>
+      <p className="answer-detail">{item.detail}</p>
+      {item.links.length > 0 && <p className="answer-links">{item.links.map(link => link.href?.startsWith("/")
+        ? <Link key={link.label} href={link.href}>{link.label}</Link>
+        : <a key={link.label} href={link.href} target="_blank" rel="noopener noreferrer">{link.label} {link.value} ↗</a>)}</p>}
+    </article>)}</div>}
     {view.facts.length > 0 && <dl className="run-facts">{view.facts.map(fact => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.href ? <a href={fact.href} target="_blank" rel="noreferrer">{fact.value} ↗</a> : fact.value}</dd></div>)}</dl>}
     <ReviewPanel state={state} onChanged={onChanged} compact now={now} />
     {rerun && <div className="review-actions">{onRerun

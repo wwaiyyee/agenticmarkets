@@ -36,7 +36,7 @@ function TradeForm() {
   }
   return <><section className="panel demo-detail"><h2>Investigate a supported swap</h2><p>Stored quote → six specialists → ENS-verified Liquidity report → private result. This analysis submits no swap or service payment.</p>
     <form onSubmit={event => { event.preventDefault(); void submit(); }}><div className="stress-controls">
-      <label>Supported pair<select disabled={pending} value={network} onChange={event => setNetwork(event.target.value)}><option value="hedera-testnet">Hedera Testnet · HBAR → SAUCE</option><option value="ethereum-sepolia">Ethereum Sepolia · ETH → USDC</option></select></label>
+      <label>Supported pair<select disabled={pending} value={network} onChange={event => { setNetwork(event.target.value); setAmount(""); setId(null); setError(null); reservation.current = null; }}><option value="hedera-testnet">Hedera Testnet · HBAR → SAUCE</option><option value="ethereum-sepolia">Ethereum Sepolia · ETH → USDC</option></select></label>
       <label>Amount ({hedera ? "HBAR" : "ETH"})<input disabled={pending} inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} /></label>
       <label>Maximum slippage (%)<input disabled={pending} inputMode="decimal" value={slippage} onChange={event => setSlippage(event.target.value)} /></label></div>
       <p>Destination: {hedera ? "SAUCE · 0.0.1183558" : "USDC · 0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"}. Login remains on Hedera Testnet; selecting a quote network does not switch your wallet or authorize execution.</p>

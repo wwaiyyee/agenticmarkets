@@ -1,40 +1,29 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, expect, it, vi } from "vitest";
 import { InvestigationWorkspace } from "@/components/InvestigationWorkspace";
-import { Providers } from "@/components/Providers";
-
-afterEach(cleanup);
-
-it("keeps investigation disabled while allowing an honest local trade draft", () => {
-  render(<Providers><InvestigationWorkspace /></Providers>);
-  const amount = screen.getByLabelText("Amount") as HTMLInputElement;
-  fireEvent.change(amount, { target: { value: "1.25" } });
-  expect(amount.value).toBe("1.25");
-  expect(screen.getByRole("button", { name: "Investigate trade" }).hasAttribute("disabled")).toBe(true);
-  expect(screen.getByText("Connect a wallet on Hedera Testnet to begin.")).toBeTruthy();
-  expect(screen.getByText("Not eligible")).toBeTruthy();
-  expect(screen.getByText("Not committed")).toBeTruthy();
+import { useWalletSession } from "@/lib/wallet-session";
+vi.mock("@/lib/wallet-session", () => ({ useWalletSession: vi.fn() }));
+const session = { authenticated: false, walletReady: false, address: undefined, checking: false, pending: false, error: null, signIn: vi.fn(), signOut: vi.fn() };
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+function mount() { render(<QueryClientProvider client={new QueryClient()}><InvestigationWorkspace /></QueryClientProvider>); }
+it("keeps private investigations inaccessible before wallet connection and signed login", () => {
+  vi.mocked(useWalletSession).mockReturnValue(session); mount();
+  expect(screen.getByRole("button", { name: "Sign in with wallet" }).hasAttribute("disabled")).toBe(true);
+  expect(screen.queryByRole("button", { name: "Analyze supported swap" })).toBeNull();
 });
-
-it("clears token and amount drafts when changing the execution network", () => {
-  render(<Providers><InvestigationWorkspace /></Providers>);
-  fireEvent.change(screen.getByLabelText("To token"), { target: { value: "0x1111111111111111111111111111111111111111" } });
-  fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "4" } });
-  fireEvent.click(screen.getByRole("button", { name: "Project agent" }));
-  expect((screen.getByLabelText("To token") as HTMLInputElement).value).toBe("");
-  expect((screen.getByLabelText("Amount") as HTMLInputElement).value).toBe("");
-  expect((screen.getByLabelText("From token") as HTMLInputElement).value).toBe("HBAR");
-  expect(screen.getByText("Hedera Testnet")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Investigate trade" }).hasAttribute("disabled")).toBe(true);
+it("limits the form to adapter-supported pairs and labels native input for the selected network", () => {
+  vi.mocked(useWalletSession).mockReturnValue({ ...session, authenticated: true, walletReady: true, address: "0x1111111111111111111111111111111111111111" }); mount();
+  expect(screen.getByLabelText("Amount (HBAR)")).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Supported pair"), { target: { value: "ethereum-sepolia" } });
+  expect((screen.getByLabelText("Amount (ETH)") as HTMLInputElement).value).toBe("");
+  expect(screen.getAllByRole("option")).toHaveLength(2);
+  expect(screen.getByText(/does not switch your wallet or authorize execution/)).toBeTruthy();
 });
-
-it("switches results views without inventing findings or audit evidence", () => {
-  render(<Providers><InvestigationWorkspace /></Providers>);
-  expect(screen.getAllByText("Not started")).toHaveLength(6);
-  fireEvent.click(screen.getByRole("button", { name: "Evidence" }));
-  expect(screen.getByText("No evidence collected")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Audit trail" }));
-  expect(screen.getByText("No audit records yet")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Agent review" }));
-  expect(screen.getAllByText("Not started")).toHaveLength(6);
+it("does not display agent findings, charts or audit success before a stored result exists", () => {
+  vi.mocked(useWalletSession).mockReturnValue({ ...session, authenticated: true, walletReady: true, address: "0x1111111111111111111111111111111111111111" }); mount();
+  expect(screen.queryByRole("region", { name: "Analysis results" })).toBeNull();
+  expect(screen.queryByRole("img")).toBeNull();
+  expect(screen.queryByText(/Economic decision:/)).toBeNull();
+  expect(screen.getByText(/submits no swap or service payment/)).toBeTruthy();
 });

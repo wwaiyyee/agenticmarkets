@@ -67,12 +67,12 @@ export function ReviewPanel({ state, onChanged, compact = false }: { state: Stat
     </section>;
   }
 
-  async function submit(decision: Decision) {
+  async function submit(decision: Decision, consent = { audit: authorizeAudit, execution: authorizeExecution }) {
     setPending(true); setError(null); setMessage(null);
     try {
       const response = await fetch(`/api/investigations/${state.investigationId}/review`, {
         method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ resultDigest: state.resultDigest, decision, authorizeAudit, authorizeExecution: decision === "APPROVE" && authorizeExecution }),
+        body: JSON.stringify({ resultDigest: state.resultDigest, decision, authorizeAudit: consent.audit, authorizeExecution: decision === "APPROVE" && consent.execution }),
       });
       if (response.status === 202) {
         const body = await response.json().catch(() => ({})) as { queued?: boolean };
@@ -86,13 +86,12 @@ export function ReviewPanel({ state, onChanged, compact = false }: { state: Stat
     } finally { setPending(false); }
   }
 
+  // One click is the consent: the button names both actions it allows. The server still checks policy, proofs, caps and guards.
   if (compact) return <form className="review-compact review-form" aria-label="Owner review" onSubmit={event => event.preventDefault()}>
-    <label><input type="checkbox" checked={authorizeAudit} disabled={pending} onChange={event => setAuthorizeAudit(event.target.checked)} /> Record the final decision on Hedera Consensus Service (a paid testnet HCS message).</label>
-    <label><input type="checkbox" checked={authorizeExecution} disabled={pending} onChange={event => setAuthorizeExecution(event.target.checked)} /> Allow the guarded swap for these exact terms if every check passes.</label>
-    {authorizeExecution && !authorizeAudit && <p role="note">Execution needs a verified HCS decision receipt, so it stays blocked unless you also allow the HCS audit.</p>}
+    <p className="review-consent">Approving records the final decision on Hedera Consensus Service (a small testnet fee) and runs the guarded swap for exactly these terms, only if every safety check passes.</p>
     <div className="review-actions">
-      <button type="button" className="button button-primary" disabled={pending} onClick={() => void submit("APPROVE")}>{pending ? "Saving review…" : "Approve"}</button>
-      <button type="button" className="button button-secondary" disabled={pending} onClick={() => void submit("DECLINE")}>Decline</button>
+      <button type="button" className="button button-primary" disabled={pending} onClick={() => void submit("APPROVE", { audit: true, execution: true })}>{pending ? "Saving…" : "Approve & swap"}</button>
+      <button type="button" className="button button-secondary" disabled={pending} onClick={() => void submit("DECLINE", { audit: false, execution: false })}>Decline</button>
     </div>
     {message && <p role="status">{message}</p>}
     {error && <p role="alert">{error}</p>}

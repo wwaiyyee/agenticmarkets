@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, expect, it, vi } from "vitest";
 import type { z } from "zod";
 import { AgentFlow } from "@/components/AgentFlow";
+import { ReviewPanel } from "@/components/ReviewPanel";
 import { deriveRunView, formatAmount, hashscanTx, humanize, keyPoints, summarize } from "@/lib/run-view";
 import type { TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
 
@@ -115,3 +116,16 @@ it("links the agent's ENS name, signer and the quote tokens to their explorers",
   expect(screen.getByRole("link", { name: /mirror node/ }).getAttribute("href")).toBe("https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11750180/messages/11");
 });
 
+it("approves with one button that carries both consents, and declines with neither", async () => {
+  const fetchMock = vi.fn(async () => new Response(JSON.stringify({ queued: true }), { status: 202 }));
+  vi.stubGlobal("fetch", fetchMock);
+  const state = { ...completed(), resultDigest: "d".repeat(64) } as State;
+  render(<ReviewPanel state={state} compact />);
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Approve & swap" }));
+  await screen.findByText(/approval workflow is running/);
+  expect(JSON.parse((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toMatchObject({ decision: "APPROVE", authorizeAudit: true, authorizeExecution: true });
+  fireEvent.click(screen.getByRole("button", { name: "Decline" }));
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+  expect(JSON.parse((fetchMock.mock.calls[1] as unknown as [string, RequestInit])[1].body as string)).toMatchObject({ decision: "DECLINE", authorizeAudit: false, authorizeExecution: false });
+});

@@ -461,9 +461,8 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
     .addEdge("commit_prediction", "collaborate_agents")
     .addEdge("collaborate_agents", "redteam")
     .addConditionalEdges("redteam", (graph: typeof GraphState.State) => {
-      if (deps.enableReinvestigation === false) return "simulation";
       const hasOpen = graph.redTeamChallenges.some(c => c.resolutionStatus === "REINVESTIGATION_REQUESTED");
-      if (hasOpen && graph.reinvestigationRound < maxReinvestigationRounds) {
+      if (hasOpen && deps.enableReinvestigation !== false && graph.reinvestigationRound < maxReinvestigationRounds) {
         return "targeted_reinvestigation";
       }
       if (graph.redTeamChallenges.some(c => c.resolutionStatus !== "ADDRESSED")) return "human_review";

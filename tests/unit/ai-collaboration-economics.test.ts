@@ -21,6 +21,14 @@ const origin = {
 };
 
 describe("collaborative multi-agent graph, economics, and reporting", () => {
+  it("routes missing evidence to review when retries are disabled", async () => {
+    const result = await runInvestigation("TEST", "0.0.123", 296, { now: () => now, enableReinvestigation: false });
+    expect(result.reinvestigationRound).toBe(0);
+    expect(result.completedStages).toContain("human_review");
+    expect(result.completedStages).not.toContain("simulation");
+    expect(result.policy.executionEligible).toBe(false);
+  });
+
   it("rejects unbounded or malformed retry limits", async () => {
     for (const maxReinvestigationRounds of [-1, 3, NaN, 0.5]) {
       await expect(runInvestigation("TEST", "0.0.123", 296, {

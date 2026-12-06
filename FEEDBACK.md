@@ -1092,3 +1092,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: dependency audit triage remains separate; full final build/regression follows.
 - Contract change: none.
 - Next task: final checks and evidence handoff.
+
+### 2026-12-06 — Person 1 — AI-03 disabled-retry review routing
+- Status: IN_REVIEW.
+- Delivered / files: disabling research retries now routes unresolved evidence directly to human review; it cannot bypass the missing-evidence branch into simulation.
+- Tests run and results: PASS 9 focused collaboration tests including the disabled-retry regression. Final clean install/lint/typecheck and full suite had passed immediately before this narrow branch correction (671 tests, 7 live skipped); final suite/build recheck follows.
+- Evidence / PR / sanitized references: skipped simulation and executionEligible=false asserted with missing observations and retries disabled.
+- Blocker / owner / next action: baseline check still FAILS on the pre-existing frozen ownership rows; frozen files unchanged.
+- Contract change: none.
+- Next task: production build and handoff evidence.

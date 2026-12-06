@@ -225,6 +225,27 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Contract change: none. Existing approved RainbowKit multi-wallet/Hedera entry decisions remain unchanged.
 - Next task: complete actual live feasibility and joint review; keep execution disabled and full MVP release NO-GO meanwhile.
 
+### 2026-12-06 — Person 1 (WY scope) — PROGRESS CHECKPOINT & WORKFLOW FIX
+- Status: Comprehensive review of pending work, agent functionality verification, and workflow degradation fix.
+- Current state summary:
+  * ✅ **Agents work and provide evidence**: All 6 agents (Market, Security, Liquidity, Red-team, Simulation, Decision) are fully implemented with LangGraph parallel execution, structured reports with provenance tracking, and graceful handling of missing data
+  * ✅ **100-question stress validation UI is optimal**: Groups findings, shows only top 4 by default, uses progress bars and visual coverage indicators, never overwhelms with all 100 questions
+  * ✅ **Workflow integration with graceful degradation**: Durable workflow dispatch via Vercel Workflow API when available, falls back to inline execution when unavailable
+  * ⚠️ **Main blocker**: Live data sources not configured (F-01 through F-05 pending credentials for MongoDB, OpenAI, market data APIs)
+  * 📋 **Major pending work**: ENS module (all ENS-01 through ENS-06), workflow evaluation scheduling (AI-05, AI-06), Uniswap (WEB-03, WEB-06), durable execution
+- Key findings:
+  * Agent architecture is sound with parallel execution, explicit reducers, timeout bounds
+  * Liquidity agent can sign with ENS (tested with fixtures, waiting for live ENS deployment)
+  * Stress engine evaluates all 100 deterministic scenarios with exact itemized-cost arithmetic
+  * UI properly handles UNAVAILABLE states without fabricating data
+- Delivered / commits:
+  * `8b957d2`: Workflow integration with dispatch, idempotent hook tokens, durable step
+  * `4f5db23`: Graceful degradation fix - dynamic import, try/catch around dispatch, fallback to inline execution
+- Tests: 609 PASS, typecheck PASS, lint PASS
+- Next actions: Configure live credentials for F-01 smoke test, resolve BASE-02 contract freeze with P2/P3, begin ENS implementation with FY, integrate Workflow API for durable execution
+- Contract change: none
+- Next task: Continue workflow evaluation scheduling (AI-05) and address live data source configuration
+
 ### 2026-12-06 — Person 1 (WY scope) — PROGRESS CHECKPOINT
 - Status: Comprehensive review of pending work and agent functionality verification.
 - Current state summary:

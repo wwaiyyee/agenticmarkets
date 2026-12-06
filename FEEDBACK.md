@@ -1122,7 +1122,7 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Next task: owner-reviewed F-05/original forecast proof integration, verified immutable HCS commitment + independent evaluation dispatch, final decision anchoring and live end-to-end acceptance. Push the reviewed implementation/evidence commits to assigned wy; no main push or deployment.
 
 ### 2026-12-06 — Person 3 (FY, Web3) — WEB-06 + cross-module integration fixes (branch `fy-integration-fixes`)
-- Status: IN_REVIEW. Cross-module changes made at the user's request for WY review in a PR; WY must approve before merge (AGENTS.md ownership). Nothing marked DONE.
+- Status: IN_REVIEW. Cross-module changes made at the user's request; FY (user) decided no separate WY review gate and hands these pieces over to WY to own (see `docs/web3-handover.md`, "Handover to WY"). Nothing marked DONE; acceptance evidence still needs human review.
 - Delivered / files:
   - `2403f5d` UI review panel (`src/components/ReviewPanel.tsx`): saved result digest + explicit HCS-audit and execution consent → `POST /api/investigations/[id]/review`; shows stored review, continuation status, HCS receipt and reasons; result views poll while QUEUED/RUNNING. Fixes "UI never calls the review route" (item 5).
   - `68fd4b2` `POST /api/investigations/[id]/execution` (`src/lib/user-swap-verification.ts`): owner-only verification of the MetaMask tx for a PREPARED Sepolia intent via `Web3Service.verifyTransaction`; stores only verified CONFIRMED or REVERTED-of-the-prepared-tx; pending/unrelated hashes change nothing (WEB-06).

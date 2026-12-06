@@ -79,7 +79,18 @@ const ServerEnvSchema = z.object({
   ENABLE_AUTONOMOUS_EXECUTION: StrictBooleanFlag,
   /** Testnet demo only: lets the owner execute a policy REVIEW (never REJECT). Recorded on HCS. Off by default. */
   ENABLE_DEMO_REVIEW_OVERRIDE: StrictBooleanFlag,
+  /** User-paid AURA fees on Hedera Testnet (analysis fee, swap fee), verified on chain. Off by default. */
+  ENABLE_SERVICE_FEES: StrictBooleanFlag,
+  AURA_FEE_RECIPIENT_ACCOUNT_ID: OptionalTrimmedString,
+  AURA_ANALYSIS_FEE_TINYBARS: PositiveIntWithDefault(100_000_000),
+  AURA_SWAP_FEE_BPS: PositiveIntWithDefault(30),
 }).superRefine((config, ctx) => {
+  if (config.ENABLE_SERVICE_FEES && !/^0\.0\.\d+$/.test(config.AURA_FEE_RECIPIENT_ACCOUNT_ID ?? config.HEDERA_AGENT_ACCOUNT_ID ?? "")) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["AURA_FEE_RECIPIENT_ACCOUNT_ID"], message: "Service fees need a Hedera treasury account (AURA_FEE_RECIPIENT_ACCOUNT_ID or HEDERA_AGENT_ACCOUNT_ID)" });
+  }
+  if (config.AURA_SWAP_FEE_BPS > 1000) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["AURA_SWAP_FEE_BPS"], message: "Swap fee cannot exceed 10%" });
+  }
   if (config.NODE_ENV === "production" && config.APP_ORIGIN?.startsWith("http://")) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["APP_ORIGIN"], message: "Production authentication requires an HTTPS origin" });
   }

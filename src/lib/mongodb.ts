@@ -17,11 +17,16 @@ export const COLLECTIONS = {
   authNonces: "auth_nonces",
   sessions: "sessions",
   rateLimits: "rate_limits",
+  feePayments: "fee_payments",
 } as const;
 
 export type CollectionName = (typeof COLLECTIONS)[keyof typeof COLLECTIONS];
 
 export const COLLECTION_INDEXES: Record<CollectionName, IndexDescription[]> = {
+  // _id is the payment's transaction hash, so a payment can be recorded only once.
+  [COLLECTIONS.feePayments]: [
+    { key: { investigationId: 1, purpose: 1 }, name: "idx_fee_investigation_purpose" },
+  ],
   [COLLECTIONS.rateLimits]: [
     { key: { expiresAt: 1 }, name: "ttl_rate_limit", expireAfterSeconds: 0 },
   ],

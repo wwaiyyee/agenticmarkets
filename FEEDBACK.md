@@ -1269,3 +1269,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: wallet dialog replacements follow as separate coherent change.
 - Contract change: none.
 - Next task: account and network dialogs matching user references.
+
+### 2026-12-06 — Person 1 — UI-01 wallet account and network dialogs
+- Status: IN_REVIEW.
+- Delivered / files: ConnectWallet, new WalletDialog, globals.css, wallet tests. Native modal dialogs portaled to body; browser modal focus handling, Escape/backdrop/close dismissal. Account reference layout with decorative emoji avatar, actual abbreviated/full address, Copy Address and Disconnect tiles; honest clipboard errors/status. Network reference layout with only actual allowed Hedera Testnet/Sepolia state, connected indicator, guarded pending switch and visible rejection. White controls and neutral hover/focus borders; black selected network row fits requested theme. No new dependency.
+- Tests run and results: PASS lint, strict typecheck, 13 focused wallet/shell/navbar tests and whitespace check. Tests shim native dialog methods in jsdom only; real wagmi connector events exercise both network switches, account removal, disconnect, copy/error and network allowlist. Corrected missing whitespace in network button's accessible name. Build and browser visual/native-dialog acceptance pending; full suite/live wallet NOT RUN.
+- Evidence / PR / sanitized references: real account and chain state only; no signing/submission/deployment. Motion Design guidance applied without adding an animation library.
+- Blocker / owner / next action: human responsive visual acceptance, native keyboard focus/Escape verification in real browser.
+- Contract change: none.
+- Next task: production build and user review.

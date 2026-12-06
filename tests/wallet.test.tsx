@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WagmiProvider } from "wagmi";
@@ -65,6 +65,8 @@ function mountWallet() {
 
 beforeEach(() => {
   localStorage.clear();
+  Object.defineProperty(HTMLDialogElement.prototype, "showModal", { configurable: true, writable: true, value: function(this: HTMLDialogElement) { this.setAttribute("open", ""); } });
+  Object.defineProperty(HTMLDialogElement.prototype, "close", { configurable: true, writable: true, value: function(this: HTMLDialogElement) { this.removeAttribute("open"); this.dispatchEvent(new Event("close")); } });
   vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("External RPC disabled in wallet tests"));
 });
 afterEach(() => {
@@ -94,10 +96,14 @@ describe("MetaMask injected wallet", () => {
     const config = mountWallet();
     await connect();
     await waitFor(() => expect(getAccount(config).chainId).toBe(296));
-    fireEvent.change(screen.getByLabelText("Wallet network"), { target: { value: "11155111" } });
+    fireEvent.click(screen.getByLabelText("Wallet network"));
+    fireEvent.click(screen.getByRole("button", { name: "Sepolia" }));
     await waitFor(() => expect(getAccount(config).chainId).toBe(11155111));
-    fireEvent.change(screen.getByLabelText("Wallet network"), { target: { value: "296" } });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByLabelText("Wallet network"));
+    fireEvent.click(screen.getByRole("button", { name: "Hedera Testnet" }));
     await waitFor(() => expect(getAccount(config).chainId).toBe(296));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     fireEvent.click(screen.getByLabelText("Connected account"));
     fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
     expect(await screen.findByRole("button", { name: "Connect Wallet" })).toBeTruthy();
@@ -124,7 +130,8 @@ describe("MetaMask injected wallet", () => {
     const config = mountWallet();
     await connect();
     await screen.findByLabelText("Connected account");
-    fireEvent.change(screen.getByLabelText("Wallet network"), { target: { value: "11155111" } });
+    fireEvent.click(screen.getByLabelText("Wallet network"));
+    fireEvent.click(screen.getByRole("button", { name: "Sepolia" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Network switch failed");
     expect(getAccount(config).chainId).toBe(296);
   });
@@ -134,10 +141,47 @@ describe("MetaMask injected wallet", () => {
     await connect();
     await waitFor(() => expect(getAccount(config).isConnected).toBe(true));
     act(() => provider.emit("chainChanged", "0x1"));
-    expect(await screen.findByRole("option", { name: "Unsupported network" })).toBeTruthy();
+    await waitFor(() => expect(screen.getByLabelText("Wallet network").textContent).toContain("Unsupported network"));
     act(() => provider.emit("accountsChanged", [secondAccount]));
     await waitFor(() => expect(screen.getByLabelText("Connected account").textContent).toContain("222"));
     act(() => provider.emit("accountsChanged", []));
     expect(await screen.findByRole("button", { name: "Connect Wallet" })).toBeTruthy();
   });
+});
+
+it("copies the actual account address and closes the account dialog", async () => {
+  installWallet();
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+  mountWallet();
+  await connect();
+  fireEvent.click(await screen.findByLabelText("Connected account"));
+  const dialog = screen.getByRole("dialog", { name: "Wallet account" });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Copy Address" }));
+  expect(await screen.findByRole("status")).toBeTruthy();
+  expect(writeText).toHaveBeenCalledWith(firstAccount);
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close dialog" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("shows clipboard failure without claiming a copy succeeded", async () => {
+  installWallet();
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error("Denied")) } });
+  mountWallet();
+  await connect();
+  fireEvent.click(await screen.findByLabelText("Connected account"));
+  fireEvent.click(screen.getByRole("button", { name: "Copy Address" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("Could not copy");
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("marks only the actual network connected and exposes only allowed testnets", async () => {
+  installWallet();
+  mountWallet();
+  await connect();
+  fireEvent.click(await screen.findByLabelText("Wallet network"));
+  const dialog = screen.getByRole("dialog", { name: "Switch Networks" });
+  expect(within(dialog).getByRole("button", { name: "Hedera Testnet Connected" }).getAttribute("aria-pressed")).toBe("true");
+  expect(within(dialog).getByRole("button", { name: "Sepolia" }).getAttribute("aria-pressed")).toBe("false");
+  expect(within(dialog).getAllByRole("button")).toHaveLength(3);
 });

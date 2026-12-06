@@ -472,3 +472,34 @@ h1, .page-intro h1 { font-family: var(--font-display); font-weight: 400; letter-
   .primary-nav { grid-row: 3; width: 100%; gap: 0; }
   .primary-nav a { flex: 1; justify-content: center; padding-inline: 8px; font-size: 13px; }
 }
+
+.wallet-network-trigger, .wallet-account-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 700; box-shadow: 0 4px 16px #0000000d; }
+.wallet-network-trigger:hover, .wallet-account-trigger:hover { background: #f4f3f3; border-color: #c9c5c7; }
+.wallet-network-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wallet-network-trigger { min-width: 0; max-width: 190px; }
+.wallet-chevron { flex-shrink: 0; }
+.wallet-avatar { font-size: 18px; background: #ff94a4; text-transform: none; }
+.wallet-dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 1px solid #e5e1e3; border-radius: 30px; background: white; color: var(--ink); box-shadow: 0 20px 80px #00000030; overflow-y: auto; font-family: var(--font-inter), sans-serif; }
+.wallet-dialog::backdrop { background: #00000060; }
+.wallet-dialog-account { background: #f4f4f4; }
+.wallet-dialog-body { position: relative; padding: 28px 20px 20px; }
+.wallet-dialog-close { position: absolute; top: 18px; right: 18px; display: grid; place-items: center; width: 34px; height: 34px; border: 1px solid #dedede; border-radius: 50%; background: #ededed; color: #626566; font-size: 28px; line-height: 1; }
+.wallet-dialog-close:hover { background: #dedede; }
+.wallet-dialog-title { margin: 4px 44px 28px 8px; font-size: 23px; font-weight: 750; letter-spacing: -.04em; }
+.wallet-account-profile { display: flex; align-items: center; flex-direction: column; gap: 16px; padding: 6px 0 26px; }
+.wallet-avatar-large { width: 88px; height: 88px; font-size: 46px; }
+.wallet-account-profile h3 { margin: 0; font-size: 25px; font-weight: 750; letter-spacing: -.04em; }
+.wallet-account-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.wallet-account-actions button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 92px; border: 0; border-radius: 18px; background: white; color: var(--ink); box-shadow: 0 4px 16px #00000003; font-size: 15px; font-weight: 600; }
+.wallet-account-actions button:hover { background: #eaeaea; }
+.wallet-account-actions svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.wallet-full-address { margin: 14px 4px 0; color: var(--muted); font-size: 11px; text-align: center; overflow-wrap: anywhere; user-select: all; }
+.wallet-network-list { display: grid; gap: 8px; }
+.wallet-network-option { display: flex; align-items: center; gap: 12px; min-height: 64px; width: 100%; border: 0; border-radius: 16px; padding: 12px; text-align: left; background: transparent; color: var(--ink); font-size: 17px; font-weight: 650; }
+.wallet-network-option:hover { background: #f2f2f2; }
+.wallet-network-option[aria-pressed="true"] { background: var(--ink); color: white; box-shadow: 0 4px 12px #0000001a; }
+.wallet-chain-mark { display: grid; place-items: center; flex-shrink: 0; width: 36px; height: 36px; border-radius: 50%; background: #35383b; color: white; font-size: 27px; }
+.wallet-connected-status { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; font-size: 12px; font-weight: 600; }
+.wallet-connected-status > span { width: 8px; height: 8px; border-radius: 50%; background: #5cdf80; }
+.wallet-dialog [role="alert"] { margin: 12px 4px 0; font-size: 13px; }
+@media (max-width: 520px) { .wallet-network-trigger, .wallet-account-trigger { padding: 8px 10px; gap: 7px; font-size: 12px; } .wallet-network-trigger { max-width: 155px; } .wallet-connected-status { font-size: 11px; } .wallet-network-option { gap: 8px; font-size: 15px; } }

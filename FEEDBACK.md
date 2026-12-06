@@ -1262,3 +1262,165 @@ Copy the following template for each update. Keep entries grouped by task; coord
   - Dev-server restarts mid-run: rehearse on `npm run build && npm start`.
 - Contract change: none.
 - Next task: FY replaces the OpenAI key and rehearses on the production build.
+
+### 2026-12-06 — Person 1 — UI-01 shared frontend frame
+- Status: IN_REVIEW; user requested frame first and deferred component redesigns.
+- Delivered / files: root layout, global theme tokens and AppShell; black header, white surfaces, pink accents, Inter UI and Source Serif 4 headings. Self-hosted variable fonts and OFL licenses under public/fonts. Added keyboard skip link and reduced-motion transition override. Component markup, functional data, APIs and execution behavior unchanged.
+- Tests run and results: PASS lint, strict typecheck, 2 existing shell tests, diff whitespace. Production build in progress; browser visual review and full regression NOT RUN at this point.
+- Evidence / PR / sanitized references: installed design-taste-frontend (tasteskill 2.5.1), genjutsu and motion-design globally for Codex with npx skills; confirmed installation paths under ~/.agents/skills. Reviewed upstream sources first. Installer scanners reported critical flags for Taste and Motion Design; no bundled checker/browser/download scripts executed. Global skills available next turn; repo dependency manifests unchanged.
+- Blocker / owner / next action: visual human acceptance pending. Applied requested palette/font and frame scope over full marketing-page recipes (static export, full-screen sections, stock imagery and theatrical motion are unsuitable here). Existing component hardcoded lavender remains for later scoped migrations. Frozen files untouched; pre-existing ownership conflict remains outside this change.
+- Contract change: none.
+- Next task: redesign one component per user instruction: trade form (clear field groups/units and single main action), progress/results (one status hierarchy), agent details (readable evidence), history (scannable table), audit proof (compact provenance and disclosure). Preserve actual unavailable/error/loading states; no invented metrics or decorative charts. Use restrained CSS feedback with reduced-motion support; no added animation dependency.
+
+### 2026-12-06 — Person 1 — UI-01 frame verification
+- Status: IN_REVIEW.
+- Delivered / files: frame committed as f335e70; restored only Next build-generated tsconfig.json and next-env.d.ts changes to their clean startup contents.
+- Tests run and results: PASS production build (24 Workflow steps, 4 workflows), lint, strict typecheck, 2 shell tests and staged whitespace check. Full regression, browser screenshots, responsive visual acceptance and live wallet interactions NOT RUN. npm ci NOT RUN (no dependency change).
+- Evidence / PR / sanitized references: local production compilation of self-hosted fonts and all routes succeeded; no live provider mutation or deployment.
+- Blocker / owner / next action: human visual review at mobile/tablet/desktop widths; existing component styling intentionally pending.
+- Contract change: none.
+- Next task: user-selected individual component redesign, starting with trade form recommended.
+
+### 2026-12-06 — Person 1 — UI-01 wallet control reference styling
+- Status: IN_REVIEW.
+- Delivered / files: ConnectWallet.tsx, globals.css and existing wallet regression tests. Rounded pink disconnected action; white connected network selector/account disclosure, address-derived pink avatar and chevron, full address and Disconnect in native keyboard-accessible disclosure. Actual account/network from wagmi; MetaMask injected-only remains unchanged. Motion Design guidance used for restrained press/hover feedback with reduced-motion override.
+- Tests run and results: PASS lint, strict typecheck, 8 wallet/shell tests, diff whitespace. Browser visual review, real extension interaction, full suite and production rebuild NOT RUN for this scoped UI change.
+- Evidence / PR / sanitized references: existing real wagmi connector tests exercise connect, both testnet switches, rejection, account removal and disconnect through the new disclosure. No RainbowKit dependency or extra wallet connector installed. Reference translated to existing app controls; no multi-wallet chooser introduced.
+- Blocker / owner / next action: human visual acceptance pending.
+- Contract change: none.
+- Next task: user review of wallet control, then next requested component.
+
+### 2026-12-06 — Person 1 — UI-01 resizable navbar and letter-swap links
+- Status: IN_REVIEW.
+- Delivered / files: AppShell, NavbarLink, global navbar styles, user-supplied public/Logo.svg (included as requested, SVG contents unchanged), shell/animation tests. Removed fixed Hedera badge and link icons; exact labels Investigation / Agents / History; Inter AURA wordmark. White rounded sticky navigation contracts beyond 100px scroll, wraps on smaller screens; original routes/wallet preserved. Bounded 300ms hover/focus letter swap, stable accessible label/layout, cleanup on leave/blur/unmount, reduced-motion support. Motion Design timing/feedback guidance applied.
+- Tests run and results: PASS lint, strict typecheck, 10 focused wallet/shell/navbar tests and diff whitespace. Initial reduced-motion assertion counted a Next Link timer; corrected to assert the animation's interval is never created. Production rebuild and browser visual acceptance pending; full suite and live wallet NOT RUN.
+- Evidence / PR / sanitized references: reviewed public Aceternity resizable-navbar source at https://ui.aceternity.com/components/resizable-navbar. 21st registry URLs returned HTTP 403; requested @21st-dev CLI reports API_KEY_21ST required for cnippet-dev/m-random-letter-swap-1. Implemented original dependency-free equivalent rather than claiming the gated source was installed. No installers run over AURA, no dependency/config change or borrowed code copied.
+- Blocker / owner / next action: exact 21st letter-swap package retrieval blocked by registry authentication; current equivalent ready for user review. Frozen docs untouched.
+- Contract change: none.
+- Next task: visual navbar acceptance, then next user-selected component.
+
+### 2026-12-06 — Person 1 — UI-01 navbar build verification
+- Status: IN_REVIEW.
+- Delivered / files: navbar change bcfb642; restored only build-generated tsconfig.json and next-env.d.ts edits.
+- Tests run and results: PASS production build (24 Workflow steps / 4 workflows), lint, strict typecheck, 10 focused tests, whitespace check. Browser visual acceptance, full suite and live wallet tests NOT RUN; no dependency change, npm ci NOT RUN.
+- Evidence / PR / sanitized references: all app routes compile; no live mutation or deployment performed.
+- Blocker / owner / next action: human visual acceptance of desktop/mobile navbar and hover effect. Exact gated 21st source remains unavailable; local equivalent disclosed.
+- Contract change: none.
+- Next task: next user-selected UI component.
+
+### 2026-12-06 — Person 1 — UI-01 responsive navbar and neutral focus
+- Status: IN_REVIEW.
+- Delivered / files: globals.css; constrained navbar frame to available viewport width; small screens stack brand, wallet and navigation without forcing desktop minimum widths. Replaced pink focus rings with neutral keyboard-visible rings throughout shared controls and graph selection.
+- Tests run and results: PASS lint, typecheck, 4 shell/navbar tests; whitespace check before commit. Browser visual acceptance NOT RUN.
+- Evidence / PR / sanitized references: scoped CSS change only; retained keyboard focus indicators rather than removing them.
+- Blocker / owner / next action: wallet dialog replacements follow as separate coherent change.
+- Contract change: none.
+- Next task: account and network dialogs matching user references.
+
+### 2026-12-06 — Person 1 — UI-01 wallet account and network dialogs
+- Status: IN_REVIEW.
+- Delivered / files: ConnectWallet, new WalletDialog, globals.css, wallet tests. Native modal dialogs portaled to body; browser modal focus handling, Escape/backdrop/close dismissal. Account reference layout with decorative emoji avatar, actual abbreviated/full address, Copy Address and Disconnect tiles; honest clipboard errors/status. Network reference layout with only actual allowed Hedera Testnet/Sepolia state, connected indicator, guarded pending switch and visible rejection. White controls and neutral hover/focus borders; black selected network row fits requested theme. No new dependency.
+- Tests run and results: PASS lint, strict typecheck, 13 focused wallet/shell/navbar tests and whitespace check. Tests shim native dialog methods in jsdom only; real wagmi connector events exercise both network switches, account removal, disconnect, copy/error and network allowlist. Corrected missing whitespace in network button's accessible name. Build and browser visual/native-dialog acceptance pending; full suite/live wallet NOT RUN.
+- Evidence / PR / sanitized references: real account and chain state only; no signing/submission/deployment. Motion Design guidance applied without adding an animation library.
+- Blocker / owner / next action: human responsive visual acceptance, native keyboard focus/Escape verification in real browser.
+- Contract change: none.
+- Next task: production build and user review.
+
+### 2026-12-06 — Person 1 — UI-01 dialog Strict Mode lifecycle and final evidence
+- Status: IN_REVIEW.
+- Delivered / files: WalletDialog effect no longer calls close during cleanup, preventing Strict Mode effect replay from dismissing a newly opened dialog. Native removal handles top-layer cleanup. Added regression test; restored only build-generated tsconfig.json/next-env.d.ts edits.
+- Tests run and results: PASS 10 wallet tests including Strict Mode regression, lint and strict typecheck after lifecycle correction. Production build PASS immediately before this narrow correction (24 steps / 4 workflows); not rebuilt afterward. Prior focused shell/navbar/wallet run PASS 13 tests before adding the new regression. Full suite, npm ci (no dependencies changed), real-browser native focus/Escape/responsiveness and live extension interaction NOT RUN.
+- Evidence / PR / sanitized references: prior atomic commits 18d35ee and 3cd891d; no service contract, signing, transaction or deployment change.
+- Blocker / owner / next action: user visual acceptance pending; retain IN_REVIEW.
+- Contract change: none.
+- Next task: user review at phone/tablet/desktop sizes, then next requested component.
+
+### 2026-12-06 — Person 1 — UI-01 centered navbar and borderless focus
+- Status: IN_REVIEW.
+- Delivered / files: globals.css; equal desktop side tracks center nav links independently of connected wallet width. Smaller screens retain their centered navigation row. Removed clicked focus outlines and hover border recoloring; keyboard focus uses underlining/background instead of rings, per user request.
+- Tests run and results: PASS lint, typecheck, 4 focused shell/navbar tests and whitespace check. Browser review pending.
+- Evidence / PR / sanitized references: visual/layout CSS only; no wallet/route changes.
+- Blocker / owner / next action: all three requested 21st.dev registry sources return HTTP 403; public demos say source requires an account. Local equivalents will be used, not claimed installed.
+- Contract change: none.
+- Next task: shared staggered selection control, pink progress bars, expanded graph/timeline.
+
+### 2026-12-06 — Person 1 — UI-01 staggered dropdown selectors
+- Status: IN_REVIEW.
+- Delivered / files: StaggeredSelect, three form select call sites, global animation styles, selector and investigation tests. Keyboard-selectable combobox/listbox with stable actual values, selected/active states, outside/blur/Escape dismissal and disabled pending state; short stagger and reduced-motion override. Wallet network dialog rows use the same stagger. Existing permitted network/pair values unchanged.
+- Tests run and results: PASS lint, typecheck, 15 focused dropdown/investigation/wallet tests and whitespace. Updated native-select assertion to open the popup before checking its two options. Browser review pending.
+- Evidence / PR / sanitized references: 21st.dev uniquesonu/animated-staggered-dropdown registry HTTP 403; public demo reviewed, source requires account. Original local equivalent; no new dependency or installer writes over app.
+- Blocker / owner / next action: exact gated package unavailable; user visual acceptance pending.
+- Contract change: none.
+- Next task: pink progress bar for pending requests and recorded lifecycle progress.
+
+### 2026-12-06 — Person 1 — UI-01 pink progress bars
+- Status: IN_REVIEW.
+- Delivered / files: reusable ProgressBar, pending request, stress validation and RunStatusWidget integrations; pink fill, visible label/count, accessible determinate/indeterminate states and reduced-motion fallback. Lifecycle bar counts recorded resolved stages (including partial/failed/skipped); it does not claim approval, elapsed-time progress or future evaluation completion.
+- Tests run and results: PASS lint, strict typecheck, 16 focused progress/run-view/investigation tests plus analysis-results regression; whitespace checked before commit. Browser review pending.
+- Evidence / PR / sanitized references: intentui/progress-bar registry HTTP 403; public demo reviewed; original local implementation, no invented progress percentage during unknown work.
+- Blocker / owner / next action: exact gated source unavailable; timeline follows.
+- Contract change: none.
+- Next task: graph-left, fully expanded timeline-right with all public analysis and evidence.
+
+### 2026-12-06 — Person 1 — UI-01 expanded graph and analysis timeline
+- Status: IN_REVIEW.
+- Delivered / files: AgentFlow, StoredTradeView, AnalysisResults, StressSummary, economic/identity/review presentation, global styles and regressions. Left graph retains actual nodes/edges; right numbered/check-mark timeline renders all 13 grouped stages plus supporting records at once. Graph clicks scroll to sections; narrow screens stack columns and short viewports avoid an inaccessible sticky graph. Full agent reasoning/evidence/policy reasons, all recorded simulation questions/metrics, signatures, source references and version records are visible without disclosures/tabs. Independent evaluation/private forecast boundary preserved. Receipt output no longer substitutes the quote when actual amount is unavailable.
+- Tests run and results: PASS lint, strict typecheck, 23 focused run-view/analysis/request-stage/review tests, whitespace. Added regression for fourth sentence, sixth evidence and sixth policy reason; all 100 returned stress checks are rendered in the test. Full suite/build/browser checks follow.
+- Evidence / PR / sanitized references: shadcnui-blocks/timeline-05 registry HTTP 403; public demo inspected, original local timeline equivalent. No data-provider, policy, execution authorization, API or public schema mutation.
+- Blocker / owner / next action: exact gated packages unavailable; human visual acceptance pending. Timeline only renders data already returned by owner-scoped APIs; unrevealed forecast payload/salt not added.
+- Contract change: none.
+- Next task: full regression, production build and responsive browser checks where available.
+
+### 2026-12-06 — Person 1 — UI-01 dropdown regression integration
+- Status: IN_REVIEW.
+- Delivered / files: trade-workspace regression now opens the combobox before checking the same two allowed pairs, then cancels before amount submission. Exact raw-unit/auth/logout/idempotency assertions unchanged.
+- Tests run and results: initial full suite FAIL 1 obsolete native-select assertion / 734 passed / 7 live skipped. Corrected test PASS all 3 workspace regressions; whitespace PASS. Full suite rerun/build follow. check:baseline FAIL on pre-existing frozen Person 2/3 ownership rows, unchanged by this work.
+- Evidence / PR / sanitized references: no runtime mutation in this follow-up; no test removed or requirement weakened.
+- Blocker / owner / next action: pre-existing baseline conflict requires team resolution outside this workflow; no frozen-file edits.
+- Contract change: none.
+- Next task: sequential full suite and production build, responsive browser check.
+
+### 2026-12-06 — Person 1 — UI-01 full verification handoff
+- Status: IN_REVIEW; user visual acceptance pending.
+- Delivered / files: atomic UI commits 09641b9 (centered navbar/clicked borders), 0c083c1 (staggered dropdowns), e8c6806 (pink progress), 2af8484 (expanded timeline) and 8060e6e (workspace regression). Restored only build-generated tsconfig.json/next-env.d.ts edits; frozen files unchanged from session start.
+- Tests run and results: PASS final lint, strict typecheck, 735 tests across 88 files / 7 opt-in live tests SKIPPED, production build (24 Workflow steps / 4 workflows), whitespace. Read-only built-app HTTP smoke PASS 200 with logo, all three navigation labels, Connect Wallet and honest signed-login gate. npm ci NOT RUN because dependency manifests/lockfile unchanged. check:baseline FAIL remains the pre-existing immutable Person 2/3 ownership conflict against 22b8716.
+- Evidence / PR / sanitized references: production app temporarily served on 127.0.0.1:3012 for read-only smoke and stopped afterward. Browser attempt failed: browser access host unavailable, so viewport screenshots, real keyboard/pointer/native modal and authenticated full-result visual review NOT RUN. No live investigation, model call, signing, HCS message, swap or deployment performed. No invented runtime results added.
+- Blocker / owner / next action: exact 21st package sources remain account-gated/HTTP 403; disclosed original local equivalents based on public demos. Team owns baseline conflict; user reviews desktop/phone layout with existing authenticated investigation.
+- Contract change: none; APIs, module boundaries, schemas, authorization and private forecast boundary unchanged.
+- Next task: user acceptance of centered connected navbar and fully expanded graph/timeline, then next selected component.
+
+### 2026-12-06 — Person 1 — UI-01 compact navbar and neutral status card
+- Status: IN_REVIEW.
+- Delivered / files: globals.css; connected wallet controls share a non-wrapping grid row, reduced button sizes/padding/avatar, single-row tablet navbar and compact brand/wallet row on phones (nav links stay on their centered second row). Equal desktop side tracks retained. Live status card removes state-colored top border, phase/pulse/expiry accents; state wording stays intact and progress/primary action remain pink.
+- Tests run and results: PASS lint, strict typecheck, 24 focused shell/wallet/run-view tests, whitespace. Browser visual acceptance pending.
+- Evidence / PR / sanitized references: CSS presentation only, no provider/auth/action mutation.
+- Blocker / owner / next action: blueprint registry returned 403; public preview inspected for the next graph change. No frozen-file mutation.
+- Contract change: none.
+- Next task: selected sticky detail panel left, blueprint-style read-only workflow graph right.
+
+### 2026-12-06 — Person 1 — UI-01 selected blueprint and sticky stage details
+- Status: IN_REVIEW.
+- Delivered / files: AgentFlow, globals.css, run-view regressions. Restored selected stage inspection on the left with sticky positioning, viewport-bounded scrolling and full reasoning/evidence; graph on right uses dotted blueprint canvas, rounded cards/icons, ports and neutral connectors. Hover/focus previews, click pins selection; all 13 actual stage groups remain. Supporting records remain expanded below graph. Compact wallet/neutral status already committed as f3f114f.
+- Tests run and results: PASS lint, strict typecheck, 16 focused run-view/workspace/analysis tests and whitespace. Full regression/build follow; browser visual acceptance pending.
+- Evidence / PR / sanitized references: automateflows/interactive-workflow-blueprint registry HTTP 403; public preview inspected. Original read-only adaptation; no editor actions, fake nodes, workflow mutation or dependency added. Prior full findings/evidence remain available per selected stage. Private forecast boundary unchanged.
+- Blocker / owner / next action: exact gated package unavailable; user visual acceptance needed for sticky panel and compact connected navbar.
+- Contract change: none.
+- Next task: full tests/build and handoff.
+
+### 2026-12-06 — Person 1 — UI-01 blueprint verification
+- Status: IN_REVIEW.
+- Delivered / files: continued selected-stage blueprint layout; compact wallet/neutral status committed separately as f3f114f. Restored only production-build-generated config edits.
+- Tests run and results: PASS lint, focused 16 tests, full suite 735 passed / 7 opt-in live skipped, production build (24 steps / 4 workflows), strict typecheck and whitespace. Initial commit hook failed on missing generated .next-dev type files; no bypass used; final retry follows. Browser visual acceptance NOT RUN (previous browser host unavailable); npm ci NOT RUN (no dependency change).
+- Evidence / PR / sanitized references: no live investigation, HCS message, swap or deployment. Frozen files untouched. Existing baseline ownership conflict remains separate.
+- Blocker / owner / next action: human visual review of phone/tablet connected navbar and sticky selected details. Exact blueprint source HTTP 403; original local adaptation disclosed.
+- Contract change: none.
+- Next task: user visual acceptance, then next selected component.
+
+### 2026-12-06 — Person 1 — UI-01 optional full-width technical report
+- Status: IN_REVIEW.
+- Delivered / files: AgentFlow, StoredTradeView, globals.css; native collapsed Full technical report disclosure moved outside and below the two-column flow/detail layout. Opening spans full content width; complete specialist analysis and stress records included in report while selected-stage panel stays available above.
+- Tests run and results: PASS lint, strict typecheck, 15 focused run-view/workspace tests, whitespace. Browser visual check/full suite/build NOT RUN for this narrow presentation change.
+- Evidence / PR / sanitized references: no API/provider/auth/execution change; existing owner-scoped report data only. Native summary supports pointer and keyboard toggling.
+- Blocker / owner / next action: human visual acceptance pending.
+- Contract change: none.
+- Next task: user review of report disclosure and width.

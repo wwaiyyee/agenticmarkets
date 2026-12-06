@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { AnalysisResults, type AnalysisResult } from "@/components/AnalysisResults";
 const report = { status: "AVAILABLE" as const, recommendation: "INVESTIGATE", riskScore: 20, reasoning: "Measured fixture findings", evidence: [{ value: "Observed fixture source", source: "test-only source", observedAt: "2026-12-06T00:00:00Z" }] };
@@ -19,10 +19,11 @@ it("visualizes genuine response values, keeps unknown risk unplotted and offers 
   expect(screen.getAllByText("Not computed")).toHaveLength(2);
   expect(screen.getByText(/2 PASS · 98 FAIL/)).toBeTruthy();
   expect(screen.getByText(/Decision readiness: FAIL/)).toBeTruthy();
-  expect(screen.getByText(/Observed fixture source/)).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: /Simulation.*Partial analysis/ }));
+  expect(screen.getAllByText(/Observed fixture source/)).toHaveLength(6);
+  expect(screen.getByRole("heading", { name: "Simulation findings" })).toBeTruthy();
   expect(screen.getAllByText("Quote costs missing").length).toBeGreaterThan(0);
-  expect(screen.getByRole("progressbar", { name: "Stress checks processed" }).getAttribute("value")).toBe("100");
-  expect(screen.queryByText("Test question 100")).toBeNull();
-  expect(screen.getByText(/Missing cost input/)).toBeTruthy();
+  expect(screen.getByRole("progressbar", { name: "Stress checks processed" }).getAttribute("aria-valuenow")).toBe("100");
+  expect(screen.getByRole("heading", { name: "S100 · Test question 100" })).toBeTruthy();
+  expect(screen.getAllByText(/Missing cost input/).length).toBeGreaterThan(0);
+  expect(document.querySelector("details")).toBeNull();
 });

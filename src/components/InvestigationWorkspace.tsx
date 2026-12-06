@@ -4,6 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { parseUnits } from "viem";
 import { useWalletSession } from "@/lib/wallet-session";
 import { TradeAnalysisInputSchema, TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
+import { ProgressBar } from "./ProgressBar";
+import { StaggeredSelect } from "./StaggeredSelect";
 import { StoredTradeView } from "./StoredTradeView";
 import { PRICING_NOTE, analysisPriceLabel } from "@/lib/service-fee";
 import { continuationInProgress } from "./ReviewPanel";
@@ -49,13 +51,13 @@ function TradeForm() {
   }
   return <><section className="panel demo-detail trade-form"><h2>Investigate a supported swap</h2><p className="questions"><strong>Should I trade? Under what conditions? Can I trust the answer?</strong> Six AI agents answer, each signed by its ENS identity, with the forecast recorded on Hedera before the outcome.</p><p>This analysis submits no swap or service payment; you approve any swap afterwards.</p>
     <form onSubmit={event => { event.preventDefault(); void submit(); }}><div className="stress-controls">
-      <label>Supported pair<select disabled={pending} value={network} onChange={event => { setNetwork(event.target.value); setAmount(""); setId(null); setError(null); reservation.current = null; }}><option value="hedera-testnet">Hedera Testnet · HBAR → SAUCE</option><option value="ethereum-sepolia">Ethereum Sepolia · ETH → USDC</option></select></label>
+      <label>Supported pair<StaggeredSelect label="Supported pair" disabled={pending} value={network} onChange={value => { setNetwork(value); setAmount(""); setId(null); setError(null); reservation.current = null; }} options={[{ value: "hedera-testnet", label: "Hedera Testnet · HBAR → SAUCE" }, { value: "ethereum-sepolia", label: "Ethereum Sepolia · ETH → USDC" }]} /></label>
       <label>Amount ({hedera ? "HBAR" : "ETH"})<input disabled={pending} inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} /></label>
       <label>Maximum slippage (%)<input disabled={pending} inputMode="decimal" value={slippage} onChange={event => setSlippage(event.target.value)} /></label></div>
       <p className="form-note fee-note">Deep investigation: <strong>{analysisPriceLabel} per analysis</strong>. AURA adds no fee to the swap{PRICING_NOTE ? ` · ${PRICING_NOTE}` : ""}.</p>
       <p className="form-note">Destination: {hedera ? "SAUCE · 0.0.1183558" : "USDC on Sepolia"}. Choosing a network does not switch your wallet or authorize execution.</p>
       <button type="submit" className="button button-primary" disabled={pending || result.data?.status === "RUNNING"}>{pending ? "Collecting quote, agent findings and ENS proof…" : "Analyze supported swap"}</button></form>
-    {pending && <div role="status"><label htmlFor="analysis-progress">Fetching a quote and starting the agents…</label><progress id="analysis-progress" aria-label="Analysis in progress" /></div>}
+    {pending && <div role="status"><ProgressBar label="Fetching a quote and starting the agents…" /></div>}
     {error && <p role="alert">{error}</p>}{id && <p className="form-note"><Link href={`/investigations/${id}`}>Open saved investigation</Link></p>}</section>
     {id && (result.isPending ? <p role="status">Loading stored result…</p> : result.isError ? <p role="alert">{result.error.message}</p> : result.data && <StoredTradeView state={result.data} onChanged={() => void result.refetch()} onRerun={() => { window.scrollTo({ top: 0, behavior: "smooth" }); void submit(); }} />)}</>;
 }

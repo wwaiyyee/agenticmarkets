@@ -1,0 +1,31 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { StaggeredSelect } from "@/components/StaggeredSelect";
+afterEach(cleanup);
+const options = [{ value: "296", label: "Hedera Testnet" }, { value: "11155111", label: "Ethereum Sepolia" }];
+it("selects with arrows and Enter, preserves values on Escape and closes outside", () => {
+  const onChange = vi.fn();
+  render(<StaggeredSelect label="Network" value="296" options={options} onChange={onChange} />);
+  const trigger = screen.getByRole("combobox", { name: "Network" });
+  fireEvent.keyDown(trigger, { key: "ArrowDown" });
+  fireEvent.keyDown(trigger, { key: "ArrowDown" });
+  fireEvent.keyDown(trigger, { key: "Enter" });
+  expect(onChange).toHaveBeenCalledWith("11155111");
+  expect(screen.queryByRole("listbox")).toBeNull();
+  fireEvent.click(trigger);
+  fireEvent.keyDown(trigger, { key: "Escape" });
+  expect(onChange).toHaveBeenCalledTimes(1);
+  fireEvent.click(trigger);
+  fireEvent.pointerDown(document.body);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+});
+it("selects the clicked option and disables changes while pending", () => {
+  const onChange = vi.fn();
+  const { rerender } = render(<StaggeredSelect label="Network" value="296" options={options} onChange={onChange} />);
+  fireEvent.click(screen.getByRole("combobox"));
+  fireEvent.click(screen.getByRole("option", { name: "Ethereum Sepolia" }));
+  expect(onChange).toHaveBeenCalledWith("11155111");
+  rerender(<StaggeredSelect label="Network" value="11155111" options={options} onChange={onChange} disabled />);
+  fireEvent.click(screen.getByRole("combobox"));
+  expect(screen.queryByRole("listbox")).toBeNull();
+});

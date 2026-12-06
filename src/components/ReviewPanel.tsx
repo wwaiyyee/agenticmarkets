@@ -51,10 +51,10 @@ export function ReviewPanel({ state, onChanged, compact = false, now = Date.now(
   if (state.status !== "COMPLETED" || !state.result || !state.resultDigest) return null;
 
   if (state.review && compact) {
-    // The live status card already shows the outcome; keep the full workflow record one click away.
+    // Keep continuation records expanded alongside the live status and signing action.
     return <div className="review-compact">
       <SignPreparedSwap state={state} onChanged={onChanged} />
-      {state.continuation && <details className="review-details"><summary>Approval details</summary><ContinuationStatus state={state} /></details>}
+      {state.continuation && <section className="expanded-record"><h4>Approval details</h4><ContinuationStatus state={state} /></section>}
     </div>;
   }
   if (state.review) {

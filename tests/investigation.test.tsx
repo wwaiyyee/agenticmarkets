@@ -15,8 +15,10 @@ it("keeps private investigations inaccessible before wallet connection and signe
 it("limits the form to adapter-supported pairs and labels native input for the selected network", () => {
   vi.mocked(useWalletSession).mockReturnValue({ ...session, authenticated: true, walletReady: true, address: "0x1111111111111111111111111111111111111111" }); mount();
   expect(screen.getByLabelText("Amount (HBAR)")).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("Trade pair"), { target: { value: "ethereum-sepolia" } });
+  fireEvent.click(screen.getByRole("combobox", { name: "Supported pair" }));
+  fireEvent.click(screen.getByRole("option", { name: "Ethereum Sepolia · ETH → USDC" }));
   expect((screen.getByLabelText("Amount (ETH)") as HTMLInputElement).value).toBe("");
+  fireEvent.click(screen.getByRole("combobox", { name: "Supported pair" }));
   expect(screen.getAllByRole("option")).toHaveLength(2);
   const advanced = screen.getByText("Advanced options").closest("details");
   expect(advanced?.open).toBe(false);

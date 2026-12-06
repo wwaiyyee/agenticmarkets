@@ -62,18 +62,15 @@ function harness() {
 }
 
 describe("persisted authenticated Web3 → six agents → ENS workflow", () => {
-  it("falls back to inline execution when durable dispatch is unavailable", async () => {
+  it("preserves uncertain durable admission without duplicating provider work inline", async () => {
     const h = harness(), dispatch = vi.fn().mockRejectedValue(new Error("test-only workflow unavailable"));
     const handler = createTradeAnalysisHandlers({ ...h.deps, dispatch });
     const response = await handler.POST(http());
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(202);
     const state = TradeAnalysisStatusSchema.parse(await response.json());
-    expect(state.status).toBe("COMPLETED");
-    expect(state.telemetry?.topology?.nodes).toContain("sign_reports");
-    expect(state.telemetry?.events?.some(event => event.nodeId === "record_final_decision")).toBe(true);
-    expect(state.progress?.commitment?.status).toBe("WAITING");
-    expect(state.result?.analysis.completedStages).toHaveLength(7);
-    expect([...h.rows.values()][0].investigationState).toBe("COMPLETED");
+    expect(state.status).toBe("RUNNING");
+    expect(state.progress?.discovery?.status).toBe("WAITING");
+    expect(h.quoteProvider).not.toHaveBeenCalled();
     expect(dispatch).toHaveBeenCalledOnce();
   });
   it("dispatches to durable workflow when available and returns 202 without inline execution", async () => {
@@ -99,6 +96,8 @@ describe("persisted authenticated Web3 → six agents → ENS workflow", () => {
     expect(response.status).toBe(200);
     const result = TradeAnalysisStatusSchema.parse(await response.json());
     expect(result.status).toBe("COMPLETED");
+    expect(result.telemetry?.topology?.nodes).toContain("sign_reports");
+    expect(result.progress?.commitment?.status).toBe("WAITING");
     expect(result.result?.analysis.completedStages).toHaveLength(7);
     expect(result.result?.analysis.liquidityReport.reasoning).toContain("42 bps");
     expect(result.result?.trade.quoteResult.status).toBe("AVAILABLE");

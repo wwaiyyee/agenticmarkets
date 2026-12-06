@@ -175,7 +175,8 @@ export function createTradeAnalysisHandlers(deps: Deps = {}) {
             await deps.dispatch(id);
             return respond({ investigationId: id, status: "RUNNING" }, 202);
           } catch {
-            // Workflow unavailable; fall back to inline execution.
+            await store.progress?.(id, owner, "discovery", { status: "WAITING", updatedAt: new Date(now()).toISOString(), detail: "Durable admission is unavailable or uncertain. Retry the same request to reconcile; no inline duplicate was launched." });
+            return respond(project((await store.get(id, owner)) ?? reservation.record), 202);
           }
         }
         claimed = true;

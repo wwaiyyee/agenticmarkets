@@ -149,11 +149,10 @@ export async function executeInvestigation(params: RunInvestigationParams): Prom
     await store.complete(params.investigationId, params.userAddress, result, finalReport);
     await progress("complete", createProgressUpdate("SUCCEEDED", "Investigation report stored. Review outstanding evidence, signature and HCS gates before any Web3 operation."));
 
-  } catch (error) {
+  } catch {
     // Store error state
-    const errorMsg = error instanceof Error ? error.message : String(error);
-    await store.fail(params.investigationId, params.userAddress, errorMsg);
-    throw error;
+    await store.fail(params.investigationId, params.userAddress, "Investigation worker failed. Stored evidence remains available for review.");
+    throw new Error("Investigation worker unavailable");
   }
 }
 
@@ -177,10 +176,9 @@ export async function createAndRunInvestigation(params: {
     chainId: params.chainId,
   });
 
-  // Start execution (async, don't await)
-  executeInvestigation({ investigationId, userAddress: params.userAddress }).catch(error => {
-    console.error(`Investigation ${investigationId} failed:`, error);
-  });
+  // Await durable admission; never abandon a promise when the request ends.
+  const { dispatchInvestigation } = await import("./investigation-dispatch");
+  await dispatchInvestigation(investigationId);
 
   return investigationId;
 }

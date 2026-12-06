@@ -1056,3 +1056,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: E04/F-05 live forecast/source acceptance and verified HCS commitment/decision gates remain unavailable. No swap, paid provider call or chain mutation was performed.
 - Contract change: additive P1 telemetry/status/result projection; shared service interfaces unchanged.
 - Next task: durable legacy dispatch and final clean build/checks; record unresolved live gates explicitly.
+
+### 2026-12-06 — Person 1 — AI-05 investigation durable admission
+- Status: IN_REVIEW.
+- Delivered / files: legacy token submissions await Workflow admission with an opaque record ID and stable retained hook token; the Node step owns provider/DB work and disables automatic retries. Expired legacy worker leases expose an honest error with saved evidence. Exact-trade enqueue errors retain WAITING and reconcile through the same idempotency/hook path; no uncertain enqueue starts a duplicate inline graph. Raw worker error details are not persisted.
+- Tests run and results: PASS 14 focused trade/admission tests plus 2 checkpoint tests; strict typecheck PASS. Installed Workflow 5.9.0 types and current official Workflow event/admission documentation checked. Live Workflow start/restart/sleep NOT RUN.
+- Evidence / PR / sanitized references: admission test checks exact opaque argument and retained hook; outage test proves no provider call/inline duplicate. No live model/chain call.
+- Blocker / owner / next action: workflow admission/runtime infrastructure still requires live verification; forecast scheduling and HCS gates unchanged.
+- Contract change: no shared services; P1 worker/admission behavior only.
+- Next task: final build/regression and accurate architecture/handoff evidence.

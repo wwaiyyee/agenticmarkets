@@ -489,6 +489,11 @@ export function createInvestigationStore(collection: Collection): InvestigationS
         userAddress: userAddress.toLowerCase(),
       });
 
+      if (record && !["COMPLETED", "ERROR"].includes(record.state) && Date.now() - Date.parse(record.createdAt) > 10 * 60_000) {
+        await collection.updateOne({ investigationId, userAddress: userAddress.toLowerCase(), state: record.state },
+          { $set: { state: "ERROR", updatedAt: new Date().toISOString(), errors: [...(record.errors ?? []), "Worker lease expired. Inspect stored evidence before retrying."] } });
+        return await collection.findOne({ investigationId, userAddress: userAddress.toLowerCase() }) as InvestigationRecord | null;
+      }
       return record as InvestigationRecord | null;
     },
 

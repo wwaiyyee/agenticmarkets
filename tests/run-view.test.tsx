@@ -79,15 +79,17 @@ it("explains a blocked swap with the first real reason, not the override notes",
   expect(view.headline).toMatchObject({ title: "Swap not executed", detail: "The quote expired before execution." });
 });
 
-it("keeps every stage and full agent findings visible while graph clicks navigate", () => {
+it("inspects the selected stage in a persistent detail panel beside the blueprint", () => {
   render(<AgentFlow state={completed()} />);
   const graph = screen.getByRole("region", { name: "Agent flow" });
   expect(within(graph).getByRole("button", { name: "Market: Done" }).getAttribute("data-tone")).toBe("done");
   expect(within(graph).getByRole("button", { name: "You: Waiting" })).toBeTruthy();
   expect(within(graph).getByRole("button", { name: "Swap: Not started" })).toBeTruthy();
-  expect(within(graph).getByRole("list", { name: "Investigation timeline" }).querySelectorAll("[data-timeline-stage]")).toHaveLength(13);
+  expect(within(graph).getByRole("region", { name: "Workflow canvas" }).querySelectorAll("[data-stage-node]")).toHaveLength(13);
+  expect(within(graph).getByRole("region", { name: "Investigation blueprint" })).toBeTruthy();
   expect(graph.querySelector("details")).toBeNull();
   expect(screen.getByRole("heading", { name: "You", level: 3 })).toBeTruthy();
+  fireEvent.mouseEnter(within(graph).getByRole("button", { name: "Market: Done" }));
   expect(screen.getByText(/Testnet volatility is high/)).toBeTruthy();
   expect(screen.getByText("Risk 85/100")).toBeTruthy();
   fireEvent.click(within(graph).getByRole("button", { name: "Liquidity: Done" }));
@@ -165,15 +167,17 @@ it("explains skipped HCS and swap after a review-only approval and offers a fres
   expect(screen.getByRole("link", { name: "Start a new analysis" }).getAttribute("href")).toBe("/");
 });
 
-it("does not truncate later reasoning, evidence or policy reasons in the expanded timeline", () => {
+it("does not truncate the selected stage reasoning, evidence or policy reasons", () => {
   const state = completed();
   const analysis = state.result!.analysis;
   analysis.marketReport.reasoning = "First sentence. Second sentence. Third sentence. Fourth sentence remains visible.";
   analysis.marketReport.evidence = Array.from({ length: 6 }, (_, index) => ({ value: `Full evidence ${index + 1}`, source: `source-${index + 1}`, observedAt: at }));
   analysis.policy.reasons = Array.from({ length: 6 }, (_, index) => `Policy reason ${index + 1}`);
   render(<AgentFlow state={state} />);
+  fireEvent.click(screen.getByRole("button", { name: "Market: Done" }));
   expect(screen.getByText(/Fourth sentence remains visible/)).toBeTruthy();
   expect(screen.getByText("Full evidence 6")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Policy: Done" }));
   expect(screen.getByText("Policy reason 6")).toBeTruthy();
-  expect(screen.getByRole("list", { name: "Investigation timeline" }).querySelector("details")).toBeNull();
+  expect(screen.getByRole("complementary", { name: "Selected stage details" }).querySelector("details")).toBeNull();
 });

@@ -1,4 +1,5 @@
 "use client";
+import { Icon, type IconName } from "./Icon";
 import { StressSummary } from "./StressSummary";
 import { useId, useState, type ReactNode } from "react";
 import type { z } from "zod";
@@ -32,7 +33,8 @@ const EDGES: [string, string, "dashed"?][] = [
   ["forecast", "redteam"], ["redteam", "simulation"], ["simulation", "decision"], ["decision", "policy"],
   ["policy", "approval"], ["approval", "hcs"], ["hcs", "swap"], ["forecast", "score", "dashed"],
 ];
-const ROW = 96, HEIGHT = ROW * 8;
+const ROW = 112, HEIGHT = ROW * 8;
+const NODE_ICONS: Record<string, IconName> = { data: "search", market: "chart", security: "shield", liquidity: "layers", forecast: "lock", redteam: "shield", simulation: "chart", decision: "file", policy: "check", approval: "wallet", hcs: "file", swap: "swap", score: "chart" };
 const byId = Object.fromEntries(NODES.map(node => [node.id, node]));
 const TONE_LABEL: Record<Tone, string> = { done: "Done", running: "Working", waiting: "Waiting", failed: "Failed", idle: "Not started", skipped: "Skipped" };
 
@@ -154,12 +156,20 @@ export function AgentFlow({ state, children }: { state: State; children?: ReactN
   const tones = Object.fromEntries(NODES.map(node => [node.id, nodeTone(node.stages.map(id => stages[id]))])) as Record<string, Tone>;
   const defaultId = NODES.find(node => tones[node.id] === "running")?.id ?? NODES.find(node => tones[node.id] === "waiting" || tones[node.id] === "failed")?.id ?? "decision";
   const [pinned, setPinned] = useState<string | null>(null);
-  const selected = byId[pinned ?? defaultId];
-  const timelineId = useId();
+  const [hovered, setHovered] = useState<string | null>(null);
+  const selected = byId[hovered ?? pinned ?? defaultId];
+  const detailId = useId();
   const challenges = (state.telemetry ?? state.result?.telemetry)?.redTeamChallenges?.filter(challenge => challenge.resolutionStatus !== "ADDRESSED").length ?? 0;
 
-  return <section className="agent-flow" aria-label="Agent flow">
-    <div className="agent-graph" style={{ height: HEIGHT }}>
+  return <section className="agent-flow selected-stage-layout" aria-label="Agent flow">
+    <aside className="agent-detail-panel" aria-label="Selected stage details" id={detailId} key={selected.id} tabIndex={0}>
+      <AgentDetail node={selected} state={state} report={selected.role ? reports[selected.role] : undefined} stages={selected.stages.map(id => stages[id])} />
+    </aside>
+    <div className="workflow-column">
+    <section className="workflow-blueprint" aria-label="Investigation blueprint">
+      <header className="blueprint-heading"><div><h3>Investigation blueprint</h3><p>Select a stage to inspect its findings</p></div><span>Read-only workflow</span></header>
+      <div className="blueprint-viewport" role="region" aria-label="Workflow canvas" tabIndex={0}>
+      <div className="agent-graph blueprint-canvas" style={{ height: HEIGHT }} onMouseLeave={() => setHovered(null)}>
       <svg className="agent-edges" viewBox={`0 0 100 ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">
         {EDGES.map(([from, to, style]) => {
           const a = byId[from], b = byId[to], active = tones[from] === "done" && tones[to] !== "idle";
@@ -171,24 +181,23 @@ export function AgentFlow({ state, children }: { state: State; children?: ReactN
       {NODES.map(node => {
         const report = node.role ? reports[node.role] : undefined, tone = tones[node.id];
         return <button key={node.id} type="button" className={`agent-node node-${tone}${selected.id === node.id ? " node-selected" : ""}`}
-          style={{ left: `${node.x}%`, top: node.row * ROW + ROW / 2 }} aria-pressed={pinned === node.id}
+          style={{ left: `${node.x}%`, top: node.row * ROW + ROW / 2 }} aria-pressed={selected.id === node.id}
           aria-label={`${node.label}: ${TONE_LABEL[tone]}`} data-stage-node={node.id} data-tone={tone}
-          aria-controls={`${timelineId}-${node.id}`}
-          onClick={() => {
-            setPinned(node.id);
-            document.getElementById(`${timelineId}-${node.id}`)?.scrollIntoView?.({ block: "start", behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-          }}>
-          <span className="node-title">{node.label}{node.id === "redteam" && challenges > 0 && <span className="node-badge" title="Unresolved challenges">{challenges}</span>}</span>
+          aria-controls={detailId}
+          onMouseEnter={() => setHovered(node.id)} onFocus={() => setHovered(node.id)} onBlur={() => setHovered(null)}
+          onClick={() => setPinned(node.id)}>
+          {EDGES.some(([, to]) => to === node.id) && <span className={`node-port node-port-in${EDGES.some(([from, to]) => to === node.id && byId[from].row === node.row) ? " node-port-left" : ""}`} aria-hidden="true" />}
+          <span className="blueprint-node-heading"><span className="blueprint-node-icon"><Icon name={NODE_ICONS[node.id]} size={16} /></span><span className="node-title">{node.label}</span></span>
           <span className="node-caption">{report?.riskScore !== undefined ? `${report.recommendation} · risk ${Math.round(report.riskScore)}` : TONE_LABEL[tone]}</span>
+          {node.id === "redteam" && challenges > 0 && <span className="node-badge" title="Unresolved challenges">{challenges}</span>}
+          {EDGES.some(([from]) => from === node.id) && <span className={`node-port node-port-out${EDGES.some(([from, to]) => from === node.id && byId[to].row === node.row) ? " node-port-right" : ""}`} aria-hidden="true" />}
         </button>;
       })}
+      </div>
+      </div>
+      <footer className="blueprint-footer"><span>{NODES.length} stage groups · {EDGES.length} links</span><span>Live state from the stored investigation</span></footer>
+    </section>
+    {children && <div className="workflow-supporting-records">{children}</div>}
     </div>
-    <ol className="analysis-timeline" aria-label="Investigation timeline">
-      {NODES.map((node, index) => <li key={node.id} id={`${timelineId}-${node.id}`} className={`timeline-item timeline-${tones[node.id]}`} data-timeline-stage={node.id}>
-        <span className="timeline-marker" aria-hidden="true">{tones[node.id] === "done" ? "✓" : index + 1}</span>
-        <AgentDetail node={node} state={state} report={node.role ? reports[node.role] : undefined} stages={node.stages.map(id => stages[id])} />
-      </li>)}
-      {children && <li className="timeline-item timeline-records"><span className="timeline-marker" aria-hidden="true">14</span>{children}</li>}
-    </ol>
   </section>;
 }

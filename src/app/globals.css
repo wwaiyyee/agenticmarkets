@@ -607,3 +607,39 @@ input:focus-visible, select:focus-visible, [role="combobox"]:focus-visible { bac
 .run-widget .phase-running .phase-dot { background: #d8d5d7; }
 .run-widget .chip { background: #f1eff0; color: var(--ink); }
 .run-widget .quote-timer-low { color: var(--muted); }
+
+/* Selected stage stays in view on the left while the read-only blueprint occupies the right. */
+.selected-stage-layout { grid-template-columns: minmax(260px, .8fr) minmax(0, 1.2fr); gap: 28px; align-items: start; }
+.agent-detail-panel { position: sticky; top: 104px; align-self: start; max-height: calc(100dvh - 128px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 22px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); min-width: 0; overflow-wrap: anywhere; }
+.workflow-column { min-width: 0; }
+.workflow-blueprint { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow: hidden; }
+.blueprint-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; border-bottom: 1px solid var(--line); }
+.blueprint-heading h3 { margin: 0; font-size: 15px; font-weight: 650; }
+.blueprint-heading p { margin: 5px 0 0; color: var(--muted); font-size: 12px; }
+.blueprint-heading > span { font-size: 10px; color: var(--muted); white-space: nowrap; }
+.blueprint-viewport { overflow-x: auto; }
+.blueprint-canvas.agent-graph { position: relative; top: auto; min-width: 540px; border: 0; border-radius: 0; background: radial-gradient(circle at 1px 1px, #d6d2d4 1px, transparent 0) 0 0 / 18px 18px, #fafafa; }
+.blueprint-canvas .agent-node { width: 29%; max-width: 180px; padding: 0; gap: 0; align-items: stretch; text-align: left; border: 1px solid #d0cdcf; border-radius: 13px; background: white; color: var(--ink); box-shadow: 0 4px 12px #1717170d; }
+.blueprint-canvas .agent-node:hover, .blueprint-canvas .agent-node:focus-visible { transform: translate(-50%, -50%); background: #faf8f9; box-shadow: 0 5px 16px #17171716; }
+.blueprint-node-heading { display: flex; align-items: center; gap: 8px; padding: 12px 10px; min-height: 50px; }
+.blueprint-node-icon { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 7px; background: #f1eff0; flex-shrink: 0; }
+.blueprint-canvas .node-title { font-size: 12px; line-height: 1.35; }
+.blueprint-canvas .node-caption { display: block; padding: 9px 10px; border-top: 1px solid #eeebed; min-height: 34px; font-size: 10px; line-height: 1.45; color: var(--muted); }
+.blueprint-canvas .node-selected { border-color: #8c8589; background: var(--accent-soft); }
+.blueprint-canvas .node-running { animation: none; }
+.blueprint-canvas .node-skipped { border-style: dashed; }
+.blueprint-canvas .edge { stroke: #c4bfc2; stroke-width: 1.5; }
+.blueprint-canvas .edge-active { stroke: #666064; stroke-width: 2; }
+.node-port { position: absolute; width: 8px; height: 8px; background: #292527; border: 2px solid white; border-radius: 50%; z-index: 2; left: calc(50% - 4px); }
+.node-port-in { top: -5px; }
+.node-port-out { bottom: -5px; }
+.node-port-left { left: -5px; top: calc(50% - 4px); }
+.node-port-right { left: auto; right: -5px; bottom: calc(50% - 4px); }
+.blueprint-footer { display: flex; justify-content: space-between; gap: 16px; padding: 12px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; }
+.workflow-supporting-records { margin-top: 28px; overflow-wrap: anywhere; }
+.workflow-supporting-records .analysis-visuals, .workflow-supporting-records .analysis-stats, .workflow-supporting-records .economic-comparison { grid-template-columns: 1fr; }
+@media (max-width: 900px) {
+  .selected-stage-layout { grid-template-columns: 1fr; gap: 20px; }
+  .agent-detail-panel { top: 104px; max-height: min(38dvh, 360px); z-index: 10; }
+}
+@media (max-width: 640px) { .agent-detail-panel { top: 132px; padding: 18px; } .blueprint-heading { padding: 16px; } .blueprint-heading > span { display: none; } .blueprint-footer { flex-wrap: wrap; gap: 6px; } }

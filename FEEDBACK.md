@@ -1350,3 +1350,21 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: blueprint registry returned 403; public preview inspected for the next graph change. No frozen-file mutation.
 - Contract change: none.
 - Next task: selected sticky detail panel left, blueprint-style read-only workflow graph right.
+
+### 2026-12-06 — Person 1 — UI-01 selected blueprint and sticky stage details
+- Status: IN_REVIEW.
+- Delivered / files: AgentFlow, globals.css, run-view regressions. Restored selected stage inspection on the left with sticky positioning, viewport-bounded scrolling and full reasoning/evidence; graph on right uses dotted blueprint canvas, rounded cards/icons, ports and neutral connectors. Hover/focus previews, click pins selection; all 13 actual stage groups remain. Supporting records remain expanded below graph. Compact wallet/neutral status already committed as f3f114f.
+- Tests run and results: PASS lint, strict typecheck, 16 focused run-view/workspace/analysis tests and whitespace. Full regression/build follow; browser visual acceptance pending.
+- Evidence / PR / sanitized references: automateflows/interactive-workflow-blueprint registry HTTP 403; public preview inspected. Original read-only adaptation; no editor actions, fake nodes, workflow mutation or dependency added. Prior full findings/evidence remain available per selected stage. Private forecast boundary unchanged.
+- Blocker / owner / next action: exact gated package unavailable; user visual acceptance needed for sticky panel and compact connected navbar.
+- Contract change: none.
+- Next task: full tests/build and handoff.
+
+### 2026-12-06 — Person 1 — UI-01 blueprint verification
+- Status: IN_REVIEW.
+- Delivered / files: continued selected-stage blueprint layout; compact wallet/neutral status committed separately as f3f114f. Restored only production-build-generated config edits.
+- Tests run and results: PASS lint, focused 16 tests, full suite 735 passed / 7 opt-in live skipped, production build (24 steps / 4 workflows), strict typecheck and whitespace. Initial commit hook failed on missing generated .next-dev type files; no bypass used; final retry follows. Browser visual acceptance NOT RUN (previous browser host unavailable); npm ci NOT RUN (no dependency change).
+- Evidence / PR / sanitized references: no live investigation, HCS message, swap or deployment. Frozen files untouched. Existing baseline ownership conflict remains separate.
+- Blocker / owner / next action: human visual review of phone/tablet connected navbar and sticky selected details. Exact blueprint source HTTP 403; original local adaptation disclosed.
+- Contract change: none.
+- Next task: user visual acceptance, then next selected component.

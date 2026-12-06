@@ -98,6 +98,7 @@ describe("MetaMask injected wallet", () => {
     await waitFor(() => expect(getAccount(config).chainId).toBe(11155111));
     fireEvent.change(screen.getByLabelText("Wallet network"), { target: { value: "296" } });
     await waitFor(() => expect(getAccount(config).chainId).toBe(296));
+    fireEvent.click(screen.getByLabelText("Connected account"));
     fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
     expect(await screen.findByRole("button", { name: "Connect Wallet" })).toBeTruthy();
     expect(getAccount(config).isConnected).toBe(false);
@@ -122,7 +123,7 @@ describe("MetaMask injected wallet", () => {
     installWallet(296, false, true);
     const config = mountWallet();
     await connect();
-    await screen.findByRole("button", { name: "Disconnect" });
+    await screen.findByLabelText("Connected account");
     fireEvent.change(screen.getByLabelText("Wallet network"), { target: { value: "11155111" } });
     expect((await screen.findByRole("alert")).textContent).toContain("Network switch failed");
     expect(getAccount(config).chainId).toBe(296);

@@ -1233,3 +1233,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: human visual review at mobile/tablet/desktop widths; existing component styling intentionally pending.
 - Contract change: none.
 - Next task: user-selected individual component redesign, starting with trade form recommended.
+
+### 2026-12-06 — Person 1 — UI-01 wallet control reference styling
+- Status: IN_REVIEW.
+- Delivered / files: ConnectWallet.tsx, globals.css and existing wallet regression tests. Rounded pink disconnected action; white connected network selector/account disclosure, address-derived pink avatar and chevron, full address and Disconnect in native keyboard-accessible disclosure. Actual account/network from wagmi; MetaMask injected-only remains unchanged. Motion Design guidance used for restrained press/hover feedback with reduced-motion override.
+- Tests run and results: PASS lint, strict typecheck, 8 wallet/shell tests, diff whitespace. Browser visual review, real extension interaction, full suite and production rebuild NOT RUN for this scoped UI change.
+- Evidence / PR / sanitized references: existing real wagmi connector tests exercise connect, both testnet switches, rejection, account removal and disconnect through the new disclosure. No RainbowKit dependency or extra wallet connector installed. Reference translated to existing app controls; no multi-wallet chooser introduced.
+- Blocker / owner / next action: human visual acceptance pending.
+- Contract change: none.
+- Next task: user review of wallet control, then next requested component.

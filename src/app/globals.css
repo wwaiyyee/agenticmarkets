@@ -415,3 +415,24 @@ h1, .page-intro h1 { font-family: var(--font-display); font-weight: 400; letter-
 @media (prefers-reduced-motion: reduce) {
   button, a, summary { transition: none; }
 }
+
+/* Wallet entry and connected controls share the compact rounded reference shape. */
+.wallet-control { position: relative; }
+.wallet-control .wallet-connect { min-height: 48px; padding: 12px 20px; border-radius: 16px; font-weight: 700; background: var(--pink); color: var(--ink); box-shadow: 0 4px 16px #00000014; }
+.wallet-connect { transition: transform var(--motion-quick) var(--motion-ease), background var(--motion-quick) var(--motion-ease); }
+.wallet-connect:not(:disabled):hover { transform: translateY(-1px); }
+.wallet-connect:not(:disabled):active { transform: scale(.98); }
+.wallet-network select, .wallet-account summary { min-height: 48px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); font-size: 14px; font-weight: 700; box-shadow: 0 4px 16px #00000014; }
+.wallet-network select { max-width: 180px; padding: 10px 12px; cursor: pointer; }
+.wallet-account { position: relative; }
+.wallet-account summary { display: flex; align-items: center; gap: 9px; padding: 8px 13px 8px 9px; cursor: pointer; list-style: none; }
+.wallet-account summary::-webkit-details-marker { display: none; }
+.wallet-avatar { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--pink); color: var(--ink); font-size: 11px; text-transform: uppercase; }
+.wallet-chevron { width: 9px; height: 9px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); margin-left: 2px; }
+.wallet-account[open] .wallet-chevron { transform: translateY(2px) rotate(225deg); }
+.wallet-account-menu { position: absolute; right: 0; top: calc(100% + 10px); width: min(300px, calc(100vw - 32px)); padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); box-shadow: 0 12px 36px #00000024; z-index: 40; }
+.wallet-account-address { display: block; overflow-wrap: anywhere; font-size: 12px; line-height: 1.6; margin-bottom: 12px; }
+.wallet-account-menu .button { width: 100%; }
+.wallet-control > [role="alert"] { flex-basis: 100%; max-width: 320px; font-size: 13px; }
+@media (max-width: 680px) { .wallet-network select { max-width: 144px; font-size: 12px; } .wallet-account summary { font-size: 13px; } .wallet-control { justify-content: flex-end; } }
+@media (prefers-reduced-motion: reduce) { .wallet-connect { transition: none; } .wallet-connect:not(:disabled):hover, .wallet-connect:not(:disabled):active { transform: none; } }

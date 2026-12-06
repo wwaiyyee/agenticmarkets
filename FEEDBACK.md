@@ -397,3 +397,33 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Tests: PASS public Testnet lookup, local hollow-alias key match, env reload. Balance 100 HBAR. SAUCE relationship absent.
 - Delivered: handover evidence. No signature, association or swap submitted.
 - Next task: prepare authorized trading account association and recheck before swap simulation. Shared contract change: none.
+
+### 2026-12-06 — FY / Web3 — WEB-04 / WEB-05 trading account configured
+- Status: IN_REVIEW (configuration evidence only; no AURA swap performed).
+- Delivered / files: FEEDBACK and handover evidence only. FY added `HEDERA_TOPIC_ID`, `MONGODB_URI`, `HEDERA_AGENT_ACCOUNT_ID` and `HEDERA_AGENT_PRIVATE_KEY` to the ignored `.env.local`. Only key names were inspected; no values were printed or committed.
+- Tests run and results:
+  - PASS: read-only `verify-signer.mjs`, run with the agent variables mapped in, returned CURRENT_KEY_MATCH for trading account `0.0.11755482` (ECDSA, Testnet chain 296).
+  - PASS: trading account ID differs from the audit payer `0.0.11749638`.
+  - NOT RUN: MongoDB connectivity.
+- Evidence (public mirror, read-only):
+  - Trading account `0.0.11755482`, EVM `0x5497bc241e85e9a442c23495a2c2b548dacb9b30`, created by `0.0.2-1796524942-746305937` and funded with 100 HBAR. It was completed and associated with SAUCE in `0.0.7314364@1796525345.295367468` (relay ETHEREUMTRANSACTION to token `0.0.1183558`, fee 116238080 tinybars).
+  - At check time the trading account held 4860693920 tinybars (48.6 HBAR), 2763196928 raw SAUCE and had unlimited auto-associations.
+- Manual swaps made by FY outside AURA, through the SaucerSwap UI/MetaMask via the JSON-RPC relay (payer `0.0.7314364`). Both are SUCCESS:
+
+  | Item | Audit account `0.0.11749638` | Trading account `0.0.11755482` |
+  |---|---|---|
+  | Transaction ID | `0.0.7314364@1796525308.116910491` | `0.0.7314364@1796525357.209503739` |
+  | HBAR in | 100 | 50 |
+  | Raw SAUCE out | 5537240638 | 2763196928 |
+  | Gas fee (tinybars) | 23069920 | 23068000 |
+
+  - Audit account: SAUCE was associated first in `…@1796525295.057108517`. Its balance afterwards was 40790629579 tinybars.
+  - Both swap records show the same child pattern: an ETHEREUMTRANSACTION to router `0.0.19264` carrying the HBAR value, then a WHBAR `0.0.15058` mint via `0.0.15057`, WHBAR moved into pair `0.0.2656382`, and SAUCE moved from the pair to the sender. The receipt verifier should expect this pattern.
+- Limits: these are user wallet swaps, not AURA-guarded executions. They are not WEB-05 proof and must not be shown as AURA results. The audit payer was used for a swap. For key separation, keep it for HCS fees only from now on.
+- Blocker / owner / next action:
+  - Topic and trading-account blockers are cleared.
+  - Daily budget storage still needs agreement with WY.
+  - A live AURA swap still needs FY's explicit capped approval.
+  - `SEPOLIA_RPC_URL` and `UNISWAP_API_KEY` are still absent.
+- Contract change: none.
+- Next task: SaucerSwap swap builder and receipt verifier (unit-tested, no submission), then the budget reservation.

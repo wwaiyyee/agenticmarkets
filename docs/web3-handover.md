@@ -258,3 +258,25 @@ Re-run with Node 22: `AURA_MONGO_RESERVATION_TEST=1 node --env-file=.env.local n
 ### 2026-12-06 — Separate trader configured
 
 Read-only Testnet mirror lookup resolved trading alias `0x5497bc241E85E9A442c23495A2c2B548dAcb9b30` to `0.0.11755482`. Local ECDSA public-key derivation matched its hollow alias. Observed balance was 100 testnet HBAR. The mirror returned no SAUCE association for `0.0.1183558`. The ignored local settings now use the native numeric trading ID. Audit payer remains a separate account. Next live checkpoint is a separately authorized, fee-capped SAUCE association, followed by read-only checks of the resulting native key and association. Previous spending authorization covered the audit topic setup only.
+
+### Update: trading account configured (2026-12-06, later)
+
+`.env.local` now has `HEDERA_TOPIC_ID`, `MONGODB_URI`, `HEDERA_AGENT_ACCOUNT_ID` and `HEDERA_AGENT_PRIVATE_KEY` (key names checked only).
+
+- Trading account: `0.0.11755482`, ECDSA. It is separate from the audit payer and associated with SAUCE.
+- Signer check: CURRENT_KEY_MATCH.
+
+FY made two manual SaucerSwap UI swaps outside AURA. They are **not** AURA execution proof:
+
+| Account | Transaction | Swap |
+|---|---|---|
+| Audit | `0.0.7314364@1796525308.116910491` | 100 HBAR to SAUCE |
+| Trading | `0.0.7314364@1796525357.209503739` | 50 HBAR to SAUCE |
+
+Their mirror child records show the receipt pattern the verifier should check: router call with HBAR value, WHBAR mint, WHBAR to the pair, SAUCE from the pair to the recipient.
+
+In the "Still blocked" table above, the topic ID and trading-account rows are now cleared. MongoDB is configured but connectivity has not been tested. To verify the trading key, clear the agent variables and map them into the base names:
+
+`env -u HEDERA_AGENT_ACCOUNT_ID -u HEDERA_AGENT_PRIVATE_KEY HEDERA_ACCOUNT_ID=<agent id> HEDERA_PRIVATE_KEY=<agent key from env> node scripts/hedera/verify-signer.mjs`
+
+Next: the swap builder and receipt verifier (no submission), then the budget reservation, then one live capped swap after FY's explicit approval.

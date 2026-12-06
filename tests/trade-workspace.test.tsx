@@ -4,6 +4,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { InvestigationWorkspace } from "@/components/InvestigationWorkspace";
 import { useWalletSession } from "@/lib/wallet-session";
 vi.mock("@/lib/wallet-session", () => ({ useWalletSession: vi.fn() }));
+vi.mock("@/lib/fee-payment", () => ({ useFeeSchedule: vi.fn(() => ({ enabled: false })), payFee: vi.fn(), walletErrorMessage: (error: unknown) => (error instanceof Error ? error.message : String(error)) }));
+import { payFee, useFeeSchedule } from "@/lib/fee-payment";
 const session = { authenticated: true, walletReady: true, address: `0x${"1".repeat(40)}` as `0x${string}`, checking: false, pending: false, error: null, signIn: vi.fn(), signOut: vi.fn() };
 function mount() { return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><InvestigationWorkspace /></QueryClientProvider>); }
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
@@ -43,4 +45,25 @@ it("rejects excess decimals before network calls and preserves the retry key aft
   await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
   const calls = fetch.mock.calls as unknown as [string, RequestInit][];
   expect(calls[0][1].headers).toEqual(calls[1][1].headers);
+});
+
+it("pays the Hedera analysis fee once from the wallet, sends it with the request and reuses it on retry", async () => {
+  vi.mocked(useWalletSession).mockReturnValue(session);
+  const schedule = { enabled: true as const, chainId: 296 as const, recipientAccountId: "0.0.11755482", recipientEvm: "0x0000000000000000000000000000000000b35fda", analysisFeeTinybars: "100000000", swapFeeBps: 30 };
+  vi.mocked(useFeeSchedule).mockReturnValue(schedule);
+  vi.mocked(payFee).mockResolvedValue(`0x${"ab".repeat(32)}`);
+  const fetch = vi.fn(async () => Response.json({ error: "The fee payment was not found on Hedera Testnet yet." }, { status: 402 }));
+  vi.stubGlobal("fetch", fetch); mount();
+  expect(screen.getByText(/Analysis fee:/).textContent).toMatch(/1 HBAR.*paid from your wallet on Hedera Testnet.*0.3%/);
+  const button = screen.getByRole("button", { name: "Analyze supported swap" });
+  fireEvent.click(button);
+  await screen.findByText(/not found on Hedera Testnet yet\. Retry to reuse the same payment/);
+  expect(payFee).toHaveBeenCalledWith(schedule, 100_000_000n);
+  const [, options] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+  expect((options.headers as Record<string, string>)["X-Aura-Fee-Tx"]).toBe(`0x${"ab".repeat(32)}`);
+  fireEvent.click(button);
+  await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  expect(payFee).toHaveBeenCalledOnce();
+  const [, retry] = fetch.mock.calls[1] as unknown as [string, RequestInit];
+  expect((retry.headers as Record<string, string>)["X-Aura-Fee-Tx"]).toBe(`0x${"ab".repeat(32)}`);
 });

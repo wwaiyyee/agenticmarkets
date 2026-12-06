@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { InvestigationWorkspace } from "@/components/InvestigationWorkspace";
 import { useWalletSession } from "@/lib/wallet-session";
 vi.mock("@/lib/wallet-session", () => ({ useWalletSession: vi.fn() }));
+vi.mock("@/lib/fee-payment", () => ({ useFeeSchedule: () => ({ enabled: false }), payFee: vi.fn(), walletErrorMessage: String }));
 const session = { authenticated: false, walletReady: false, address: undefined, checking: false, pending: false, error: null, signIn: vi.fn(), signOut: vi.fn() };
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 function mount() { render(<QueryClientProvider client={new QueryClient()}><InvestigationWorkspace /></QueryClientProvider>); }

@@ -9,26 +9,6 @@ import "server-only";
 import type { InvestigationStore } from "./investigation-store";
 import type { StageProgress as ProgressUpdate, } from "./investigation-progress";
 
-// Map stages to progress percentages
-const STAGE_PROGRESS: Record<string, number> = {
-  discover_ens: 5,
-  snapshot: 15,
-  market: 20,
-  security: 25,
-  liquidity: 30,
-  merge: 35,
-  sign: 40,
-  commit: 45,
-  redteam: 55,
-  simulation: 65,
-  decision: 75,
-  policy: 85,
-  approval: 90,
-  complete: 100,
-};
-
-
-
 /**
  * Create progress reporter for an investigation
  */
@@ -38,14 +18,11 @@ export function createProgressReporter(
   store: InvestigationStore
 ): (stage: string, update: ProgressUpdate) => Promise<void> {
   return async (stage: string, update: ProgressUpdate) => {
-    const progress = STAGE_PROGRESS[stage] || undefined;
-
     await store.updateStageProgress(
       investigationId,
       userAddress,
       stage,
-      update,
-      progress
+      update
     );
   };
 }

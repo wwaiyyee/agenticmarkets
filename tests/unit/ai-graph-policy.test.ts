@@ -32,6 +32,13 @@ describe("parallel graph and analysis policy", () => {
     }
     const redteamStart = events.findIndex(event => event.stage === "redteam");
     for (const role of ["market", "security", "liquidity"]) expect(events.findIndex(event => event.stage === role && event.status !== "RUNNING")).toBeLessThan(redteamStart);
+    const merge = events.findIndex(event => event.stage === "merge");
+    const sign = events.findIndex(event => event.stage === "sign");
+    const commitment = events.findIndex(event => event.stage === "commitment");
+    expect(merge).toBeLessThan(sign);
+    expect(sign).toBeLessThan(commitment);
+    expect(commitment).toBeLessThan(redteamStart);
+    expect(events.find(event => event.stage === "commitment" && event.status === "WAITING")).toBeTruthy();
     expect(events.at(-1)).toEqual({ stage: "policy", status: "SUCCEEDED" });
   });
   it("awaits the specialist commitment boundary before red-team and isolates identity reducers", async () => {

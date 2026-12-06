@@ -66,11 +66,11 @@ export async function executeInvestigation(params: RunInvestigationParams): Prom
       version: agent.version,
     }));
 
-    if (agentIdentities.length > 0) {
+    if (agentIdentities.length === 6) {
       await store.storeAgentIdentities(params.investigationId, params.userAddress, agentIdentities);
       await progress("discover_ens", createProgressUpdate("SUCCEEDED", PROGRESS_MESSAGES.discover_ens.succeeded));
     } else {
-      await progress("discover_ens", createProgressUpdate("PARTIAL", "ENS agents unavailable, proceeding without signatures"));
+      await progress("discover_ens", createProgressUpdate("PARTIAL", `${agentIdentities.length}/6 identities resolved; unmatched identities remain unavailable.`));
     }
 
     // Step 3: Collect market snapshot
@@ -95,7 +95,7 @@ export async function executeInvestigation(params: RunInvestigationParams): Prom
       }
     }
 
-    await progress("snapshot", createProgressUpdate("SUCCEEDED", PROGRESS_MESSAGES.snapshot.succeeded));
+
 
     // Prepare liquidity identity (ENS signing)
     const liquidityIdentity: LiquidityIdentityDependencies | undefined = services.ens
@@ -109,17 +109,25 @@ export async function executeInvestigation(params: RunInvestigationParams): Prom
       instrument.chainId,
       {
         investigationId: params.investigationId,
-        loadObservations: loadLiveObservations,
+        loadObservations: async (request, signal) => {
+          const observations = await loadLiveObservations(request, signal);
+          await progress("snapshot", createProgressUpdate(Object.keys(observations).length ? "PARTIAL" : "FAILED", `${Object.keys(observations).length} provider observation groups returned; each is validated before use.`));
+          return observations;
+        },
         liquidityIdentity,
+        reportIdentity: { service: services.ens, parentName: config.ENS_PARENT_NAME },
+        onReports: reports => store.saveReports(params.investigationId, params.userAddress, reports),
         agentIdentities: rawAgentIdentities, // Pass raw format to LangGraph
         onProgress: progress, // Pass progress reporter to agents
         onEvent: async event => {
-          await store.appendEvent(params.investigationId, params.userAddress, event).catch(() => undefined);
+          await store.appendEvent(params.investigationId, params.userAddress, event);
         },
         timeoutMs: 30_000, // 30 second timeout per agent
         now: Date.now,
       }
     );
+
+    await progress("audit", { status: "WAITING", updatedAt: new Date().toISOString(), detail: "Final policy is available locally. Verified HCS decision anchoring is not integrated; execution stays blocked." });
 
     // Calculate economic benefit
     const economicAnalysis = evaluateEconomicBenefit({
@@ -137,7 +145,7 @@ export async function executeInvestigation(params: RunInvestigationParams): Prom
 
     // Store completed investigation
     await store.complete(params.investigationId, params.userAddress, result, finalReport);
-    await progress("complete", createProgressUpdate("SUCCEEDED", "Investigation complete"));
+    await progress("complete", createProgressUpdate("SUCCEEDED", "Investigation report stored. Review outstanding evidence, signature and HCS gates before any Web3 operation."));
 
   } catch (error) {
     // Store error state

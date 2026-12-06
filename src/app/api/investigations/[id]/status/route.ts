@@ -63,14 +63,26 @@ export async function GET(
       policy: record.policy,
       
       // Progress
+      progressUpdates: record.progressUpdates ?? {},
+      agentIdentities: record.agentIdentities ?? [],
+      reportIdentities: record.reportIdentities ?? {},
+      predictionCommitment: record.predictionCommitment ?? null,
+      auditReceipt: record.auditReceipt ?? null,
       completedStages: record.completedStages,
       errors: record.errors,
+      agentMessages: record.agentMessages ?? [],
+      redTeamChallenges: record.redTeamChallenges ?? [],
+      reportVersions: record.reportVersions ?? [],
+      events: record.events ?? [],
+      reinvestigationRound: record.reinvestigationRound ?? 0,
+      usageMetrics: record.usageMetrics,
+      finalReport: record.finalReport,
       
       // Approval status
       userApprovedAt: record.userApprovedAt,
       userRejectedAt: record.userRejectedAt,
       approvalNotes: record.approvalNotes,
-    });
+    }, { headers: { "Cache-Control": "private, no-store", Vary: "Cookie" } });
     
   } catch (error) {
     console.error("Get investigation status error:", error);

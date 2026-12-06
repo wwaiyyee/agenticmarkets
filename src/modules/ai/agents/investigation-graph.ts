@@ -39,6 +39,8 @@ export interface InvestigationDependencies {
   investigationId?: string;
   onProgress?: ProgressReporter;
   onEvent?: InvestigationEventListener;
+  /** Persist public report snapshots only; never forecast preimages or salts. */
+  onReports?: (reports: Partial<InvestigationState>) => Promise<void>;
   reportIdentity?: ReportIdentityDependencies;
   /** Forecast signing/commitment joins all three specialists before adversarial review. */
   afterSpecialists?: (state: InvestigationState) => Promise<void>;
@@ -72,7 +74,7 @@ export function mergeUpdates(left: Partial<InvestigationState>, right: Partial<I
 const GraphState = Annotation.Root({
   input: Annotation<InvestigationState>(),
   updates: Annotation<Partial<InvestigationState>>({ reducer: mergeUpdates, default: () => ({}) }),
-  revisedReports: Annotation<Partial<InvestigationState>>({ reducer: (a, b) => ({ ...a, ...b }), default: () => ({}) }),
+  revisedReports: Annotation<Partial<InvestigationState>>({ reducer: (a, b) => ({ ...a, ...b, reportIdentities: { ...a.reportIdentities, ...b.reportIdentities } }), default: () => ({}) }),
   errors: Annotation<string[]>({ reducer: (a, b) => [...new Set([...a, ...b])], default: () => [] }),
   completedStages: Annotation<string[]>({ reducer: (a, b) => [...a, ...b], default: () => [] }),
   evidenceRegistry: Annotation<EvidenceRecord[]>({ reducer: (a, b) => (b.length ? b : a), default: () => [] }),
@@ -126,7 +128,7 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
     errors: graph.errors,
   });
   if (!Number.isInteger(timeout) || timeout < 1 || timeout > 30_000) throw new Error("Invalid analysis timeout");
-  const node = (role: Role) => async (graph: typeof GraphState.State) => {
+  const node = (role: Role, deferSigning = false) => async (graph: typeof GraphState.State) => {
     const state = assembleState(graph);
     const key = `${role}Report` as const;
     try {
@@ -147,7 +149,7 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
       if (report.role !== role) throw new Error("Specialist role mismatch");
       for (const field of Object.keys(output)) if (field !== "errors" && !ownedOutputs[role].includes(field)) throw new Error("Specialist wrote unowned state");
       const { errors = [], ...updates } = output;
-      if (deps.reportIdentity) {
+      if (deps.reportIdentity && !deferSigning) {
         try {
           const signedReport = await bounded(() => signAgentReport(state, report, investigationId, deps.reportIdentity!), timeout);
           updates.reportIdentities = { [role]: { status: "VERIFIED", signedReport } };
@@ -157,7 +159,7 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
           errors.push(`${role}: identity verification unavailable; findings retained for review only`);
         }
       }
-      if (role === "liquidity" && deps.liquidityIdentity && !deps.reportIdentity) {
+      if (role === "liquidity" && deps.liquidityIdentity && !deps.reportIdentity && !deferSigning) {
         try {
           const signedReport = await bounded(() => signAndVerifyLiquidity(state, report, investigationId, deps.liquidityIdentity!), timeout);
           updates.liquidityIdentity = { status: "VERIFIED", signedReport };
@@ -183,7 +185,8 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
   const tracked = (role: Role) => async (graph: typeof GraphState.State) => {
     const startEvent = await emitEvent({ type: "AGENT_STARTED", nodeId: role, agentRole: role, summary: `${role} agent started analysis.` });
     await deps.onProgress?.(role, { status: "RUNNING", updatedAt: nowIso(), detail: `${role} agent is processing source evidence.` });
-    const result = await node(role)(graph);
+    const result = await node(role, ["market", "security", "liquidity"].includes(role))(graph);
+    await deps.onReports?.(result.updates);
     const updates: Partial<InvestigationState> = result.updates;
     const report = InternalReportSchema.parse(updates[`${role}Report`]);
     const reportEvent = await emitEvent({
@@ -202,13 +205,55 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
     .addNode("merge_commit", async graph => {
       const state = assembleState(graph);
       const evidenceRegistry = buildEvidenceRecordsFromObservations(state, (deps.now ?? Date.now)());
-      await deps.afterSpecialists?.(state);
+      await deps.onProgress?.("merge", { status: "SUCCEEDED", updatedAt: nowIso(), detail: "Joined the three specialist reports; evidence gaps remain explicit." });
       const ev = await emitEvent({
         type: "EVIDENCE_COLLECTED",
         nodeId: "merge_commit",
         summary: `Registered ${evidenceRegistry.length} validated evidence records.`,
       });
       return { evidenceRegistry, events: [ev] };
+    })
+    .addNode("sign_reports", async graph => {
+      const state = assembleState(graph);
+      const revisedReports: Partial<InvestigationState> = {};
+      await deps.onProgress?.("sign", { status: "RUNNING", updatedAt: nowIso(), detail: "Signing merged specialist reports against their ENS identity snapshots." });
+      for (const role of ["market", "security", "liquidity"] as const) {
+        const report = state[`${role}Report`];
+        if (!report) continue;
+        try {
+          const signedReport = deps.reportIdentity
+            ? await bounded(() => signAgentReport(state, report, investigationId, deps.reportIdentity!), timeout)
+            : role === "liquidity" && deps.liquidityIdentity
+              ? await bounded(() => signAndVerifyLiquidity(state, report, investigationId, deps.liquidityIdentity!), timeout)
+              : undefined;
+          if (!signedReport) throw new Error("Signer unavailable");
+          revisedReports.reportIdentities = { ...revisedReports.reportIdentities, [role]: { status: "VERIFIED", signedReport } };
+          if (role === "liquidity") revisedReports.liquidityIdentity = { status: "VERIFIED", signedReport };
+        } catch {
+          revisedReports.reportIdentities = { ...revisedReports.reportIdentities, [role]: { status: "FAILED", reason: "Matching source-backed ENS report signature is unavailable." } };
+          if (role === "liquidity" && deps.liquidityIdentity && !deps.reportIdentity) {
+            revisedReports.liquidityIdentity = { status: "FAILED", reason: "Liquidity attribution failed." };
+            revisedReports.poolLiquidity = undefined;
+            revisedReports.volume24h = undefined;
+            revisedReports.liquidityReport = unavailable("liquidity", "Liquidity report withheld: ENS identity/signature verification failed or source findings were unavailable.", state);
+          }
+        }
+      }
+      await deps.onReports?.(revisedReports);
+      const verified = Object.values(revisedReports.reportIdentities ?? {}).filter(identity => identity.status === "VERIFIED").length;
+      await deps.onProgress?.("sign", { status: verified === 3 ? "SUCCEEDED" : "PARTIAL", updatedAt: nowIso(), detail: `${verified}/3 specialist report signatures verified. Missing signatures withhold execution attribution.` });
+      const event = await emitEvent({ type: "REPORT_VERIFIED", nodeId: "sign_reports", summary: `${verified}/3 specialist report signatures verified.` });
+      return { revisedReports, events: [event] };
+    })
+    .addNode("commit_prediction", async graph => {
+      await deps.onProgress?.("commitment", { status: "RUNNING", updatedAt: nowIso(), detail: "Checking the server-owned immutable forecast commitment boundary." });
+      if (deps.afterSpecialists) await deps.afterSpecialists(assembleState(graph));
+      const detail = deps.afterSpecialists
+        ? "Forecast boundary returned. Verified HCS proof must be checked separately before execution."
+        : "Forecast signing, verified HCS commitment and independent evaluation scheduling are not wired. Analysis continues for review only.";
+      await deps.onProgress?.("commitment", { status: "WAITING", updatedAt: nowIso(), detail });
+      const event = await emitEvent({ type: "EVIDENCE_COLLECTED", nodeId: "commit_prediction", summary: detail });
+      return { events: [event] };
     })
     .addNode("collaborate_agents", async graph => {
       const state = assembleState(graph);
@@ -364,6 +409,7 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
         };
       });
 
+      await deps.onReports?.(revisedReports);
       return {
         revisedReports,
         evidenceRegistry: buildEvidenceRecordsFromObservations(state, (deps.now ?? Date.now)()),
@@ -398,7 +444,9 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
     })
     .addEdge(START, "market").addEdge(START, "security").addEdge(START, "liquidity")
     .addEdge(["market", "security", "liquidity"], "merge_commit")
-    .addEdge("merge_commit", "collaborate_agents")
+    .addEdge("merge_commit", "sign_reports")
+    .addEdge("sign_reports", "commit_prediction")
+    .addEdge("commit_prediction", "collaborate_agents")
     .addEdge("collaborate_agents", "redteam")
     .addConditionalEdges("redteam", (graph: typeof GraphState.State) => {
       if (deps.enableReinvestigation === false) return "simulation";

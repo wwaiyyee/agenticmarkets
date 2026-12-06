@@ -1020,3 +1020,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: actual forecast commitment/scheduling and decision anchoring remain unintegrated; detailed persisted UI follows. Frozen baseline ownership mismatch remains team-owned; frozen files unchanged.
 - Contract change: no shared service contract changes; P1 analysis projection permits absent stress results when simulation is skipped.
 - Next task: explicit graph boundaries and persisted detailed stage view.
+
+### 2026-12-06 — Person 1 — AI-01/UI-01 persisted graph boundaries
+- Status: IN_REVIEW.
+- Delivered / files: explicit LangGraph merge -> sign_reports -> commit_prediction boundaries before adversarial review. Missing commitment integration persists WAITING rather than a successful HCS claim. Specialist and revised reports checkpoint to MongoDB with role/schema/owner validation and majority writes; status returns persisted stages, identities, signature states and actual receipt fields. Event persistence errors propagate and stored events are retained. Removed the draft's fixed progress percentages and premature market-snapshot success.
+- Tests run and results: PASS 33 focused graph/identity/trade tests plus 2 checkpoint validation/failure tests; strict typecheck PASS before checkpoint tests, rechecking with commit hook. Live Mongo/ENS/HCS NOT RUN.
+- Evidence / PR / sanitized references: tests prove merge/sign/commit order, missing commitment WAITING and refusal to copy arbitrary graph state into public report checkpoints.
+- Blocker / owner / next action: HCS signing/commitment/evaluation source integration remains BLOCKED as above; no paid operation was performed. WAITING is review-only, never execution authorization.
+- Contract change: no shared service contracts; additive P1 callback and status projection.
+- Next task: detailed persisted graph view and durable dispatch; execution remains independently guarded.

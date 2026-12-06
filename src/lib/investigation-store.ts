@@ -14,7 +14,9 @@ import type { Collection } from "mongodb";
 import { z } from "zod";
 import type { InvestigationResult } from "@/modules/ai/agents/investigation-graph";
 import type { PolicyDecision } from "@/modules/ai/policy";
-import type { AgentReport } from "@/shared/types";
+import type { AgentReport, InvestigationState as GraphState } from "@/modules/ai/agents/types";
+import { InternalReportSchema } from "@/modules/ai/agents/report";
+import { LiquidityIdentitySchema } from "./analysis-result-schema";
 import type { AgentMessage } from "@/modules/ai/communication/messages";
 import type { InvestigationEvent } from "@/modules/ai/communication/events";
 import type { RedTeamChallenge, StructuredAgentReport } from "@/modules/ai/reports/agent-report";
@@ -170,6 +172,7 @@ export interface InvestigationStore {
   storeObservations(investigationId: string, userAddress: string, observations: { market?: unknown; security?: unknown; liquidity?: unknown; quote?: unknown; hts?: unknown }): Promise<void>;
   storePredictionCommitment(investigationId: string, userAddress: string, receipt: { topicId: string; sequenceNumber: string; consensusTimestamp: string; state: string }): Promise<void>;
   storeAuditReceipt(investigationId: string, userAddress: string, receipt: { topicId: string; sequenceNumber: string; consensusTimestamp: string; state: string }): Promise<void>;
+  saveReports(investigationId: string, userAddress: string, reports: Partial<GraphState>): Promise<void>;
   updateProgress(investigationId: string, userAddress: string, updates: UpdateProgressParams): Promise<void>;
   appendEvent(investigationId: string, userAddress: string, event: InvestigationEvent): Promise<void>;
   complete(investigationId: string, userAddress: string, result: InvestigationResult, finalReport?: FinalInvestigationReport): Promise<void>;
@@ -348,6 +351,25 @@ export function createInvestigationStore(collection: Collection): InvestigationS
       );
     },
 
+    async saveReports(investigationId, userAddress, reports) {
+      const fields: Record<string, unknown> = { updatedAt: new Date().toISOString() };
+      for (const role of ["market", "security", "liquidity", "redteam", "simulation", "decision"] as const) {
+        const value = reports[`${role}Report`];
+        if (value) {
+          const report = InternalReportSchema.parse(value);
+          if (report.role !== role) throw new Error("Persisted report role mismatch");
+          fields[`${role}Report`] = report;
+        }
+        const identity = reports.reportIdentities?.[role];
+        if (identity) fields[`reportIdentities.${role}`] = LiquidityIdentitySchema.parse(identity);
+      }
+      const saved = await collection.updateOne(
+        { kind: "INVESTIGATION_V1", investigationId, userAddress: userAddress.toLowerCase(), state: { $nin: ["COMPLETED", "ERROR"] } },
+        { $set: fields }, { writeConcern: { w: "majority", j: true } }
+      );
+      if (!saved.acknowledged || saved.matchedCount !== 1) throw new Error("Report checkpoint was not stored");
+    },
+
     /**
      * Update investigation progress as agents complete
      */
@@ -379,7 +401,7 @@ export function createInvestigationStore(collection: Collection): InvestigationS
         { investigationId, userAddress: userAddress.toLowerCase() },
         {
           $set: { updatedAt: now },
-          $push: { events: { $each: [event], $slice: -100 } } as never,
+          $push: { events: { $each: [event] } } as never,
         }
       );
     },
@@ -408,6 +430,7 @@ export function createInvestigationStore(collection: Collection): InvestigationS
             simulationReport: result.simulationReport,
             decisionReport: result.decisionReport,
             policy: result.policy,
+            reportIdentities: result.reportIdentities,
             completedStages: result.completedStages,
             errors: result.errors,
             ...(result.agentMessages ? { agentMessages: result.agentMessages } : {}),

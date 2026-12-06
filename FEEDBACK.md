@@ -1185,3 +1185,15 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Contract change: none to `src/shared`; new server env flag.
 - Next task: FY runs the demo with the settings in `docs/demo-full-flow.md`, then turns the flags off.
 
+### 2026-12-06 — Person 3 (FY, Web3) — first live end-to-end guarded swap (testnet demo override)
+- Status: IN_REVIEW (live evidence; override still needs team decision, see entry above).
+- Delivered / files: `6a706c7` bounded HCS decision re-checks (4 × 5 s) and 180 s SaucerSwap quotes, after run `94b07683…05c0` became INELIGIBLE although its decision reached consensus (topic seq 10, SUCCESS) 8.6 s after submission.
+- Tests run and results: PASS full suite 713 passed / 7 skipped; PASS lint; PASS typecheck. Live run below performed by FY in the UI with explicit consent.
+- Evidence / sanitized references (investigation `ca59a029…77a7`, Hedera Testnet, HBAR → SAUCE, 1 HBAR, 1% slippage):
+  - 6/6 ENS identities; six reports; forecast committed HCS topic `0.0.11750180` seq 11; policy REVIEW (weighted risk 38; simulation and decision agents REJECT); owner approved with audit + execution consent at 13:25:17 UTC.
+  - Decision `APPROVE`, policy `analysis-policy/2.3.0+testnet-demo-override`, anchored HCS seq 12 (`0.0.11749638@1796563513.343952300`, VERIFIED).
+  - Agent swap `0.0.11755482@1796563524.988800074`, consensus `1796563531.326401095`, SUCCESS, fee 0.2475 HBAR; agent received 54,936,826 raw SAUCE (quote expectedOut 54,936,826, minOut 54,387,457); continuation CONFIRMED, receipt verified. Independent mirror read: agent 47.362 → 46.115 HBAR.
+- Blocker / owner / next action: team to keep or remove the override; set execution flags back to `false` after the demo; evaluation of seq 9/11 forecasts pending (local workflow timers).
+- Contract change: none.
+- Next task: confirm Brier scoring live; push `6a706c7` and this entry.
+

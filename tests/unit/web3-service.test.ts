@@ -63,6 +63,28 @@ describe("Web3Service HCS lanes", () => {
     await expect(service.getQuote(fixtureSepoliaTradeRequest)).rejects.toThrow(ServiceUnavailableError);
   });
 
+  it("returns a Sepolia quote only after storing it with its provider quote", async () => {
+    const quote = { quoteId: "q-1" } as never;
+    const providerQuote = { quoteId: "provider-q-1" } as never;
+    const quoteSepolia = vi.fn(async () => ({ quote, providerQuote }));
+    const saveQuote = vi.fn(async () => undefined);
+    const service = createWeb3Service({ publisher: {} as HcsPublisher, commitments: {} as CommitmentService, quoteSepolia, saveQuote });
+    await expect(service.getQuote(fixtureSepoliaTradeRequest)).resolves.toBe(quote);
+    expect(saveQuote).toHaveBeenCalledWith(quote, providerQuote);
+    saveQuote.mockRejectedValueOnce(new Error("db down"));
+    await expect(service.getQuote(fixtureSepoliaTradeRequest)).rejects.toThrow("db down");
+    const unsaved = createWeb3Service({ publisher: {} as HcsPublisher, commitments: {} as CommitmentService, quoteSepolia });
+    await expect(unsaved.getQuote(fixtureSepoliaTradeRequest)).rejects.toThrow(ServiceUnavailableError);
+  });
+
+  it("stores Hedera quotes when a quote store is configured", async () => {
+    const quote = { quoteId: "q-h" } as never;
+    const saveQuote = vi.fn(async () => undefined);
+    const service = createWeb3Service({ publisher: {} as HcsPublisher, commitments: {} as CommitmentService, quoteHedera: vi.fn(async () => quote), saveQuote });
+    await expect(service.getQuote(fixtureHederaTradeRequest)).resolves.toBe(quote);
+    expect(saveQuote).toHaveBeenCalledWith(quote);
+  });
+
   it("keeps quote and swap lanes closed until they are built", async () => {
     const { service } = harness();
     await expect(service.getQuote(fixtureHederaTradeRequest)).rejects.toThrow(ServiceUnavailableError);

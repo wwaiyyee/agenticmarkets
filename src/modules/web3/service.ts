@@ -14,10 +14,13 @@ import { createHcsPublisher, type AuditEventRecord, type HcsPublisher } from "./
 import { createSdkSubmitter } from "./hedera/submitter";
 import { createMongoPredictionStore } from "./prediction-store";
 import { quoteSaucerSwap } from "./saucerswap/quote";
+import { createMongoQuoteStore, type StoredQuoteRecord } from "./quote-store";
+import { quoteUniswap, type UniswapProviderQuote, type UniswapQuoteResult } from "./uniswap/quote";
 
 import { reconcileSaucerSwap, type SwapReservation } from "./saucerswap/receipt";
 
 type ReservationLookup = (intentId: string) => Promise<SwapReservation | null>;
+type SaveQuote = (quote: SwapQuote, providerQuote?: UniswapProviderQuote) => Promise<void>;
 
 export class AuditPendingError extends Error {
   readonly code = "AUDIT_PENDING" as const;
@@ -40,6 +43,10 @@ export function createWeb3Service(deps: {
   commitments: CommitmentService;
   /** Hedera quote lane; absent until a separate trading account is configured. */
   quoteHedera?: (request: TradeRequest) => Promise<SwapQuote>;
+  /** Sepolia user lane; absent until UNISWAP_API_KEY is configured. */
+  quoteSepolia?: (request: TradeRequest) => Promise<UniswapQuoteResult>;
+  /** Server-side quote persistence. Guards load quotes from here, never from the client. */
+  saveQuote?: SaveQuote;
 }): Web3Service {
   async function anchor(eventId: string, publish: () => ReturnType<HcsPublisher["publish"]>): Promise<AuditReceipt> {
     const result = await publish();
@@ -73,7 +80,17 @@ export function createWeb3Service(deps: {
     },
 
     async getQuote(request) {
-      if (request.network === "hedera-testnet" && deps.quoteHedera) return deps.quoteHedera(request);
+      // A Sepolia quote is only executable with its stored provider quote, so it is returned only once saved.
+      if (request.network === "ethereum-sepolia" && deps.quoteSepolia && deps.saveQuote) {
+        const { quote, providerQuote } = await deps.quoteSepolia(request);
+        await deps.saveQuote(quote, providerQuote);
+        return quote;
+      }
+      if (request.network === "hedera-testnet" && deps.quoteHedera) {
+        const quote = await deps.quoteHedera(request);
+        if (deps.saveQuote) await deps.saveQuote(quote);
+        return quote;
+      }
       return notYet("getQuote");
     },
     async prepareUserSwap() { return notYet("prepareUserSwap"); },
@@ -97,6 +114,9 @@ export function createHederaWeb3Service(params: {
   topicId: string;
   /** Separate project trading account (HEDERA_AGENT_ACCOUNT_ID); never the audit payer. */
   tradingAccountId?: string;
+  /** Server-only Trading API key (UNISWAP_API_KEY); enables the Sepolia quote lane. */
+  uniswapApiKey?: string;
+  saveQuote?: SaveQuote;
   auditEvents: Collection<AuditEventRecord>;
   predictions: Collection<PredictionRecord>;
 }): Web3Service {
@@ -116,5 +136,11 @@ export function createHederaWeb3Service(params: {
     const executions = await getCollection<ExecutionReservationRecord>(COLLECTIONS.executions);
     return createMongoSwapReservationStore(executions).load(intentId);
   });
-  return createWeb3Service({ publisher, commitments, quoteHedera, loadSwapReservation });
+  const uniswapApiKey = params.uniswapApiKey;
+  const quoteSepolia = uniswapApiKey ? (request: TradeRequest) => quoteUniswap(request, { apiKey: uniswapApiKey }) : undefined;
+  const saveQuote: SaveQuote = params.saveQuote ?? (async (quote, providerQuote) => {
+    const quotes = await getCollection<StoredQuoteRecord>(COLLECTIONS.quotes);
+    await createMongoQuoteStore(quotes).save(quote, providerQuote);
+  });
+  return createWeb3Service({ publisher, commitments, quoteHedera, quoteSepolia, saveQuote, loadSwapReservation });
 }

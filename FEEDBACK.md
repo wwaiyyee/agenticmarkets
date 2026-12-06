@@ -1215,3 +1215,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: consent decision for the team. One click now sends `authorizeAudit` and `authorizeExecution` together, and the button text states both actions. Server checks (policy, HCS proof, quote expiry, caps, kill switch, guard) are unchanged. The non-compact review panel keeps separate checkboxes. WY to confirm this is acceptable as explicit opt-in.
 - Contract change: none.
 - Next task: push `fy` after FY approves.
+
+### 2026-12-06 — Person 3 (FY) — Business model display: AURA success fee
+- Status: IN_REVIEW
+- Delivered / files: `src/lib/service-fee.ts` (0.3% of the swap input, only on an executed swap, `SERVICE_FEE_COLLECTED=false`), shown in the form, status card and Approve text, labelled "not collected on testnet". FY asked for the simplest way to show that AURA will charge.
+- Tests run and results: lint PASS, vitest 727 passed / 7 skipped, `npm run build` PASS.
+- Evidence / PR / sanitized references: display only; no payment is requested, signed or verified.
+- Blocker / owner / next action: real fee collection is WEB-07 and stays off until after P0 and a team scope decision (AGENTS.md section 5). Collecting it would also need the economics gate back on (fee versus benefit) and a funding path from the user on the Hedera lane.
+- Contract change: none.
+- Next task: team decision on the fee model.

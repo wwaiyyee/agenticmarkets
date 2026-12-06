@@ -10,6 +10,7 @@ import { z } from "zod";
 import { createAuthHandlers } from "@/lib/auth";
 import { COLLECTIONS, getCollection } from "@/lib/mongodb";
 import { createInvestigationStore } from "@/lib/investigation-store";
+import { createServiceRegistry } from "@/lib/services";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -71,6 +72,24 @@ export async function POST(
     // Approve investigation
     await store.approve(investigationId, session.address, parsed.data.notes);
     
+    // Record decision to HCS audit trail (if configured)
+    // Note: This requires the policy decision to be in shared schema format with
+    // investigationId, reportHash, provenance, etc. Currently the AI module returns
+    // a different PolicyDecision shape, so this will fail until we add transformation.
+    let auditReceipt = null;
+    let auditError = null;
+    try {
+      const services = createServiceRegistry();
+      // This will throw ServiceUnavailableError if HCS not configured (expected in dev)
+      // or if policy format doesn't match shared schema (needs transformation)
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      auditReceipt = await services.web3.recordDecision(record.policy as any);
+    } catch (error) {
+      auditError = error instanceof Error ? error.message : String(error);
+      console.warn("HCS recordDecision skipped:", auditError);
+      // Continue - approval is logged locally, HCS recording is optional for MVP
+    }
+    
     // If execution consent given and policy is REVIEW (not REJECT), can proceed to guards
     // (This would integrate with WEB-05 execution guards)
     const canExecute = parsed.data.consentToExecution && record.policy.decision === "REVIEW";
@@ -79,6 +98,12 @@ export async function POST(
       investigationId,
       approved: true,
       canExecute,
+      auditReceipt: auditReceipt ? {
+        topicId: auditReceipt.topicId,
+        sequenceNumber: auditReceipt.sequenceNumber,
+        state: auditReceipt.state,
+      } : null,
+      auditError,
       message: canExecute 
         ? "Investigation approved. REVIEW policy allows execution with guards validation."
         : "Investigation approved. Execution blocked by REJECT policy or no consent.",

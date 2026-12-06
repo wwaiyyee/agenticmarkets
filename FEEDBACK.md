@@ -1248,3 +1248,17 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: none. The testnet demo override remains a departure from AGENTS.md section 1 for the team to keep or remove.
 - Contract change: approved by FY (additive optional fields only).
 - Next task: push `fy`; FY rehearses the demo.
+
+### 2026-12-06 — Person 3 (FY) — Live end-to-end run (testnet, authorized by FY)
+- Status: IN_REVIEW
+- Delivered / files: none (live verification only). Driven over HTTP against the local app (`npm run dev`, port 3000) with a throwaway in-memory test wallet that signed the normal login message; no key was stored or printed.
+- Tests run and results:
+  - Run 4ccd2739: NOT COMPLETED. The dev server restarted its worker at 22:46:14 local during report signing. Nothing was submitted (no HCS message, no swap).
+  - Run 54457ac7…f568: PASS, CONFIRMED in 51 s. Analysis ~20 s: 6/6 signed reports, policy REVIEW (38), forecast on HCS topic 0.0.11750180 seq 26. Approve & swap took 17 s: decision APPROVE `analysis-policy/2.3.0+testnet-demo-override` on seq 27 (tx `0.0.11749638@1796568442.033912320`). Swap tx `0.0.11755482@1796568446.243307544` CONFIRMED, verified, 1 HBAR → 54,888,251 raw SAUCE (exactly the quote), fee 24,459,430 tinybar. runCosts: 2 HCS messages, 1,494,112 tinybar.
+- Evidence / PR / sanitized references: as above.
+- Blocker / owner / next action:
+  - FY: `OPENAI_API_KEY` is rejected by OpenAI (401 incorrect key), so the one optional LLM peer-synthesis call fails closed. Reports, signatures, forecast and policy are unaffected; usage shows 0 calls. Replace the key.
+  - `OPENAI_MODEL=gpt-4o`, while the cost estimate uses gpt-4o-mini list prices: set gpt-4o-mini, or make the estimate model-aware.
+  - Dev-server restarts mid-run: rehearse on `npm run build && npm start`.
+- Contract change: none.
+- Next task: FY replaces the OpenAI key and rehearses on the production build.

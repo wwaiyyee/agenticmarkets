@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { runCollaborationRound } from "@/modules/ai/graph/collaboration";
+import { unavailable } from "@/modules/ai/agents/report";
 import { runInvestigation } from "@/modules/ai/agents/investigation-graph";
 import { createAgentMessage, validateMessageRoute } from "@/modules/ai/communication/messages";
 import { EvidenceRegistry } from "@/modules/ai/evidence-registry";
@@ -42,6 +44,13 @@ describe("collaborative multi-agent graph, economics, and reporting", () => {
         createdAt: timestamp,
       }),
     ).toThrow("Disallowed agent message route");
+  });
+
+  it("keeps missing risk unknown in cross-agent messages", async () => {
+    const state = { tokenSymbol: "TEST", tokenAddress: "0.0.123", chainId: 296, analysisAt: timestamp, errors: [] };
+    const result = await runCollaborationRound({ ...state, marketReport: unavailable("market", "Missing observations", state) }, { investigationId: "test-missing-risk", nowIso: timestamp });
+    expect(result.messages[0].content).toContain("risk is unavailable");
+    expect(result.messages[0].content).not.toContain("50/100");
   });
 
   it("validates evidence registry references and hashes data", () => {

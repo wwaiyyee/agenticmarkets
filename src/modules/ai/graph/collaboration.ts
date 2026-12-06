@@ -212,18 +212,19 @@ export async function runCollaborationRound(
 
   // Market -> Liquidity / Simulation
   if (state.marketReport) {
-    const marketRisk = state.marketReport.riskScore ?? 50;
-    if (marketRisk >= 40 || state.marketReport.recommendation !== "APPROVE") {
+    const marketRisk = state.marketReport.riskScore;
+    const marketRiskText = marketRisk === undefined ? "unavailable" : `${marketRisk}/100`;
+    if (marketRisk === undefined || marketRisk >= 40 || state.marketReport.recommendation !== "APPROVE") {
       const req = createAgentMessage({
         investigationId: params.investigationId,
         fromAgent: "market",
         toAgent: "liquidity",
         messageType: "REQUEST",
-        content: `Market risk is ${marketRisk}/100 (${state.marketReport.recommendation}). Verify whether pool depth and slippage tolerances remain sufficient under elevated volatility.`,
+        content: `Market risk is ${marketRiskText} (${state.marketReport.recommendation}). Verify whether pool depth and slippage tolerances remain sufficient under elevated volatility.`,
         evidenceIds: evidenceIds.filter(id => id.startsWith("ev-market-")),
         referencedReportIds: reportIds.filter(id => id.includes(":market:")),
         requestedAction: "Confirm quote price impact and pool depth against market volatility.",
-        priority: marketRisk >= 65 ? "HIGH" : "MEDIUM",
+        priority: marketRisk === undefined || marketRisk >= 65 ? "HIGH" : "MEDIUM",
         createdAt: params.nowIso,
       });
       messages.push(req);

@@ -1083,3 +1083,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: verified HCS and execution prerequisites unchanged.
 - Contract change: none.
 - Next task: final reproducible verification and documentation.
+
+### 2026-12-06 — Person 1 — AI-03 unknown-risk message correction
+- Status: IN_REVIEW.
+- Delivered / files: removed the adopted peer-message draft's invented 50/100 fallback for missing Market risk. Unknown risk is explicitly unavailable and requests cautious follow-up.
+- Tests run and results: PASS 8 collaboration regressions, strict typecheck. Clean npm ci PASS on Node 22.23.4 with pinned lockfile; npm reported inherited peer/deprecation warnings and 52 dependency vulnerabilities (28 moderate, 24 high). No dependency versions were changed or audit fix run.
+- Evidence / PR / sanitized references: regression asserts missing risk is not printed as 50/100; no provider call.
+- Blocker / owner / next action: dependency audit triage remains separate; full final build/regression follows.
+- Contract change: none.
+- Next task: final checks and evidence handoff.

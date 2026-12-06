@@ -254,3 +254,7 @@ Adapter tests cover reopening the store, concurrent duplicate claims, conflictin
 FY configured the URI locally. The opt-in test passed against the configured database using the application config loader and execution indexes. Two concurrent claims produced one reservation. A second MongoClient recovered the original after the first client closed, and a conflicting transaction reference was rejected. Cleanup confirmed the temporary collection was gone. This resolves the URI and live reservation recovery blockers. Database server failover, production collection initialization, a real signed forecast and live swap execution are separate checkpoints.
 
 Re-run with Node 22: `AURA_MONGO_RESERVATION_TEST=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/live/mongodb-reservation.live.test.ts`. This explicitly opted-in check creates and removes its own randomly named collection.
+
+### 2026-12-06 — Separate trader configured
+
+Read-only Testnet mirror lookup resolved trading alias `0x5497bc241E85E9A442c23495A2c2B548dAcb9b30` to `0.0.11755482`. Local ECDSA public-key derivation matched its hollow alias. Observed balance was 100 testnet HBAR. The mirror returned no SAUCE association for `0.0.1183558`. The ignored local settings now use the native numeric trading ID. Audit payer remains a separate account. Next live checkpoint is a separately authorized, fee-capped SAUCE association, followed by read-only checks of the resulting native key and association. Previous spending authorization covered the audit topic setup only.

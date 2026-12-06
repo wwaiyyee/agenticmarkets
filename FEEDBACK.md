@@ -391,3 +391,9 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Evidence: test fixture confined to a uniquely named temporary collection in the configured database. No credentials recorded.
 - Contract change: none.
 - Next task: separate trader for live swap simulation. A real ENS-signed forecast is still needed for live WEB-02.
+
+### 2026-12-06 — FY / Web3 — F-04 trading account
+- Status: IN_REVIEW. Native trading ID configured locally and verified distinct from audit payer.
+- Tests: PASS public Testnet lookup, local hollow-alias key match, env reload. Balance 100 HBAR. SAUCE relationship absent.
+- Delivered: handover evidence. No signature, association or swap submitted.
+- Next task: prepare authorized trading account association and recheck before swap simulation. Shared contract change: none.

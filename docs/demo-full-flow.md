@@ -2,7 +2,39 @@
 
 Status: first live run on 2026-12-06 reached REVIEW with the forecast and decision on HCS (details below); live scoring pending. Each live step below needs the owner's explicit go-ahead on the day (HCS messages and swaps are real testnet transactions).
 
-## Chosen demo: option A (decided by FY, 2026-12-06)
+## Current plan: full flow with the testnet demo override (FY, 2026-12-06 evening)
+
+FY asked to demo the whole flow including a guarded swap, keeping the current user flow. Added for that:
+- Simulation and decision now **always run** (six reports, six signatures, stress test). An open red-team challenge is an explicit policy reason, so the analysis still says REVIEW honestly.
+- SaucerSwap quotes last **120 s** (was 30 s), so review plus the HCS decision fit before expiry.
+- `ENABLE_DEMO_REVIEW_OVERRIDE` (off by default, needs `ENABLE_TESTNET_EXECUTION`): the owner may execute a **REVIEW** decision, never REJECT. Only the risk verdict and stress readiness are set aside. Consent, flags, six verified identities and signatures, forecast proof, quote expiry, the HCS decision receipt, agent caps, kill switch and the transaction guard all still apply. The HCS decision carries `policyVersion …+testnet-demo-override` and the note "TESTNET DEMO OVERRIDE…", shown in the approval reasons. **This departs from AGENTS.md section 1**; see FEEDBACK.md.
+
+### Settings for the demo run (restart `npm run dev` after editing)
+
+```
+PREDICTION_WINDOW_SECONDS=600
+ENABLE_TESTNET_EXECUTION=true
+ENABLE_AUTONOMOUS_EXECUTION=true
+ENABLE_DEMO_REVIEW_OVERRIDE=true
+```
+
+Set all three flags back to `false` straight after the demo.
+
+### Steps
+
+1. `/agents`: six identities and track record.
+2. Hedera Testnet, HBAR → SAUCE, **1 HBAR, slippage 1%** (the agent lane refuses more than 3%; 10 HBAR per swap cap).
+3. Wait for the analysis (~20 s): six reports, forecast on HCS, policy REVIEW with its reasons.
+4. Within about 90 s of the analysis finishing: tick **both** boxes (HCS decision + guarded swap), Approve.
+5. Approval shows CONFIRMED: decision on HCS (with the override note), agent swap receipt from `0.0.11755482`.
+6. About 20 minutes later: Brier score on the request and on `/agents`.
+
+If step 5 is INELIGIBLE, the reasons list shows which non-overridable check failed (for example an expired quote or an unverified signature); run a fresh analysis.
+
+## Earlier plan: option A (superseded)
+
+Decided by FY, 2026-12-06, before the override was requested.
+
 
 Show the whole AURA flow up to the **correct REVIEW decision** and the later **Brier score**, then show a real SaucerSwap swap from earlier evidence. No policy threshold or HTS rule is changed for the demo.
 

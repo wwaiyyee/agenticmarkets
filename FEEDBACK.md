@@ -1172,3 +1172,16 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Contract change: additive `NOT_APPLICABLE` value in `TradeAnalysisMetaSchema.economicDecision`; no `src/shared` change.
 - Next task: authorized live rehearsal on Hedera with `PREDICTION_WINDOW_SECONDS=600`.
 
+### 2026-12-06 — Person 3 (FY, Web3) — demo: six agents always run, 120 s quotes, testnet REVIEW override (branch `fy`)
+- Status: IN_REVIEW. **Conflict with AGENTS.md section 1** ("only deterministic policy plus server-side authorization, verified live audit proof and transaction guard can allow AURA to execute"): FY explicitly asked to demo a guarded swap after live runs showed policy REVIEW for HBAR → SAUCE. The override is off by default and testnet-only; the team must confirm or remove it before release.
+- Delivered / files:
+  - `896aef5` simulation and decision always run after human review; open red-team challenges are a policy reason (never LOW_RISK) and stop the decision agent approving (`investigation-graph.ts`, `policy.ts`, `decision-agent.ts`).
+  - `8aa4a19` SaucerSwap quote lifetime 120 s (`SAUCERSWAP_QUOTE_TTL_SECONDS`); live runs left about 11 s to approve. Guard expiry checks unchanged.
+  - `727f9bb` `ENABLE_DEMO_REVIEW_OVERRIDE` (requires `ENABLE_TESTNET_EXECUTION`): REVIEW only, never REJECT; sets aside only the risk verdict and stress readiness; HCS decision `policyVersion` gets `+testnet-demo-override` and an explicit note; INELIGIBLE results keep the note.
+  - `b5a91d3` stale "unsigned/uncommitted" wording fixed.
+- Tests run and results: PASS full suite 712 passed / 7 skipped (opt-in live); PASS `eslint src tests`; PASS strict typecheck. NOT RUN: live override swap.
+- Evidence / sanitized references: live runs `6545db82…48eb` (forecast HCS seq 3, decision seq 4, INELIGIBLE: flags off, quote expired, policy REVIEW) and `45675614…be56e` (forecast HCS seq 6). Agent `0.0.11755482` balance read-only: 47.36 HBAR, SAUCE associated; caps 10 HBAR/swap, 100 HBAR/day, 300 bps, kill switch off.
+- Blocker / owner / next action: team decision on keeping the override; Sepolia market/liquidity provider still missing; evaluation results not anchored on HCS.
+- Contract change: none to `src/shared`; new server env flag.
+- Next task: FY runs the demo with the settings in `docs/demo-full-flow.md`, then turns the flags off.
+

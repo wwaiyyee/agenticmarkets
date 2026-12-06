@@ -3,10 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WagmiProvider } from "wagmi";
 import { getAccount } from "wagmi/actions";
-import { RainbowKitProvider } from "@rainbow-me/rainbowkit";
 import { ConnectWallet } from "@/components/ConnectWallet";
-import { createWalletConfig, walletConnectProjectId } from "@/lib/wagmi";
-import { getWalletConnectOptions } from "./setup";
+import { createWalletConfig } from "@/lib/wagmi";
 
 // Test-only EIP-1193 provider: exercise actual wagmi connector state and events.
 const firstAccount = "0x1111111111111111111111111111111111111111";
@@ -37,6 +35,7 @@ function installWallet(initialChain = 296, reject = false, rejectSwitch = false)
       if (method === "eth_accounts") return [firstAccount];
       if (method === "eth_chainId") return `0x${chainId.toString(16)}`;
       if (method === "wallet_requestPermissions" || method === "wallet_getPermissions") {
+        if (reject && method === "wallet_requestPermissions") throw Object.assign(new Error("User rejected the request."), { code: 4001 });
         return [{ parentCapability: "eth_accounts", caveats: [{ type: "restrictReturnedAccounts", value: [firstAccount] }] }];
       }
       if (method === "wallet_switchEthereumChain") {
@@ -58,7 +57,7 @@ function mountWallet() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <WagmiProvider config={config} reconnectOnMount={false}>
-      <QueryClientProvider client={queryClient}><RainbowKitProvider initialChain={296}><ConnectWallet /></RainbowKitProvider></QueryClientProvider>
+      <QueryClientProvider client={queryClient}><ConnectWallet /></QueryClientProvider>
     </WagmiProvider>,
   );
   return config;
@@ -74,82 +73,69 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function openMetaMask() {
+async function connect() {
   fireEvent.click(await screen.findByRole("button", { name: "Connect Wallet" }));
-  fireEvent.click(await screen.findByTestId("rk-wallet-option-metaMask"));
 }
 
-describe("RainbowKit wallet selection", () => {
-  it("uses the supplied project ID and only Hedera Testnet", async () => {
+describe("MetaMask injected wallet", () => {
+  it("configures only MetaMask and both permitted testnets", () => {
     const config = createWalletConfig();
-    expect(config.chains.map(chain => chain.id)).toEqual([296]);
-    expect(walletConnectProjectId).toBe("10b9d36199b9dabd0d4a197c971f0603");
-    await waitFor(() => expect(getWalletConnectOptions().length).toBeGreaterThan(0));
-    expect(getWalletConnectOptions().every(options => options.projectId === walletConnectProjectId && options.optionalChains.join() === "296")).toBe(true);
+    expect(config.chains.map(chain => chain.id)).toEqual([296, 11155111]);
+    expect(config.connectors.map(connector => connector.id)).toEqual(["metaMask"]);
   });
-
-  it("opens a wallet list with MetaMask, Rainbow and WalletConnect", async () => {
+  it("shows an honest extension error without QR/relay fallback", async () => {
     mountWallet();
-    fireEvent.click(await screen.findByRole("button", { name: "Connect Wallet" }));
-    expect(await screen.findByRole("dialog")).toBeTruthy();
-    expect(await screen.findByTestId("rk-wallet-option-metaMask")).toBeTruthy();
-    expect(screen.getByTestId("rk-wallet-option-walletConnect")).toBeTruthy();
-    expect(screen.getByTestId("rk-wallet-option-rainbow")).toBeTruthy();
+    await connect();
+    expect((await screen.findByRole("alert")).textContent).toContain("Install the browser extension");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
-
-  it("offers MetaMask's standard QR flow when the extension is missing", async () => {
-    mountWallet();
-    await openMetaMask();
-    expect(await screen.findByText(/scan with metamask/i)).toBeTruthy();
-  });
-
-  it("connects from Sepolia on Hedera and disconnects through RainbowKit's account dialog", async () => {
+  it("connects, switches both networks and disconnects", async () => {
     const provider = installWallet(11155111);
     const config = mountWallet();
-    await openMetaMask();
+    await connect();
     await waitFor(() => expect(getAccount(config).chainId).toBe(296));
-    fireEvent.click(await screen.findByTestId("rk-account-button"));
-    fireEvent.click(await screen.findByRole("button", { name: /disconnect/i }));
+    fireEvent.change(screen.getByLabelText("Wallet network"), { target: { value: "11155111" } });
+    await waitFor(() => expect(getAccount(config).chainId).toBe(11155111));
+    fireEvent.change(screen.getByLabelText("Wallet network"), { target: { value: "296" } });
+    await waitFor(() => expect(getAccount(config).chainId).toBe(296));
+    fireEvent.click(screen.getByRole("button", { name: "Disconnect" }));
     expect(await screen.findByRole("button", { name: "Connect Wallet" })).toBeTruthy();
     expect(getAccount(config).isConnected).toBe(false);
-    expect(provider.request.mock.calls.some(([request]) => request.method === "wallet_switchEthereumChain" && (request.params?.[0] as { chainId: string }).chainId === "0x128")).toBe(true);
+    expect(provider.request.mock.calls.some(([request]) => request.method === "wallet_switchEthereumChain")).toBe(true);
   });
-
-  for (const method of ["eth_requestAccounts", "wallet_switchEthereumChain"]) {
-    it(`keeps ${method} rejections disconnected with a RainbowKit retry action`, async () => {
-      const provider = installWallet(method === "wallet_switchEthereumChain" ? 11155111 : 296);
-      const original = provider.request.getMockImplementation()!;
-      let rejectRequest: () => void = () => { throw new Error("No wallet request is pending"); };
-      const pending = new Promise<void>(resolve => { rejectRequest = resolve; });
-      provider.request.mockImplementation(async request => {
-        if (request.method === method) {
-          await pending;
-          throw Object.assign(new Error("User rejected the request."), { code: 4001 });
-        }
-        return original(request);
-      });
-      const config = mountWallet();
-      await openMetaMask();
-      await screen.findByText("Confirm connection in the extension");
-      act(() => rejectRequest());
-      expect(await screen.findByRole("button", { name: /retry/i })).toBeTruthy();
-      expect(getAccount(config).isConnected).toBe(false);
+  it("keeps rejected connection disconnected and supports retry", async () => {
+    const provider = installWallet(296, true);
+    const config = mountWallet();
+    await connect();
+    await screen.findByRole("alert");
+    expect(getAccount(config).isConnected).toBe(false);
+    const original = provider.request.getMockImplementation()!;
+    provider.request.mockImplementation(async request => {
+      if (request.method === "eth_requestAccounts") return [firstAccount];
+      if (request.method === "wallet_requestPermissions") return [{ parentCapability: "eth_accounts", caveats: [{ type: "restrictReturnedAccounts", value: [firstAccount] }] }];
+      return original(request);
     });
-  }
-
-  it("only offers Hedera after an external chain change and follows account changes", async () => {
+    await connect();
+    await waitFor(() => expect(getAccount(config).isConnected).toBe(true));
+  });
+  it("preserves the current network when a switch is rejected", async () => {
+    installWallet(296, false, true);
+    const config = mountWallet();
+    await connect();
+    await screen.findByRole("button", { name: "Disconnect" });
+    fireEvent.change(screen.getByLabelText("Wallet network"), { target: { value: "11155111" } });
+    expect((await screen.findByRole("alert")).textContent).toContain("Network switch failed");
+    expect(getAccount(config).chainId).toBe(296);
+  });
+  it("handles unsupported chains and follows account removal", async () => {
     const provider = installWallet();
     const config = mountWallet();
-    await openMetaMask();
+    await connect();
     await waitFor(() => expect(getAccount(config).isConnected).toBe(true));
-    act(() => provider.emit("chainChanged", "0xaa36a7"));
-    fireEvent.click(await screen.findByTestId("rk-wrong-network-button"));
-    expect(await screen.findByTestId("rk-chain-option-296")).toBeTruthy();
-    expect(screen.queryByTestId("rk-chain-option-11155111")).toBeNull();
-    fireEvent.click(screen.getByTestId("rk-chain-option-296"));
-    await waitFor(() => expect(getAccount(config).chainId).toBe(296));
+    act(() => provider.emit("chainChanged", "0x1"));
+    expect(await screen.findByRole("option", { name: "Unsupported network" })).toBeTruthy();
     act(() => provider.emit("accountsChanged", [secondAccount]));
-    await waitFor(() => expect(screen.getByTestId("rk-account-button").textContent).toContain("222"));
+    await waitFor(() => expect(screen.getByLabelText("Connected account").textContent).toContain("222"));
     act(() => provider.emit("accountsChanged", []));
     expect(await screen.findByRole("button", { name: "Connect Wallet" })).toBeTruthy();
   });

@@ -10,7 +10,7 @@ const serverImports = ["auth", "config", "mongodb", "services", "rate-limit", "h
 );
 const compat = new FlatCompat({ baseDirectory: fileURLToPath(new URL(".", import.meta.url)) });
 export default [
-  { ignores: [".next/**", "node_modules/**", "packages/**"] },
+  { ignores: [".next/**", ".next-dev/**", "src/app/.well-known/workflow/**", "node_modules/**", "packages/**"] },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
     files: ["src/**/*.{ts,tsx}"],

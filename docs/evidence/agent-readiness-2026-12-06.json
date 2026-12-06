@@ -1,0 +1,374 @@
+{
+  "checkedAt": "2026-12-06T06:10:14.118Z",
+  "wrappedHbar": {
+    "completedStages": [
+      "liquidity",
+      "market",
+      "security",
+      "redteam",
+      "simulation",
+      "decision",
+      "policy"
+    ],
+    "agents": [
+      {
+        "role": "market",
+        "status": "AVAILABLE",
+        "method": "technical-heuristic/v2",
+        "recommendation": "INVESTIGATE",
+        "riskScore": 85,
+        "confidence": 43,
+        "evidenceCount": 5,
+        "reasoning": "Market Trend: BULLISH (momentum: 0). Top Signals: MACD NEUTRAL (50%), RSI NEUTRAL (50%), Bollinger NEUTRAL (50%). Volatility: 100/100 (HIGH risk). Recommendation: HOLD with 43% confidence"
+      },
+      {
+        "role": "security",
+        "status": "AVAILABLE",
+        "method": "hts-control-screen/v1",
+        "recommendation": "INVESTIGATE",
+        "riskScore": 10,
+        "confidence": 0,
+        "evidenceCount": 1,
+        "reasoning": "HTS controls: admin absent, freeze absent, wipe absent, supply present. Deleted: false; paused: false. A supply key can be expected for a wrapper; backing and key ownership are not verified by this check."
+      },
+      {
+        "role": "liquidity",
+        "status": "AVAILABLE",
+        "method": "pool-heuristic/v2",
+        "recommendation": "INVESTIGATE",
+        "riskScore": 65,
+        "confidence": 100,
+        "evidenceCount": 1,
+        "reasoning": "Pool depth/turnover heuristic; TVL cannot establish executable concentrated-liquidity slippage. Liquidity trend unavailable. Volume trend unavailable. Trade-specific price impact unavailable. Low liquidity ($92.5k) Low trading volume (< 10% of TVL) Poor volume/TVL ratio (inactive pool) Very high slippage for $10k trades (5.47%)"
+      },
+      {
+        "role": "redteam",
+        "status": "AVAILABLE",
+        "method": "evidence-validation/v2",
+        "recommendation": "INVESTIGATE",
+        "riskScore": 40,
+        "confidence": 0,
+        "evidenceCount": 1,
+        "reasoning": "liquidity: trade-specific quote impact unavailable; security: source screening unavailable"
+      },
+      {
+        "role": "simulation",
+        "status": "PARTIAL",
+        "method": "stress-100/1.0.0",
+        "recommendation": "INVESTIGATE",
+        "confidence": 0,
+        "evidenceCount": 100,
+        "reasoning": "100 fixed stress checks: 5 pass, 5 fail, 90 unavailable. Validation gate: 5 PASS / 95 FAIL (95 missing-evidence failures, 0 measured breaches). Decision-ready: false. Hypothetical shocks are not predicted event probabilities."
+      },
+      {
+        "role": "decision",
+        "status": "PARTIAL",
+        "method": "partial-evidence-synthesis/v1",
+        "recommendation": "INVESTIGATE",
+        "confidence": 0,
+        "evidenceCount": 108,
+        "reasoning": "Stress validation: 5 pass, 95 fail; 95 missing-evidence failures, 0 measured breaches. Evidence incomplete: a reliable favorable trade conclusion is withheld. Partial analysis; no trade approval or profit conclusion. market: Market Trend: BULLISH (momentum: 0). Top Signals: MACD NEUTRAL (50%), RSI NEUTRAL (50%), Bollinger NEUTRAL (50%). Volatility: 100/100 (HIGH risk). Recommendation: HOLD with 43% confidence | security: HTS controls: admin absent, freeze absent, wipe absent, supply present. Deleted: false; paused: false. A supply key can be expected for a wrapper; backing and key ownership are not verified by this check. | liquidity: Pool depth/turnover heuristic; TVL cannot establish executable concentrated-liquidity slippage. Liquidity trend unavailable. Volume trend unavailable. Trade-specific price impact unavailable. Low liquidity ($92.5k) Low trading volume (< 10% of TVL) Poor volume/TVL ratio (inactive pool) Very high slippage for $10k trades (5.47%) | redteam: liquidity: trade-specific quote impact unavailable; security: source screening unavailable | simulation: 100 fixed stress checks: 5 pass, 5 fail, 90 unavailable. Validation gate: 5 PASS / 95 FAIL (95 missing-evidence failures, 0 measured breaches). Decision-ready: false. Hypothetical shocks are not predicted event probabilities."
+      }
+    ],
+    "observationCoverage": [
+      "hts",
+      "market",
+      "liquidity"
+    ],
+    "priceSamples": 73,
+    "learnedPredictionPresent": false,
+    "policy": {
+      "decision": "REVIEW",
+      "analysisRecommendation": "REVIEW",
+      "reasons": [
+        "simulation: valid available report required",
+        "decision: valid available report required",
+        "Security verification unavailable",
+        "Source screening unavailable",
+        "Trade-specific quote impact unavailable",
+        "Stress validation failed: 95 required evidence checks failed"
+      ],
+      "criticalViolations": [],
+      "missingEvidence": [
+        "simulation: valid available report required",
+        "decision: valid available report required",
+        "Security verification unavailable",
+        "Source screening unavailable",
+        "Trade-specific quote impact unavailable",
+        "Stress validation failed: 95 required evidence checks failed"
+      ],
+      "agentConsensus": {
+        "approve": 0,
+        "reject": 0,
+        "investigate": 4
+      },
+      "policyVersion": "analysis-policy/2.2.0",
+      "timestamp": "2026-12-06T06:10:13.651Z",
+      "executionEligible": false,
+      "executionBlockers": [
+        "Liquidity report identity/signature verified; remaining agent identities/signatures and forecast proofs are not integrated",
+        "Verified HCS commitment and decision proof not integrated",
+        "Stored intent and live quote authorization not integrated"
+      ]
+    },
+    "stress": {
+      "total": 100,
+      "passed": 5,
+      "failed": 5,
+      "unavailable": 90,
+      "validation": {
+        "passed": 5,
+        "failed": 95,
+        "missingEvidence": 95,
+        "scenarioBreaches": 0,
+        "decisionReady": false
+      },
+      "benefitCase": {
+        "id": "S001",
+        "question": "can the user get the benefit more that they paid",
+        "category": "benefit",
+        "assumptions": [],
+        "sources": [],
+        "status": "UNAVAILABLE",
+        "reason": "Trade valuation, itemized costs, quote deadline and declared budgets are required; no defaults supplied.",
+        "validationStatus": "FAIL",
+        "failureKind": "MISSING_EVIDENCE"
+      }
+    },
+    "errors": [],
+    "attribution": {
+      "status": "VERIFIED",
+      "ensName": "liquidity.wendy123.eth",
+      "signingAddress": "0x040a7D6ac64A122D4C21F339B997Bf18826BE58f",
+      "block": "12280513",
+      "reportHash": "71bed0f1bda38b329657c88dd93d1f143ea0f13ce59b3bdf0008ebbf529c821c",
+      "verified": true,
+      "tamperedVerified": false
+    }
+  },
+  "proposal": {
+    "completedStages": [
+      "liquidity",
+      "market",
+      "security",
+      "redteam",
+      "simulation",
+      "decision",
+      "policy"
+    ],
+    "agents": [
+      {
+        "role": "market",
+        "status": "UNAVAILABLE",
+        "method": "unavailable/v1",
+        "recommendation": "INVESTIGATE",
+        "confidence": 0,
+        "evidenceCount": 0,
+        "reasoning": "Network-bound price history unavailable."
+      },
+      {
+        "role": "security",
+        "status": "AVAILABLE",
+        "method": "hts-control-screen/v1",
+        "recommendation": "INVESTIGATE",
+        "riskScore": 50,
+        "confidence": 0,
+        "evidenceCount": 1,
+        "reasoning": "HTS controls: admin present, freeze present, wipe absent, supply present. Deleted: false; paused: false. A supply key can be expected for a wrapper; backing and key ownership are not verified by this check."
+      },
+      {
+        "role": "liquidity",
+        "status": "AVAILABLE",
+        "method": "pool-heuristic/v2",
+        "recommendation": "INVESTIGATE",
+        "riskScore": 50,
+        "confidence": 100,
+        "evidenceCount": 1,
+        "reasoning": "Pool depth/turnover heuristic; TVL cannot establish executable concentrated-liquidity slippage. Liquidity trend unavailable. Volume trend unavailable. Trade-specific price impact unavailable. Very low liquidity ($0.1k) High slippage for small trades (100.00% for $1k) Very high slippage for $10k trades (100.00%)"
+      },
+      {
+        "role": "redteam",
+        "status": "AVAILABLE",
+        "method": "evidence-validation/v2",
+        "recommendation": "INVESTIGATE",
+        "riskScore": 80,
+        "confidence": 0,
+        "evidenceCount": 1,
+        "reasoning": "market: evidence unavailable; market: volume confirmation unavailable; liquidity: trade-specific quote impact unavailable; security: source screening unavailable"
+      },
+      {
+        "role": "simulation",
+        "status": "PARTIAL",
+        "method": "stress-100/1.0.0",
+        "recommendation": "INVESTIGATE",
+        "confidence": 0,
+        "evidenceCount": 100,
+        "reasoning": "100 fixed stress checks: 2 pass, 8 fail, 90 unavailable. Validation gate: 2 PASS / 98 FAIL (98 missing-evidence failures, 0 measured breaches). Decision-ready: false. Hypothetical shocks are not predicted event probabilities."
+      },
+      {
+        "role": "decision",
+        "status": "PARTIAL",
+        "method": "partial-evidence-synthesis/v1",
+        "recommendation": "INVESTIGATE",
+        "confidence": 0,
+        "evidenceCount": 103,
+        "reasoning": "Stress validation: 2 pass, 98 fail; 98 missing-evidence failures, 0 measured breaches. Evidence incomplete: a reliable favorable trade conclusion is withheld. Partial analysis; no trade approval or profit conclusion. market: Network-bound price history unavailable. | security: HTS controls: admin present, freeze present, wipe absent, supply present. Deleted: false; paused: false. A supply key can be expected for a wrapper; backing and key ownership are not verified by this check. | liquidity: Pool depth/turnover heuristic; TVL cannot establish executable concentrated-liquidity slippage. Liquidity trend unavailable. Volume trend unavailable. Trade-specific price impact unavailable. Very low liquidity ($0.1k) High slippage for small trades (100.00% for $1k) Very high slippage for $10k trades (100.00%) | redteam: market: evidence unavailable; market: volume confirmation unavailable; liquidity: trade-specific quote impact unavailable; security: source screening unavailable | simulation: 100 fixed stress checks: 2 pass, 8 fail, 90 unavailable. Validation gate: 2 PASS / 98 FAIL (98 missing-evidence failures, 0 measured breaches). Decision-ready: false. Hypothetical shocks are not predicted event probabilities."
+      }
+    ],
+    "priceSamples": 0,
+    "learnedPredictionPresent": false,
+    "policy": {
+      "decision": "REVIEW",
+      "analysisRecommendation": "REVIEW",
+      "reasons": [
+        "market: valid available report required",
+        "simulation: valid available report required",
+        "decision: valid available report required",
+        "Network-bound market history required",
+        "Security verification unavailable",
+        "Source screening unavailable",
+        "Trade-specific quote impact unavailable",
+        "Stress validation failed: 98 required evidence checks failed"
+      ],
+      "criticalViolations": [],
+      "missingEvidence": [
+        "market: valid available report required",
+        "simulation: valid available report required",
+        "decision: valid available report required",
+        "Network-bound market history required",
+        "Security verification unavailable",
+        "Source screening unavailable",
+        "Trade-specific quote impact unavailable",
+        "Stress validation failed: 98 required evidence checks failed"
+      ],
+      "agentConsensus": {
+        "approve": 0,
+        "reject": 0,
+        "investigate": 3
+      },
+      "policyVersion": "analysis-policy/2.2.0",
+      "timestamp": "2026-12-06T06:10:13.851Z",
+      "executionEligible": false,
+      "executionBlockers": [
+        "ENS identity/signature verification unavailable for this analysis",
+        "Verified HCS commitment and decision proof not integrated",
+        "Stored intent and live quote authorization not integrated"
+      ]
+    },
+    "stress": {
+      "total": 100,
+      "passed": 2,
+      "failed": 8,
+      "unavailable": 90,
+      "validation": {
+        "passed": 2,
+        "failed": 98,
+        "missingEvidence": 98,
+        "scenarioBreaches": 0,
+        "decisionReady": false
+      },
+      "benefitCase": {
+        "id": "S001",
+        "question": "can the user get the benefit more that they paid",
+        "category": "benefit",
+        "assumptions": [],
+        "sources": [],
+        "status": "UNAVAILABLE",
+        "reason": "Trade valuation, itemized costs, quote deadline and declared budgets are required; no defaults supplied.",
+        "validationStatus": "FAIL",
+        "failureKind": "MISSING_EVIDENCE"
+      }
+    },
+    "errors": [],
+    "proposal": {
+      "comparisonId": "proposal-4ef78688-ce5f-4b26-85cc-07ec801d3ae3",
+      "checkedAt": "2026-12-06T06:10:11.897Z",
+      "economicAssessment": {
+        "decision": "FAIL",
+        "executionEligible": false,
+        "proposal": {
+          "chainId": 296,
+          "tokenIn": "HBAR",
+          "tokenOut": "0.0.429274",
+          "amountInTinybar": "100000000000",
+          "serviceFeeTinybar": "500000000",
+          "outputDecimals": 6
+        },
+        "checks": [
+          {
+            "id": "incremental-user-benefit",
+            "status": "FAIL",
+            "reason": "Matched baseline/optimized executable quotes, fee estimates and HBAR/USDC valuation are required. Pool reserves are not quotes.",
+            "failureKind": "MISSING_EVIDENCE"
+          },
+          {
+            "id": "service-margin",
+            "status": "FAIL",
+            "reason": "Measured per-run inference, API, blockchain, infrastructure and other costs are not recorded. Missing costs are not zero.",
+            "failureKind": "MISSING_EVIDENCE"
+          },
+          {
+            "id": "red-team",
+            "status": "FAIL",
+            "reason": "A complete evidence-backed passing risk assessment is required.",
+            "failureKind": "MISSING_EVIDENCE"
+          },
+          {
+            "id": "scenario-simulation",
+            "status": "FAIL",
+            "reason": "A complete evidence-backed passing risk assessment is required.",
+            "failureKind": "MISSING_EVIDENCE"
+          }
+        ]
+      },
+      "token": {
+        "tokenId": "0.0.429274",
+        "symbol": "USDC",
+        "name": "USD Coin",
+        "decimals": 6
+      },
+      "pools": [
+        {
+          "contractId": "0.0.11735415",
+          "hbarReserveTinybar": "291668589645",
+          "usdcReserveRaw": "143800358",
+          "inputExceedsHbarReserve": false
+        }
+      ],
+      "snapshotDigest": "fcff74c1b4f107c10b7b4b901cfc0ad3a31641caedfde69e1a111237929edaa9",
+      "scope": "Reported Testnet V1 reserves; wrapped-HBAR pool context. No route optimization, executable quote, fee billing or swap was performed.",
+      "diagnostics": [],
+      "sourceLinks": [
+        "https://testnet.mirrornode.hedera.com/api/v1/tokens/0.0.429274",
+        "https://test-api.saucerswap.finance/pools"
+      ]
+    },
+    "decision": "FAIL",
+    "mode": "READ_ONLY_PROPOSED_TRADE"
+  },
+  "scope": "Dated read-only audit snapshot, not runtime application data or authorization",
+  "controlledFailureTest": {
+    "classification": "CONTROLLED_TEST_NOT_LIVE_MARKET_RESULT",
+    "mirrorMetadataReadSucceeded": true,
+    "injectedSaucerSwapFailure": true,
+    "market": "UNAVAILABLE",
+    "security": "UNAVAILABLE",
+    "liquidity": "UNAVAILABLE",
+    "htsEvidenceRetained": false,
+    "completedStages": 7,
+    "executionEligible": false
+  },
+  "verification": {
+    "unitTests": {
+      "files": 32,
+      "passed": 135
+    },
+    "lint": "PASS",
+    "typecheck": "PASS",
+    "productionBuild": "PASS",
+    "frozenBaseline": "FAIL_PREEXISTING_OWNERSHIP_ROWS",
+    "npmCi": "NOT_RUN_DEPENDENCIES_UNCHANGED",
+    "liveWalletBrowser": "NOT_VERIFIED",
+    "transactionsSubmitted": 0
+  }
+}

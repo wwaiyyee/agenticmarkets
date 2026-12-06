@@ -3,8 +3,8 @@
   "private": true,
   "version": "0.1.0",
   "scripts": {
-    "dev": "next dev --webpack",
-    "build": "next build --webpack",
+    "dev": "next dev",
+    "build": "next build",
     "start": "next start",
     "lint": "eslint src tests --max-warnings=0",
     "check:baseline": "git diff --exit-code 22b8716 -- AGENTS.md IMPLEMENTATION.md",
@@ -15,18 +15,23 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@rainbow-me/rainbowkit": "^2.0.8",
+    "@hiero-ledger/sdk": "2.91.0",
+    "@langchain/core": "^1.5.2",
+    "@langchain/langgraph": "^1.7.7",
+    "@langchain/openai": "^1.8.6",
     "@tanstack/react-query": "5.90.21",
+    "axios": "^1.22.0",
     "canonicalize": "5.1.0",
     "mongodb": "7.10.0",
-    "next": "^16.5.0",
+    "next": "15.5.29",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "server-only": "0.0.1",
-    "viem": "^2.58.10",
+    "technicalindicators": "^3.1.0",
+    "viem": "2.39.0",
     "wagmi": "2.19.5",
-    "zod": "4.6.7",
-    "@hiero-ledger/sdk": "2.91.0"
+    "workflow": "5.9.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@eslint/eslintrc": "3.3.4",
@@ -40,6 +45,7 @@
     "husky": "9.1.7",
     "jsdom": "31.0.1",
     "lint-staged": "15.5.2",
+    "tsx": "^4.23.15",
     "typescript": "5.9.3",
     "vite": "7.3.8",
     "vitest": "4.1.12"
@@ -50,6 +56,8 @@
   },
   "overrides": {
     "cuer": "0.0.4",
-    "@walletconnect/logger": "3.0.2"
+    "@walletconnect/logger": {
+      "pino": "10.0.0"
+    }
   }
 }

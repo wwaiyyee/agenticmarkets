@@ -1,0 +1,156 @@
+/**
+ * Market Agent - Analyzes price data and technical indicators
+ * 
+ * Uses SPECIALIZED MARKET MODEL (not generic GPT-4):
+ * - Validated network-bound price observations
+ * - Technical indicators (RSI, MACD, Bollinger Bands)
+ * - Ensemble indicator weighting model
+ */
+
+import type { InvestigationState, AgentReport, AgentEvidence } from './types';
+import { validateObservations } from '../evidence';
+import { analysisTime, sourced, unavailable } from './report';
+import { calculateIndicators, type TechnicalAnalysis } from '../analysis/indicators';
+import { MarketModel } from '../models/market-model';
+
+/**
+ * Market agent node - analyzes current market conditions
+ */
+export async function marketAgentNode(state: InvestigationState): Promise<Partial<InvestigationState>> {
+  
+  const evidence: AgentEvidence[] = [];
+  const errors: string[] = [];
+  
+  try {
+    const observation = validateObservations(state.observations ?? {}, state, Date.parse(analysisTime(state))).market;
+    if (!observation) return { marketReport: unavailable('market', 'Network-bound price history unavailable.', state) };
+    const currentPrice = observation.priceUsd;
+    const priceHistory = observation.history;
+    evidence.push(sourced('price', currentPrice, observation));
+
+    // 3. Calculate technical indicators
+    const indicators = calculateIndicators(priceHistory.map(p => p.price));
+    
+    evidence.push(sourced('technical', `RSI: ${indicators.rsi}`, observation));
+    
+    evidence.push(sourced('technical', `MACD: ${indicators.macd.MACD}; signal: ${indicators.macd.signal}`, observation));
+    
+    // Observed volume is optional; missing volume remains unconfirmed.
+    const volume24h = observation.volume24hUsd;
+    
+    // 5. Use SPECIALIZED MARKET MODEL with SMART features
+    const model = new MarketModel();
+    const signal = model.predict(
+      indicators, 
+      currentPrice,
+      volume24h,
+      priceHistory.map(p => p.price)
+    );
+    
+    evidence.push(sourced('technical', `Quantitative baseline action: ${signal.action}`, observation));
+    
+    // Add SMART warnings if present
+    if (signal.warnings && signal.warnings.length > 0) {
+      signal.warnings.forEach(warning => {
+        evidence.push(sourced('reasoning', warning, observation));
+      });
+    }
+    
+    // Build detailed reasoning from model signals
+    const reasoning = 'Quantitative indicator baseline; no pretrained artifact is active. Indicator strength is not a calibrated probability of profit. ' + buildReasoning(signal);
+    
+    // 7. Build market report
+    const marketReport: AgentReport = {
+      role: 'market', status: 'AVAILABLE', method: 'technical-heuristic/v3',
+      recommendation: signal.action === 'BUY' ? 'APPROVE' : 
+                     signal.action === 'SELL' ? 'REJECT' : 'INVESTIGATE',
+      confidence: signal.confidence,
+      riskScore: calculateMarketRisk(indicators, signal, currentPrice),
+      reasoning,
+      evidence,
+      timestamp: analysisTime(state)
+    };
+    
+    
+    return {
+      currentPrice,
+      priceHistory,
+      technicalSignal: {
+        recommendation: signal.action,
+        confidence: signal.confidence,
+        reasoning: signal.signals.map(s => `${s.indicator}: ${s.signal}`).join(', '),
+        rsi: indicators.rsi,
+        macd: indicators.macd,
+        bollinger: indicators.bollinger
+      },
+      marketReport,
+      errors
+    };
+    
+  } catch (error) {
+    const errorMsg = error instanceof Error ? error.message : String(error);
+    errors.push(`Market Agent: ${errorMsg}`);
+    
+    return {
+      errors,
+      marketReport: unavailable('market', 'Technical analysis unavailable: ' + errorMsg, state)
+    };
+  }
+}
+
+/**
+ * Calculate market risk score (0-100, higher = riskier)
+ */
+function calculateMarketRisk(
+  indicators: TechnicalAnalysis,
+  signal: ReturnType<MarketModel['predict']>,
+  currentPrice: number
+): number {
+  let risk = 50; // Start neutral
+  
+  // RSI extreme values increase risk
+  if (indicators.rsi > 70) risk += 15;
+  if (indicators.rsi < 30) risk += 15;
+  
+  // Strong divergence between MACD and signal
+  const macdDiv = Math.abs(indicators.macd.MACD - indicators.macd.signal);
+  if (macdDiv / currentPrice > 0.01) risk += 10;
+  
+  // High volatility increases risk
+  if (signal.volatility > 60) risk += 15;
+  
+  // Low confidence increases risk
+  if (signal.confidence < 50) risk += 20;
+  
+  return Math.min(100, Math.max(0, risk));
+}
+
+/**
+ * Build detailed reasoning from model signals
+ */
+function buildReasoning(
+  signal: ReturnType<MarketModel['predict']>
+): string {
+  const parts: string[] = [];
+  
+  // Trend analysis
+  parts.push(`Market Trend: ${signal.trend} (momentum: ${signal.momentum > 0 ? '+' : ''}${signal.momentum.toFixed(0)})`);
+  
+  // Key indicators
+  const topSignals = signal.signals
+    .sort((a, b) => (b.weight * b.confidence) - (a.weight * a.confidence))
+    .slice(0, 3);
+  
+  parts.push(`Top Signals: ${topSignals.map(s => 
+    `${s.indicator} ${s.signal} (${s.confidence.toFixed(0)}%)`
+  ).join(', ')}`);
+  
+  // Risk assessment
+  const riskLevel = signal.volatility > 60 ? 'HIGH' : signal.volatility > 30 ? 'MEDIUM' : 'LOW';
+  parts.push(`Volatility: ${signal.volatility.toFixed(0)}/100 (${riskLevel} risk)`);
+  
+  // Action recommendation
+  parts.push(`Recommendation: ${signal.action} with ${signal.confidence}% confidence`);
+  
+  return parts.join('. ');
+}

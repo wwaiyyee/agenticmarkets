@@ -1,84 +1,52 @@
 "use client";
-
-import { useState } from "react";
-import { useAccount } from "wagmi";
-import { agentRoles } from "@/lib/agentRoles";
-import { connectionChain } from "@/lib/wagmi";
-import { Icon, type IconName } from "./Icon";
-
-const reviewTabs = ["Agent review", "Evidence", "Audit trail"] as const;
-type ReviewTab = (typeof reviewTabs)[number];
-type Route = "user" | "agent";
-
-function ReviewPanel() {
-  const [tab, setTab] = useState<ReviewTab>("Agent review");
-  const empty = {
-    "Agent review": { icon: "search", title: "Your investigation starts here", detail: "Once a live investigation runs, specialist findings and their sources will appear here." },
-    Evidence: { icon: "file", title: "No evidence collected", detail: "Provider sources, timestamps and identity checks will appear with a live investigation." },
-    "Audit trail": { icon: "shield", title: "No audit records yet", detail: "Verified Hedera commitments, consensus timestamps and transaction references will appear here." },
-  } satisfies Record<ReviewTab, { icon: IconName; title: string; detail: string }>;
-
-  return (
-    <section className="panel review-panel" aria-label="Investigation results">
-      <div className="review-tabs" aria-label="Investigation views">
-        {reviewTabs.map(item => <button type="button" key={item} aria-pressed={tab === item} onClick={() => setTab(item)}>{item}</button>)}
-      </div>
-      <div className="review-empty" aria-live="polite">
-        <span className="empty-icon"><Icon name={empty[tab].icon} size={28} /></span>
-        <h2>{empty[tab].title}</h2><p>{empty[tab].detail}</p>
-      </div>
-      {tab === "Agent review" && <div className="review-agent-grid">
-        {agentRoles.map(role => <div className="review-agent" key={role.id}><Icon name={role.icon} size={17} /><span>{role.name}</span><span className="waiting-label">Not started</span></div>)}
-      </div>}
-      <div className="review-note"><Icon name="shield" size={15} />A policy decision requires verified, current evidence.</div>
-    </section>
-  );
-}
-
-export function InvestigationWorkspace() {
-  const { isConnected, chainId } = useAccount();
-  const walletReady = isConnected && chainId === connectionChain.id;
-  const [route, setRoute] = useState<Route>("user");
-  const [draft, setDraft] = useState({ tokenIn: "", tokenOut: "", amount: "", slippage: "0.5" });
-  const network = route === "user" ? "Ethereum Sepolia" : "Hedera Testnet";
-
-  function selectRoute(next: Route) {
-    setRoute(next);
-    setDraft({ tokenIn: "", tokenOut: "", amount: "", slippage: "0.5" });
+import { useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { parseUnits } from "viem";
+import { useWalletSession } from "@/lib/wallet-session";
+import { TradeAnalysisInputSchema, TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
+import { StoredTradeView } from "./StoredTradeView";
+import Link from "next/link";
+function TradeForm() {
+  const [network, setNetwork] = useState("hedera-testnet");
+  const [amount, setAmount] = useState("1"), [slippage, setSlippage] = useState("1");
+  const [pending, setPending] = useState(false), [error, setError] = useState<string | null>(null), [id, setId] = useState<string | null>(null);
+  const reservation = useRef<{ terms: string; key: string } | null>(null);
+  const hedera = network === "hedera-testnet";
+  const result = useQuery({ queryKey: ["stored-trade", id], enabled: Boolean(id), retry: false, gcTime: 0,
+    queryFn: async () => {
+      const response = await fetch(`/api/investigations/${id}`, { credentials: "same-origin", cache: "no-store" });
+      if (!response.ok) throw new Error(response.status === 401 ? "Session expired. Sign in again to read your result." : "Stored result unavailable. Retry from your history.");
+      return TradeAnalysisStatusSchema.parse(await response.json());
+    }, refetchInterval: query => query.state.data?.status === "RUNNING" ? 2000 : false,
+  });
+  async function submit() {
+    setError(null); setPending(true); setId(null);
+    try {
+      if (!/^\d+(\.\d+)?$/.test(amount) || (amount.split(".")[1]?.length ?? 0) > (hedera ? 8 : 18)) throw new Error("Enter an exact positive native-token amount without excess decimals.");
+      if (!/^\d+(\.\d{1,2})?$/.test(slippage)) throw new Error("Slippage supports up to two decimal places.");
+      const input = TradeAnalysisInputSchema.parse({ network, tokenOut: hedera ? "0.0.1183558" : "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238", tokenSymbol: hedera ? "SAUCE" : "USDC",
+        amountIn: parseUnits(amount, hedera ? 8 : 18).toString(), slippageBps: Number(parseUnits(slippage, 2)) });
+      const terms = JSON.stringify(input);
+      if (reservation.current?.terms !== terms) reservation.current = { terms, key: crypto.randomUUID() };
+      const response = await fetch("/api/investigations", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", "Idempotency-Key": reservation.current!.key }, body: terms });
+      if (!response.ok) throw new Error(response.status === 401 ? "Signed login expired. Sign in again." : response.status === 429 ? "Investigation limit reached. Wait before retrying." : "Analysis unavailable. Retry these same terms to recover the stored request.");
+      const state = TradeAnalysisStatusSchema.parse(await response.json()); setId(state.investigationId); reservation.current = null;
+    } catch (cause) { setError(cause instanceof Error && cause.name !== "ZodError" ? cause.message : "Check amount and slippage (0.01–50%)."); }
+    finally { setPending(false); }
   }
-
-  return (
-    <>
-      <div className="trade-workspace">
-        <section className="panel trade-panel" aria-labelledby="trade-title">
-          <div className="panel-heading"><span className="panel-symbol"><Icon name="swap" /></span><div><h2 id="trade-title">New investigation</h2><p>Start with the trade you want to review.</p></div></div>
-          <form onSubmit={event => event.preventDefault()}>
-            <fieldset className="route-fieldset"><legend>Execution route</legend><div className="route-switch">
-              <button type="button" aria-pressed={route === "user"} onClick={() => selectRoute("user")}><Icon name="wallet" size={16} />User-signed</button>
-              <button type="button" aria-pressed={route === "agent"} onClick={() => selectRoute("agent")}><Icon name="sparkles" size={16} />Project agent</button>
-            </div></fieldset>
-            <div className="route-description"><span className="route-network-icon">{route === "user" ? "Ξ" : "ℏ"}</span><div><strong>{network}</strong><span>{route === "user" ? "Uniswap · Signed in your wallet" : "SaucerSwap · Restricted project funds"}</span></div><span className="tag">Swap target</span></div>
-            <div className="form-field"><label htmlFor="token-in">From token</label><input id="token-in" autoComplete="off" spellCheck={false} placeholder={route === "user" ? "Token contract address (0x…)" : "Native HBAR"} value={route === "user" ? draft.tokenIn : "HBAR"} readOnly={route === "agent"} onChange={event => setDraft({ ...draft, tokenIn: event.target.value })} /></div>
-            <div className="form-field"><label htmlFor="token-out">To token</label><input id="token-out" autoComplete="off" spellCheck={false} placeholder={route === "user" ? "Token contract address (0x…)" : "Hedera token ID (0.0.…)"} value={draft.tokenOut} onChange={event => setDraft({ ...draft, tokenOut: event.target.value })} /></div>
-            <div className="form-row">
-              <div className="form-field"><label htmlFor="trade-amount">Amount</label><input id="trade-amount" inputMode="decimal" autoComplete="off" placeholder="0.00" value={draft.amount} onChange={event => setDraft({ ...draft, amount: event.target.value })} /></div>
-              <div className="form-field slippage-field"><label htmlFor="slippage">Max. slippage</label><div className="input-suffix"><input id="slippage" inputMode="decimal" value={draft.slippage} onChange={event => setDraft({ ...draft, slippage: event.target.value })} /><span>%</span></div></div>
-            </div>
-            <div className="form-separator" />
-            <button type="submit" className="button button-primary investigate-button" disabled aria-describedby="investigate-reason"><Icon name="search" size={17} />Investigate trade</button>
-            <p className="form-help" id="investigate-reason"><Icon name="lock" size={14} />{walletReady ? "Signed login and live investigation services are required." : "Connect a wallet on Hedera Testnet to begin."}</p>
-          </form>
-        </section>
-        <ReviewPanel />
-      </div>
-      <section className="accountability" aria-labelledby="accountability-title">
-        <div className="section-heading"><h2 id="accountability-title">Accountability at every step</h2><span>Investigation, execution and evaluation stay independent.</span></div>
-        <div className="accountability-grid">
-          <div className="lifecycle-card"><span className="lifecycle-icon"><Icon name="shield" /></span><h3>Policy decision</h3><span className="lifecycle-state">Awaiting review</span><p>No decision has been made. Verified evidence and deterministic checks come first.</p></div>
-          <div className="lifecycle-card"><span className="lifecycle-icon"><Icon name="swap" /></span><h3>Trade execution</h3><span className="lifecycle-state">Not eligible</span><p>Authorization, a current quote and verified audit proof are required to execute.</p></div>
-          <div className="lifecycle-card"><span className="lifecycle-icon"><Icon name="clock" /></span><h3>Prediction evaluation</h3><span className="lifecycle-state">Not committed</span><p>A committed forecast is evaluated after its deadline, even if the trade never executes.</p></div>
-        </div>
-      </section>
-    </>
-  );
+  return <><section className="panel demo-detail"><h2>Investigate a supported swap</h2><p>Bound trade quote → parallel specialists → signed report checks → red-team review → simulation and decision when evidence allows → stored policy report. This analysis submits no swap or service payment.</p>
+    <form onSubmit={event => { event.preventDefault(); void submit(); }}><div className="stress-controls">
+      <label>Supported pair<select disabled={pending} value={network} onChange={event => { setNetwork(event.target.value); setAmount(""); setId(null); setError(null); reservation.current = null; }}><option value="hedera-testnet">Hedera Testnet · HBAR → SAUCE</option><option value="ethereum-sepolia">Ethereum Sepolia · ETH → USDC</option></select></label>
+      <label>Amount ({hedera ? "HBAR" : "ETH"})<input disabled={pending} inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} /></label>
+      <label>Maximum slippage (%)<input disabled={pending} inputMode="decimal" value={slippage} onChange={event => setSlippage(event.target.value)} /></label></div>
+      <p>Destination: {hedera ? "SAUCE · 0.0.1183558" : "USDC · 0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238"}. Login is bound to your connected testnet; selecting a quote network does not switch your wallet or authorize execution.</p>
+      <button type="submit" className="button button-primary" disabled={pending || result.data?.status === "RUNNING"}>{pending ? "Collecting quote, agent findings and ENS proof…" : "Analyze supported swap"}</button></form>
+    {pending && <div role="status"><label htmlFor="analysis-progress">Collecting evidence and running validation…</label><progress id="analysis-progress" aria-label="Analysis in progress" /><p>Check counts appear when the backend returns its result.</p></div>}
+    {error && <p role="alert">{error}</p>}{id && <p><Link href={`/investigations/${id}`}>Open saved investigation</Link></p>}</section>
+    {id && (result.isPending ? <p role="status">Loading stored result…</p> : result.isError ? <p role="alert">{result.error.message}</p> : result.data && <StoredTradeView state={result.data} />)}</>;
+}
+export function InvestigationWorkspace() {
+  const session = useWalletSession();
+  if (session.authenticated && session.address) return <TradeForm key={session.address.toLowerCase()} />;
+  return <section className="panel demo-detail"><h2>Sign in to investigate</h2><p>Connect MetaMask on Hedera Testnet or Sepolia using the header, then sign a login message. Both supported quote networks use this private session.</p><button type="button" className="button button-primary" disabled={!session.walletReady || session.pending || session.checking} onClick={session.signIn}>{session.pending ? "Waiting for signature…" : session.checking ? "Checking session…" : "Sign in with wallet"}</button>{session.error && <p role="alert">{session.error}</p>}</section>;
 }

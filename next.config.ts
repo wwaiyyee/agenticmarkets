@@ -1,11 +1,14 @@
 import type { NextConfig } from "next";
+import { withWorkflow } from "workflow/next";
+
+// Local queues must survive both dev restarts and production build cleanup.
+if (process.env.NODE_ENV !== "production") {
+  process.env.WORKFLOW_TARGET_WORLD ??= "local";
+  process.env.WORKFLOW_LOCAL_DATA_DIR ??= ".workflow-data";
+}
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  outputFileTracingRoot: __dirname,
-  // Repository instructions are frozen; Next.js must not generate agent blocks.
-  agentRules: false,
-  experimental: { agentUpgrade: false },
   // Keep production checks from overwriting assets served by a running dev server.
   distDir: process.env.NODE_ENV === "development" ? ".next-dev" : ".next",
   webpack(config) {
@@ -21,4 +24,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withWorkflow(nextConfig);

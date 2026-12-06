@@ -427,3 +427,37 @@ Copy the following template for each update. Keep entries grouped by task; coord
   - `SEPOLIA_RPC_URL` and `UNISWAP_API_KEY` are still absent.
 - Contract change: none.
 - Next task: Uniswap Sepolia quote lane. The SaucerSwap builder, receipt reconciliation and reservation store were already committed in 2c8414f, 4b40434 and 6e69f16.
+
+### 2026-12-06 — FY / Web3 — F-03 / WEB-03 Uniswap Sepolia quote, decoder, guard and builder
+- Status: IN_REVIEW for code. F-03 smoke PASS (read-only). WEB-03 live acceptance is BLOCKED: it needs a funded user wallet, a real LIVE decision audit record from INT-01, and FY's explicit approval of a signed swap.
+- Delivered / commits (one behavior each):
+  - `c7bfb78` `src/modules/web3/uniswap/config.ts`, `quote.ts`: Trading API CLASSIC quote for native ETH -> USDC on Sepolia. The response is checked against the request: swapper, recipient, tokens, amount, chain, slippage, and a provider minimum not looser than our own slippage maths. A permit or UniswapX routing fails closed. The exact provider quote is returned for server storage and bound into `routeDigest`. The key is sent only in the `x-api-key` header and never echoed.
+  - `e58234d` `router-actions.ts`: strict Universal Router 2.1.2 decoder.
+    - Accepted shape only: `V4_SWAP[SWAP_EXACT_IN, SETTLE, TAKE]`, optionally followed by `SWEEP(ETH)` back to the sender.
+    - Rejected: other commands, the allow-revert flag, other actions, hooks or hookData, multi-hop paths, and per-hop limits.
+    - Field checks: amount must equal the intent, minimum must be no looser, output must go to the approved recipient, deadline must be at or before the intent expiry, target and chain must match, and native value must equal amountIn.
+    - Every layer is re-encoded and must match byte for byte. Only the Trading API's fixed 22-byte `unix…` trailing tag is tolerated.
+    - Tested against the real captured Sepolia calldata (test-only fixture).
+  - `dd245cb` `uniswap/guard.ts`:
+    - Checks: execution flag, authenticated session wallet equals actor and recipient, router and token allowlists, stored LIVE Uniswap quote match, provider-quote digest, and verified DECISION_FINALIZED digest.
+    - Proposed testnet user-lane caps: 0.05 ETH per swap and 100 bps slippage.
+  - `bffd143` `uniswap/prepare.ts`: guard, then `/swap` with the stored provider quote, `deadline` = intent expiry and `simulateTransaction: true`. The returned transaction must pass the decoder. The result is one shared `UnsignedTransaction` for the user to sign. Nothing is signed or broadcast server-side.
+- Tests run and results:
+  - PASS: full suite, 389 passed and 3 opt-in live tests skipped, across 35 files.
+  - PASS: strict typecheck; eslint on src, tests and scripts.
+  - Run under Node 22.23.4. Build/dev NOT RUN (frozen-file regeneration issue unchanged).
+- Live evidence (read-only, free):
+  - `SEPOLIA_RPC_URL`: chain 11155111. Universal Router `0x7E4f6c5e954Da5c61B3423D81E2277431Ac043f3` and Permit2 have bytecode. USDC `0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238` reports 6 decimals.
+  - `AURA_LIVE=1` Uniswap live test PASS: 0.001 ETH -> expectedOut 46767005, minOut 46299334, priceImpactBps 30. Route: single v4 pool `0x3390c733…0987`, fee 0.3%, tick spacing 60, no hooks. routeDigest `a2a4df66fd72786b78b5b7d97e0ef3c51b718ac90c196d05c1b23d49eacf7f90`.
+  - One `/swap` response was captured for analysis only; it was never signed or broadcast.
+  - FY's EVM address `0x67F8…2579` holds 0 Sepolia ETH.
+  - WETH input would need a Permit2 signature, so the lane deliberately supports native ETH only.
+- Not done:
+  - Uniswap is not wired into `Web3Service`. It needs a server-side quote store (the shared `quotes` collection exists, with a unique `quoteId` index) that keeps `providerQuote` next to the normalized quote. It also needs the session address and audit record passed to `prepareUserSwap`. Coordinate both with WY.
+  - No Sepolia receipt verification yet.
+- Blocker / owner / next action:
+  - FY: fund the MetaMask wallet that will sign on Sepolia.
+  - WY: quote storage and service/route wiring.
+  - Then: Sepolia receipt verifier (tx to router, sender, value, decoded calldata, USDC Transfer to recipient ≥ minOut), then one live user-signed swap after FY's explicit approval.
+- Contract change: none. `UnsignedTransaction.calldata` carries the provider calldata including the tolerated tag.
+- Next task: Sepolia receipt verification, then service wiring with WY.

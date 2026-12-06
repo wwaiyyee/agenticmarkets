@@ -280,3 +280,34 @@ In the "Still blocked" table above, the topic ID and trading-account rows are no
 `env -u HEDERA_AGENT_ACCOUNT_ID -u HEDERA_AGENT_PRIVATE_KEY HEDERA_ACCOUNT_ID=<agent id> HEDERA_PRIVATE_KEY=<agent key from env> node scripts/hedera/verify-signer.mjs`
 
 Correction: the unsigned swap builder, receipt reconciliation and reservation store already exist (sections above), and FY deferred the daily budget. Next: Uniswap Sepolia lane, then one live capped SaucerSwap swap after FY's explicit approval.
+
+### 2026-12-06 — F-03 / WEB-03 Uniswap Sepolia lane (code, no swap)
+
+FY added `SEPOLIA_RPC_URL` and `UNISWAP_API_KEY`, and deferred the daily budget. New module `src/modules/web3/uniswap/`, one commit per piece:
+
+| Commit | File | Purpose |
+|---|---|---|
+| `c7bfb78` | `quote.ts` | Quote |
+| `e58234d` | `router-actions.ts` | Strict Universal Router decoder |
+| `dd245cb` | `guard.ts` | User-lane guard |
+| `bffd143` | `prepare.ts` | Unsigned swap builder |
+
+**Scope.** Only native ETH -> USDC on Sepolia, through Universal Router 2.1.2. Native input means no ERC-20 approval or Permit2 signature.
+
+**What the decoder accepts.** It accepts exactly `V4_SWAP[SWAP_EXACT_IN, SETTLE, TAKE]`, plus an optional ETH-refund `SWEEP`, and re-encodes every layer. The Trading API appends a fixed 22-byte `unix…` tag to calldata; only that exact tag is tolerated.
+
+**Caps.** The proposed user-lane caps are 0.05 ETH and 100 bps.
+
+**Live evidence.** A read-only live quote passed (0.001 ETH -> about 46.77 USDC). No swap has been signed or broadcast.
+
+To re-run the live quote check:
+
+`AURA_LIVE=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/live/uniswap-quote.live.test.ts`
+
+**Next steps:**
+- Sepolia receipt verifier.
+- Quote storage and `Web3Service` wiring, agreed with WY. The provider quote must be stored server-side next to the normalized quote, because `/swap` needs it unchanged.
+- FY funds the signing MetaMask wallet with Sepolia ETH. `0x67F8…2579` has 0.
+- One live user-signed swap, only after FY's explicit approval.
+
+**Concurrent sessions.** Another session committed SaucerSwap work to this same branch and folder at the same time. Check `git log` before every commit, and prefer separate worktrees (AGENTS section 3).

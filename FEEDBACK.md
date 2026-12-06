@@ -1206,3 +1206,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: FY to review the page on a live request; WY to approve, since the request page is in WY's results area.
 - Contract change: none (UI only, no API or schema change).
 - Next task: push `fy` after FY approves.
+
+### 2026-12-06 — Person 3 (FY) — UI: readable agent details, explorer links, one-click approve
+- Status: IN_REVIEW
+- Delivered / files: detail panel sections with plain-language amounts and explorer links (ENS, signer, ENS block, tokens, HCS message on HashScan and mirror node, transactions, agent account) in 9cb3bb6; "Approve & swap" replaces the two consent checkboxes in the status card in ebf0287 (FY's request).
+- Tests run and results: lint PASS, typecheck PASS, vitest 722 passed / 7 skipped, `npm run build` PASS.
+- Evidence / PR / sanitized references: none live; not yet checked in a browser by a human.
+- Blocker / owner / next action: consent decision for the team. One click now sends `authorizeAudit` and `authorizeExecution` together, and the button text states both actions. Server checks (policy, HCS proof, quote expiry, caps, kill switch, guard) are unchanged. The non-compact review panel keeps separate checkboxes. WY to confirm this is acceptable as explicit opt-in.
+- Contract change: none.
+- Next task: push `fy` after FY approves.

@@ -1150,3 +1150,25 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: unchanged from the entry above. The economics gate (`trade-analysis.ts:119`, hard-coded FAIL) needs a team decision; six agent keys (Wendy); approved forecast model and historical price observer (WY/team); frozen baseline (team).
 - Contract change: additive `reputation` field on each `/api/agents` agent entry; no `src/shared` change.
 - Next task: team decision on the economics gate; then live acceptance with explicit authorization.
+
+### 2026-12-06 — Person 3 (FY, Web3) — full-flow unblock: economics, forecaster, scorer (branch `fy`)
+- Status: IN_REVIEW. FY (user) asked to continue WY's handed-over items. These touch WY's AI/workflow area and need team acknowledgement, especially the forecaster label and the economics rule.
+- Delivered / files:
+  - `2edba78` economics recorded as `NOT_APPLICABLE` while no AURA service fee is charged (`SERVICE_FEE_CHARGED = false` in `src/lib/trade-analysis.ts`); approval accepts PASS or NOT_APPLICABLE; FAIL/UNAVAILABLE still block (test added).
+  - `19916ec` `src/modules/ai/models/volatility-baseline.ts`: deterministic statistical baseline forecaster (`aura-volatility-baseline@1.0.0`, realised volatility, driftless log-normal, ±2% band, window opens 180 s after prediction). Not a trained model.
+  - `b65708c` trade analyses use it by default (window `PREDICTION_WINDOW_SECONDS`); injected predictor wins; `null` disables.
+  - `a4b5d5e` `src/modules/ai/reputation/saucerswap-price-observer.ts`: outcome = close of the last whole 5-minute SaucerSwap Testnet candle ending at or before the window end; shared source constant with `hedera-analysis.ts`.
+  - `0ae4e07` `src/workflows/steps/run-evaluation.ts` + `evaluate-prediction.ts`: reveal → verify → historical ENS + original signature → observe → one immutable Brier result → `progress.evaluation`; retries 4×5 min, then BLOCKED; INVALID recorded, never scored.
+  - `docs/demo-full-flow.md`: demo runbook and lane limits.
+- Tests run and results: PASS full suite 711 passed / 7 skipped (opt-in live), 84 files; PASS `eslint src tests`; PASS strict typecheck; PASS `npm run build` (4 workflows, 24 steps). NOT RUN: live end-to-end (forecast HCS commit, reveal, agent swap, scoring), browser check.
+- Evidence / PR / sanitized references:
+  - `.env.local` `ENS_AGENT_KEYS_JSON` collapsed to one line (it previously loaded as `{`); all six derived addresses match `market|security|liquidity|redteam|simulation|decision.wendy123.eth` at the finalized Sepolia block (read-only).
+  - Read-only SaucerSwap Testnet check for SAUCE `0.0.1183558`: 72 hourly candles, live 5-minute latest price, 1-hour FIVEMIN range query HTTP 200 (12 rows); 3-day FIVEMIN range returns HTTP 400 (only used as a fallback in `hedera-analysis.ts`).
+- Blocker / owner / next action:
+  - Sepolia lane has no market or liquidity observations (`loadLiveObservations` returns security only), so it cannot produce a forecast or APPROVE. Full flow is Hedera-only until a Sepolia provider is added (WY/team).
+  - Evaluation results are not yet anchored on HCS (outbox event for evaluations not wired).
+  - Team to confirm the baseline forecaster as the approved demo forecaster and the NOT_APPLICABLE economics rule.
+  - Live demo run needs explicit authorization (HCS messages, agent swap) and execution flags turned on only for the demo.
+- Contract change: additive `NOT_APPLICABLE` value in `TradeAnalysisMetaSchema.economicDecision`; no `src/shared` change.
+- Next task: authorized live rehearsal on Hedera with `PREDICTION_WINDOW_SECONDS=600`.
+

@@ -1260,3 +1260,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: human visual acceptance of desktop/mobile navbar and hover effect. Exact gated 21st source remains unavailable; local equivalent disclosed.
 - Contract change: none.
 - Next task: next user-selected UI component.
+
+### 2026-12-06 — Person 1 — UI-01 responsive navbar and neutral focus
+- Status: IN_REVIEW.
+- Delivered / files: globals.css; constrained navbar frame to available viewport width; small screens stack brand, wallet and navigation without forcing desktop minimum widths. Replaced pink focus rings with neutral keyboard-visible rings throughout shared controls and graph selection.
+- Tests run and results: PASS lint, typecheck, 4 shell/navbar tests; whitespace check before commit. Browser visual acceptance NOT RUN.
+- Evidence / PR / sanitized references: scoped CSS change only; retained keyboard focus indicators rather than removing them.
+- Blocker / owner / next action: wallet dialog replacements follow as separate coherent change.
+- Contract change: none.
+- Next task: account and network dialogs matching user references.

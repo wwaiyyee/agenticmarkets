@@ -4,11 +4,11 @@ Reviewed 2026-12-06 on `wy`, Person 1 integration scope. This is a mutable worki
 
 ## 0. Restore a trustworthy verification baseline
 
-- [ ] R01 / BASE-01: replace obsolete demo catalog assertion with checks for the current compact stress UI. Evidence: focused UI suite passes.
-- [ ] R02 / AI-06: repair outcome observation against existing shared schemas; use exact decimal comparisons, fixed source/network/pair/sampling and observation-time validation. Evidence: boundary, stale/wrong-source and unavailable tests.
-- [ ] R03 / AI-06: repair evaluation against existing SignedPrediction/VerificationResult contracts; withhold scores until commitment, original-payload signature and historical identity are verified. Evidence: tamper, missing historical proof and non-live failures.
+- [ ] R01 / BASE-01 IN_REVIEW (22e9173): replace obsolete demo catalog assertion with checks for the current compact stress UI. Evidence: focused UI suite passes.
+- [ ] R02 / AI-06 IN_REVIEW: repair outcome observation against existing shared schemas; use exact decimal comparisons, fixed source/network/pair/sampling and observation-time validation. Evidence: boundary, stale/wrong-source and unavailable tests.
+- [ ] R03 / AI-06 IN_REVIEW (engine; live verifier integration pending): repair evaluation against existing SignedPrediction/VerificationResult contracts; withhold scores until commitment, original-payload signature and historical identity are verified. Evidence: tamper, missing historical proof and non-live failures.
 - [ ] R04 / AI-06: exact Brier result serialization; deduplicated identity-scoped aggregation; coverage denominator includes every committed forecast; empty samples have no invented score. Evidence: vectors, replay, pending and empty-sample tests.
-- [ ] R05 / AI-05: repair Workflow dispatch and validated schedule storage; recover admission uncertainty without duplicate runs. Evidence: concurrent scheduling, changed terms, restart and dispatch-retry tests.
+- [ ] R05 / AI-05 IN_PROGRESS (dispatch/schema repaired; durable trigger/live recovery pending): repair Workflow dispatch and validated schedule storage; recover admission uncertainty without duplicate runs. Evidence: concurrent scheduling, changed terms, restart and dispatch-retry tests.
 - [ ] R06 / BASE-01: lint, strict typecheck, unit/contracts, production build and reproducible npm install. Preserve unrelated staged changes.
 - [ ] R07 / team BLOCKED: resolve frozen IMPLEMENTATION.md ownership differences against kickoff outside implementation workflow. Do not edit baselines or bypass check.
 

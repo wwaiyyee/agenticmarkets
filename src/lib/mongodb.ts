@@ -7,6 +7,7 @@ export const COLLECTIONS = {
   workflowRuns: "workflow_runs",
   reputations: "reputations",
   evaluations: "evaluations",
+  evaluationSchedules: "evaluation_schedules",
   agents: "agents",
   identityHistory: "identity_history",
   predictions: "predictions",
@@ -40,6 +41,11 @@ export const COLLECTION_INDEXES: Record<CollectionName, IndexDescription[]> = {
   [COLLECTIONS.evaluations]: [
     { key: { evaluationId: 1 }, name: "uniq_evaluation_id", unique: true },
     { key: { predictionId: 1 }, name: "uniq_prediction_id", unique: true },
+  ],
+  [COLLECTIONS.evaluationSchedules]: [
+    { key: { scheduleId: 1 }, name: "uniq_schedule_id", unique: true },
+    { key: { predictionId: 1 }, name: "idx_prediction_id" },
+    { key: { status: 1, observationEnd: 1 }, name: "idx_status_observation" },
   ],
   [COLLECTIONS.agents]: [
     { key: { ensName: 1, network: 1 }, name: "uniq_agent_network", unique: true },

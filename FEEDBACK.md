@@ -916,3 +916,22 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Contract change: none.
 - Next task: AI-06 outcome observation schema, source/time binding and exact decimal comparisons (R02).
 
+
+### 2026-12-06 — Person 1 — AI-06 / completion checklist R02
+- Status: IN_REVIEW.
+- Delivered / files: repaired the existing outcome-observation draft against the frozen shared schema, with Zod-validated provider boundary and exact BigInt decimal comparisons. Observations bind original source/network/pair/sampling, verified evidence and the deadline. Future/non-live predictions, mismatches, malformed values and provider outages cannot produce a score. Provider error details are not persisted.
+- Tests run and results: PASS 10 focused observation tests and focused ESLint; diff whitespace PASS. Global typecheck remains NOT PASS pending evaluation/scheduler repair; no build/live call for this isolated change.
+- Evidence / PR / sanitized references: test-only exact-precision vector distinguishes prices beyond Number precision; source/network/pair/rule, stale/future evidence and outage cases pass.
+- Blocker / owner / next action: F-05 source/rule approval remains BLOCKED; conservatively only zero-tolerance CLOSE_AT_OR_BEFORE_END samples exactly at observationEnd are accepted until an approved adapter defines broader timing. No historical provider or live outcome is claimed.
+- Contract change: none to shared schemas/interfaces; P1-private draft observation contract repaired.
+- Next task: R03 evaluation contract alignment and fail-closed proof verification.
+
+### 2026-12-06 — Person 1 — AI-05/AI-06 / evaluation draft repair R02/R03/R05
+- Status: IN_REVIEW for the repaired engine/observation boundary; AI-05 scheduling remains IN_PROGRESS and the full accountability lane remains BLOCKED on E04/F-05 integration.
+- Delivered / files: repaired P1 evaluation engine, outcome observer, evaluation workflow and schedule storage/dispatch plus regression tests. Engine validates existing shared envelopes, forecast digest, live commitment state, original-payload verification and exact historical identity including block hash. Missing proof throws a sanitized recoverable error rather than fabricating an identity/result. Brier serialization uses integer squared error. Publication is deliberately separate from evaluation so persistence can precede a paid anchor.
+- Scheduling: stable digest IDs and atomic start-hook tokens, immutable signed-payload digest, schema validation and bounded PENDING repair. No forecast/salt enters Workflow arguments. Unconfigured original-signature/historical-source integration records BLOCKED on the schedule; it does not mark the prediction evaluated/invalid, fabricate an observer or submit HCS. Automatic trigger, commitment-to-schedule binding/recovery and live sleep/restart acceptance remain pending. Existing unique evaluation prediction index is preserved (the staged draft had weakened it); only schedule collection/index additions are adopted.
+- Tests run and results: PASS 21 focused outcome/evaluation/scheduling/Mongo config tests; PASS full lint, strict typecheck and production build on Node 22.23.4. Additional existing Brier draft tests passed locally but remain a separate uncommitted draft. npm ci/full regression/live sleep/provider calls NOT RUN at this checkpoint. Frozen files remain unchanged; pre-existing baseline mismatch is unresolved.
+- Evidence / PR / sanitized references: installed Workflow 5.9.0 declarations and official start-hook documentation checked. The attempted R02-only commit was blocked by the repository hook's global typecheck on the related broken drafts; these repairs are committed as one coherent contract-compatible evaluation boundary rather than bypassing the hook.
+- Blocker / owner / next action: E04 original forecast verification adapter and Q01/F-05 historical source decision require owner acceptance. This is an honest blocked runtime lane, not completed live evaluation. No ENS/Web3 internals, shared interfaces, secrets or paid operations changed.
+- Contract change: none to shared schemas/interfaces; P1-private draft dependencies corrected.
+- Next task: R04 deduplicated identity-scoped reputation and committed-forecast coverage; then P1 wallet/foundation work while external proof gates remain blocked.

@@ -1,4 +1,11 @@
 import type { NextConfig } from "next";
+import { withWorkflow } from "workflow/next";
+
+// Local queues must survive both dev restarts and production build cleanup.
+if (process.env.NODE_ENV !== "production") {
+  process.env.WORKFLOW_TARGET_WORLD ??= "local";
+  process.env.WORKFLOW_LOCAL_DATA_DIR ??= ".workflow-data";
+}
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
@@ -17,4 +24,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withWorkflow(nextConfig);

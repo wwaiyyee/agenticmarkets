@@ -50,6 +50,20 @@ function harness() {
 }
 
 describe("persisted authenticated Web3 → six agents → ENS workflow", () => {
+  it("returns a stored ID before durable work and recovers uncertain dispatch with the same reservation", async () => {
+    const h = harness(), dispatch = vi.fn().mockRejectedValueOnce(new Error("test-only uncertain queue result")).mockResolvedValue(undefined);
+    const handler = createTradeAnalysisHandlers({ ...h.deps, dispatch });
+    expect((await handler.POST(http())).status).toBe(503);
+    expect([...h.rows.values()][0].investigationState).toBe("INVESTIGATING");
+    const retry = await handler.POST(http());
+    expect(retry.status).toBe(202);
+    const state = TradeAnalysisStatusSchema.parse(await retry.json());
+    expect(state.status).toBe("RUNNING");
+    expect(dispatch.mock.calls[0][0]).toBe(dispatch.mock.calls[1][0]);
+    expect(h.rows.size).toBe(1); expect(h.quoteProvider).not.toHaveBeenCalled();
+    expect((await handler.POST(http({ ...INPUT, amountIn: "200000000" }))).status).toBe(409);
+    expect(dispatch).toHaveBeenCalledTimes(2);
+  });
   it("stores and binds the real service quote and verified report, without authorizing a swap", async () => {
     const h = harness(), handlers = createTradeAnalysisHandlers(h.deps);
     const response = await handlers.POST(http());

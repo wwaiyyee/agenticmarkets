@@ -35,9 +35,21 @@ async function main() {
       input, request, inputHash: sha256Hex(canonicalizeJson(input)), investigationState: "INVESTIGATING", executionState: "NOT_REQUESTED", predictionState: "PRIVATE_PENDING",
       leaseExpiresAt: new Date(Date.now() + 180000).toISOString() });
     stage = "Web3 quote, agent and ENS analysis";
-    const result = await analyzeStoredTrade(record);
+    const durable = process.argv.includes("--durable");
+    let result;
+    if (durable) {
+      stage = "durable workflow dispatch/resume";
+      process.env.WORKFLOW_LOCAL_DATA_DIR ??= ".workflow-data";
+      process.env.WORKFLOW_LOCAL_BASE_URL ??= "http://localhost:3000";
+      const { start } = await import("workflow/api");
+      const run = await start({ workflowId: "workflow//./src/workflows/trade-analysis//tradeAnalysisWorkflow" }, [investigationId], { hook: { token: `read-only-analysis:${investigationId}`, minRetention: "30 days" } });
+      console.log(JSON.stringify({ stage, runId: run.runId, investigationId }));
+      await run.returnValue;
+      result = (await store.get(investigationId, userAddress))?.result;
+      if (!result) throw new Error("FAIL: durable workflow did not persist an analysis result.");
+    } else result = await analyzeStoredTrade(record);
     stage = "result persistence";
-    await store.complete(investigationId, userAddress, result);
+    if (!durable) await store.complete(investigationId, userAddress, result);
     stage = "owner-scoped result read";
     const persisted = await store.get(investigationId, userAddress);
     const quote = result.trade.quoteResult;
@@ -53,7 +65,7 @@ async function main() {
     const changed = structuredClone(proof.signedReport); changed.report.summary += " changed";
     const tamperedVerified = await ens.verifySignature(changed, identity);
     if (!verified || tamperedVerified || proof.signedReport.report.investigationId !== investigationId || persisted.investigationState !== "COMPLETED") throw new Error("FAIL: signature, tamper or persistence binding check failed.");
-    console.log(JSON.stringify({ status: "PASS", scope: "Real stored backend worker; HTTP wallet authentication is tested separately", investigationId,
+    console.log(JSON.stringify({ status: "PASS", scope: durable ? "Real durable workflow plus stored backend; wallet HTTP authentication tested separately" : "Real stored backend worker; HTTP wallet authentication is tested separately", investigationId,
       ownerScopedResultUrl: `/api/investigations/${investigationId}`, network: input.network, tokenOut: input.tokenOut, amountInRaw: input.amountIn,
       quote: { quoteId: quote.quote.quoteId, expectedOutRaw: quote.quote.expectedOut, minOutRaw: quote.quote.minOut, priceImpactBps: quote.quote.priceImpactBps, expiresAt: quote.quote.expiresAt },
       resolvedIdentities: result.trade.roster.length, completedStages: result.analysis.completedStages,

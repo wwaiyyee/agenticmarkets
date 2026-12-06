@@ -26,6 +26,7 @@ type Deps = {
   loadObservations?: typeof loadLiveObservations;
   run?: typeof runInvestigation;
   now?: () => number;
+  dispatch?: (investigationId: string) => Promise<void>;
 };
 const reasons = {
   UNSUPPORTED: "The current Web3 adapter does not support this exact pair. Your requested destination and amount were kept unchanged.",
@@ -131,7 +132,16 @@ export function createTradeAnalysisHandlers(deps: Deps = {}) {
           network: input.network, createdAt, request, input, inputHash, investigationState: "INVESTIGATING", executionState: "NOT_REQUESTED",
           predictionState: "PRIVATE_PENDING", leaseExpiresAt: new Date(now() + 180000).toISOString() });
         if (reservation.record.inputHash !== inputHash) return respond({ error: "Idempotency key was already used for different trade terms." }, 409);
-        if (!reservation.claimed) return respond(project(reservation.record), reservation.record.investigationState === "INVESTIGATING" ? 202 : 200);
+        if (!reservation.claimed) {
+          if (reservation.record.investigationState === "INVESTIGATING" && deps.dispatch) await deps.dispatch(id);
+          return respond(project(reservation.record), reservation.record.investigationState === "INVESTIGATING" ? 202 : 200);
+        }
+        if (deps.dispatch) {
+          // An uncertain enqueue is recoverable with the same request/hook key;
+          // do not mark a possibly admitted workflow failed or run it inline.
+          await deps.dispatch(id);
+          return respond({ investigationId: id, status: "RUNNING" }, 202);
+        }
         claimed = true;
         const result = await analyzeStoredTrade(reservation.record, deps);
         await store.complete(id, owner, result);

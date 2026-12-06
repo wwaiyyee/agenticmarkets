@@ -31,6 +31,7 @@
     "technicalindicators": "^3.1.0",
     "viem": "2.39.0",
     "wagmi": "2.19.5",
+    "workflow": "5.9.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

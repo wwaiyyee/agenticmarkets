@@ -3,7 +3,7 @@ import { z } from "zod";
 import { TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
 import { AnalysisResults } from "./AnalysisResults";
 export function StoredTradeView({ state }: { state: z.infer<typeof TradeAnalysisStatusSchema> }) {
-  if (state.status === "RUNNING") return <p role="status">Backend analysis is running. This page checks stored status without resubmitting.</p>;
+  if (state.status === "RUNNING") return <section role="status"><label htmlFor="saved-analysis-progress">Backend analysis is running…</label><progress id="saved-analysis-progress" aria-label="Stored analysis in progress" /><p>This page checks stored status without resubmitting. Check counts appear when results are saved.</p></section>;
   if (state.status === "ERROR") return <p role="alert">{state.error ?? "Analysis interrupted. No swap submitted."}</p>;
   if (!state.result) return <p role="alert">Completed result unavailable.</p>;
   const { trade, analysis } = state.result, quote = trade.quoteResult;

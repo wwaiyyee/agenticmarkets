@@ -340,3 +340,24 @@ To re-run the live simulation (the swapper needs Sepolia ETH):
 - Prepared-calldata persistence for Sepolia `verifyTransaction`.
 
 **Still needs FY:** explicit approval of one user-signed swap, after a real audited decision exists. Daily budget enforcement remains deferred.
+
+### 2026-12-06 — Live Uniswap Sepolia operator smoke swap (F-03 PASS)
+
+At FY's instruction, exactly one real swap was run: 0.001 ETH -> USDC from FY's dev wallet `0x67F8…2579`.
+
+| Item | Value |
+|---|---|
+| Transaction | `0xf1f1a838367ada6248ff08a721287caef7b7bb38b2fb9abbaaf4c2a4f1b5fbe0` |
+| Block | 12279882 |
+| Route | v3 |
+| USDC received | 46.760284 (minimum was 46.292907) |
+| Gas | about 0.00022 ETH |
+
+`verifyUniswapReceipt` returned CONFIRMED, and an independent RPC read matched it.
+
+This is an operator smoke test approved by FY, **not** AURA-approved execution. WEB-03 acceptance still needs a real audited decision and a MetaMask-signed swap through the app.
+
+The test is `tests/live/uniswap-swap.live.test.ts`:
+- It needs both `AURA_LIVE_SWAP=1` and the expected address.
+- It journals to the ignored `.env.uniswap-smoke/attempt.json` before broadcasting.
+- An existing journal blocks any repeat. Do not delete it to force a retry. A new swap needs new explicit approval.

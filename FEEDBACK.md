@@ -497,3 +497,29 @@ Copy the following template for each update. Keep entries grouped by task; coord
   - FY: explicit approval for one user-signed Sepolia swap (suggested cap: 0.001 ETH) once INT-01 yields a real audited decision.
   - Daily budget enforcement remains deferred by FY.
 - Next task: Sepolia `verifyTransaction` and `prepareUserSwap` wiring once notes 5–7 are agreed.
+
+### 2026-12-06 — FY / Web3 — F-03 live Uniswap Sepolia operator smoke swap
+- Status: F-03 live transaction construction and receipt verification PASS. WEB-03 acceptance stays IN_REVIEW / BLOCKED: this swap was approved by FY directly, not by an AURA policy decision with an HCS audit record, so it must not be presented as AURA-approved execution.
+- Authorization: FY instructed "test with real swap" after the proposed cap of one swap of at most 0.001 ETH. Exactly one swap of 0.001 ETH was performed from FY's own dev wallet `0x67F8D4755D146031206683c26EE1CCAe93e22579` on Ethereum Sepolia (11155111). The key was passed from the ignored `.env.local` at runtime, never printed or committed. No retry.
+- Delivered / commits:
+  - `ea5fd9a` refactor: `buildCheckedUniswapSwap` (the `/swap` call, deadline tightening and strict decode) is separated from the intent guard, so the app path still requires the guard.
+  - `918e466` `tests/live/uniswap-swap.live.test.ts`: a double opt-in operator smoke swap.
+    - Fixed amount of 0.001 ETH.
+    - The key must derive the expected address, and the chain must be Sepolia.
+    - The provider transaction must pass the strict decoder.
+    - The signed hash is journaled (0600, ignored `.env.uniswap-smoke/attempt.json`) before broadcast, and an existing journal blocks any further swap.
+    - The result is verified with `verifyUniswapReceipt`, including the prepared-calldata equality check.
+- Evidence (public, sanitized):
+  - Transaction `0xf1f1a838367ada6248ff08a721287caef7b7bb38b2fb9abbaaf4c2a4f1b5fbe0`: status 1, block 12279882 (hash `0x9c8f750d875799880a1ef45b546614757280b047c43a7616bca42ee312748b21`), nonce 0.
+  - Sent from `0x67F8…2579` to Universal Router `0x7E4f6c5e954Da5c61B3423D81E2277431Ac043f3`, value 1000000000000000 wei.
+  - Route V3 (WRAP_ETH + V3_SWAP_EXACT_IN, WETH -> 0.3% -> USDC). The router deadline was tightened to 5 minutes after quote time.
+  - Quote: expectedOut 46760513, minOut 46292907 (100 bps).
+  - Verifier result: CONFIRMED, verified, actualAmountIn 1000000000000000, actualAmountOut 46760284 (raw USDC, 6 decimals = 46.760284 USDC). Gas fee 222442698346 wei.
+  - Independent RPC read afterwards: USDC balance 46.760284, ETH balance 0.048999777557, account nonce 1 (exactly one transaction).
+- Tests run and results: live swap test PASS (one run). Unit suites for `uniswap/*` PASS (148). Typecheck and eslint PASS.
+- Limits: this proves the Trading API quote, the strict Universal Router decoding, deadline tightening, a real signed swap and receipt verification on Sepolia. It does not prove the AURA authorization path (policy decision, HCS audit, server-stored intent, session binding) or the browser MetaMask signing flow.
+- Blocker / owner / next action:
+  - WY: contract notes 5–7 (session-bound `prepareUserSwap`, intent storage, prepared-calldata persistence).
+  - INT-01: real audited decision for a WEB-03 acceptance swap signed in MetaMask.
+- Contract change: none.
+- Next task: Sepolia `verifyTransaction` and `prepareUserSwap` service wiring once notes 5–7 are agreed. Do not re-run the smoke swap without new explicit approval; the existing journal blocks it by design.

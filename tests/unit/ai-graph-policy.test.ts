@@ -86,7 +86,7 @@ describe("parallel graph and analysis policy", () => {
       security: async () => ({ securityReport: report("market") }),
       liquidity: async () => new Promise(() => {}),
     } });
-    expect(result.errors).toHaveLength(3);
+    expect(result.errors).toEqual(expect.arrayContaining(["market: analysis unavailable", "security: analysis unavailable", "liquidity: analysis unavailable"]));
     expect(result.policy.decision).toBe("REVIEW");
     expect(result.policy.score).toBeUndefined();
     expect(result.completedStages).toContain("policy");

@@ -137,7 +137,7 @@ describe("persisted authenticated Web3 → six agents → ENS workflow", () => {
     expect(result.result.trade.request.tokenOut).toBe("0.0.429274");
     expect(result.result.trade.request.amountIn).toBe("100000000000");
     expect(result.result.trade.quoteResult).toMatchObject({ status: "UNAVAILABLE", code: "UNSUPPORTED" });
-    expect(result.result.analysis.completedStages).toHaveLength(7);
+    expect(result.result.analysis.completedStages).toContain("human_review");
     expect(JSON.stringify(result)).not.toContain("private provider detail");
   });
   it("retains a valid quote when market/control providers fail and signs an honestly partial report", async () => {

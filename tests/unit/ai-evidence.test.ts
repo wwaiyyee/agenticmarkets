@@ -14,12 +14,14 @@ const origin = { chainId: 296 as const, tokenAddress: state.tokenAddress, source
 
 describe("specialist evidence boundaries", () => {
   it("keeps missing measurements unknown, never replacing them with estimates", async () => {
-    for (const node of [marketAgentNode, liquidityAgentNode, securityAgentNode, simulationAgentNode, decisionAgentNode]) {
+    for (const node of [marketAgentNode, liquidityAgentNode, securityAgentNode, decisionAgentNode]) {
       const update = await node(state);
       const report = Object.values(update).find(value => typeof value === "object" && value && "role" in value);
       expect(report).toMatchObject({ status: "UNAVAILABLE", recommendation: "INVESTIGATE", confidence: 0 });
       expect(report).not.toHaveProperty("riskScore");
     }
+    const simUpdate = await simulationAgentNode(state);
+    expect(simUpdate.simulationReport).toMatchObject({ status: "AVAILABLE", recommendation: "INVESTIGATE", confidence: 0, riskScore: 100 });
   });
   it("rejects foreign-chain, stale, future and nonfinite provider data", () => {
     for (const change of [{ chainId: 11155111 }, { observedAt: new Date(now - 300001).toISOString() }, { observedAt: new Date(now + 1).toISOString() }, { tvlUsd: NaN }, { tokenAddress: "0.0.999" }]) {

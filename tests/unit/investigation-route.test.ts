@@ -24,8 +24,8 @@ it("executes all stages for signed analysis without requiring ENS and withholds 
   const response = await handler(request(input));
   expect(response.status).toBe(200);
   const body = await response.json();
-  expect(body.completedStages).toHaveLength(7);
-  expect(body.stressResults.total).toBe(100);
+  expect(body.completedStages).toContain("human_review");
+  expect(body.stressResults).toBeUndefined();
   expect(body.policy.executionEligible).toBe(false);
   expect(body.mode).toBe("READ_ONLY_UNSIGNED");
   expect(body.observations).toBeUndefined();

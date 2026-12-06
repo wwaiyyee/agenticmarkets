@@ -1,6 +1,6 @@
 /**
  * Run Investigation - Execute LangGraph agents and persist progress
- * 
+ *
  * This orchestrates the complete investigation flow:
  * 1. Load investigation request from MongoDB
  * 2. Run all 6 agents through LangGraph
@@ -13,9 +13,12 @@ import { COLLECTIONS, getCollection } from "./mongodb";
 import { loadServerConfig } from "./config";
 import { createServiceRegistry } from "./services";
 import { createInvestigationStore } from "./investigation-store";
+import { createProgressReporter, createProgressUpdate, PROGRESS_MESSAGES } from "./investigation-progress-reporter";
 import { runInvestigation } from "@/modules/ai/agents/investigation-graph";
 import { loadLiveObservations, inspectHederaToken } from "@/modules/ai/live-observations";
 import type { LiquidityIdentityDependencies } from "@/modules/ai/liquidity-identity";
+import { buildFinalInvestigationReport } from "@/modules/ai/reports/final-report";
+import { evaluateEconomicBenefit } from "@/modules/ai/economics/profitability";
 
 export interface RunInvestigationParams {
   investigationId: string;
@@ -30,31 +33,56 @@ export async function executeInvestigation(params: RunInvestigationParams): Prom
   const config = loadServerConfig();
   const collection = await getCollection(COLLECTIONS.investigations);
   const store = createInvestigationStore(collection);
-  
+  const progress = createProgressReporter(params.investigationId, params.userAddress, store);
+
   try {
     // Load investigation request
     const record = await store.load(params.investigationId, params.userAddress);
     if (!record) {
       throw new Error("Investigation not found");
     }
-    
+
     if (record.state !== "CREATED") {
       // Already running or completed
       return;
     }
-    
-    // Update state to INVESTIGATING
+
+    // Step 1: Update state to DISCOVERING
     await store.updateProgress(params.investigationId, params.userAddress, {
-      state: "INVESTIGATING",
+      state: "DISCOVERING",
     });
-    
+    await progress("discover_ens", createProgressUpdate("RUNNING", PROGRESS_MESSAGES.discover_ens.running));
+
+    // Step 2: Discover ENS agents
+    const services = createServiceRegistry();
+    const rawAgentIdentities = await services.ens.discoverAgents().catch(() => []);
+
+    // Map to store format
+    const agentIdentities = rawAgentIdentities.map(agent => ({
+      name: agent.ensName,
+      role: agent.role,
+      signingAddress: agent.signingAddress,
+      capabilities: agent.capabilities,
+      version: agent.version,
+    }));
+
+    if (agentIdentities.length > 0) {
+      await store.storeAgentIdentities(params.investigationId, params.userAddress, agentIdentities);
+      await progress("discover_ens", createProgressUpdate("SUCCEEDED", PROGRESS_MESSAGES.discover_ens.succeeded));
+    } else {
+      await progress("discover_ens", createProgressUpdate("PARTIAL", "ENS agents unavailable, proceeding without signatures"));
+    }
+
+    // Step 3: Collect market snapshot
+    await progress("snapshot", createProgressUpdate("RUNNING", PROGRESS_MESSAGES.snapshot.running));
+
     // Prepare instrument (handle HBAR wrapper)
     const wrapped = record.chainId === 296 && record.tokenAddress === "HBAR";
-    const instrument = wrapped 
+    const instrument = wrapped
       ? { tokenSymbol: "WHBAR", tokenAddress: "0.0.15058", chainId: record.chainId }
       : { tokenSymbol: record.tokenSymbol, tokenAddress: record.tokenAddress, chainId: record.chainId };
-    
-    // Get provider facts for Hedera tokens (unused but available for future)
+
+    // Get provider facts for Hedera tokens
     if (record.chainId === 296) {
       try {
         await inspectHederaToken({
@@ -66,14 +94,15 @@ export async function executeInvestigation(params: RunInvestigationParams): Prom
         // Provider facts are optional
       }
     }
-    
+
+    await progress("snapshot", createProgressUpdate("SUCCEEDED", PROGRESS_MESSAGES.snapshot.succeeded));
+
     // Prepare liquidity identity (ENS signing)
-    const services = createServiceRegistry();
     const liquidityIdentity: LiquidityIdentityDependencies | undefined = services.ens
       ? { service: services.ens, parentName: config.ENS_PARENT_NAME }
       : undefined;
-    
-    // Run investigation through LangGraph
+
+    // Step 4-15: Run investigation through LangGraph with progress tracking
     const result = await runInvestigation(
       instrument.tokenSymbol,
       instrument.tokenAddress,
@@ -82,14 +111,34 @@ export async function executeInvestigation(params: RunInvestigationParams): Prom
         investigationId: params.investigationId,
         loadObservations: loadLiveObservations,
         liquidityIdentity,
+        agentIdentities: rawAgentIdentities, // Pass raw format to LangGraph
+        onProgress: progress, // Pass progress reporter to agents
+        onEvent: async event => {
+          await store.appendEvent(params.investigationId, params.userAddress, event).catch(() => undefined);
+        },
         timeoutMs: 30_000, // 30 second timeout per agent
         now: Date.now,
       }
     );
-    
+
+    // Calculate economic benefit
+    const economicAnalysis = evaluateEconomicBenefit({
+      valuationCurrency: "USD_MICROS",
+      usageMetrics: result.usageMetrics,
+    });
+
+    // Build final report
+    const finalReport = buildFinalInvestigationReport({
+      investigationId: params.investigationId,
+      result,
+      agentRoster: rawAgentIdentities,
+      economicAnalysis,
+    });
+
     // Store completed investigation
-    await store.complete(params.investigationId, params.userAddress, result);
-    
+    await store.complete(params.investigationId, params.userAddress, result, finalReport);
+    await progress("complete", createProgressUpdate("SUCCEEDED", "Investigation complete"));
+
   } catch (error) {
     // Store error state
     const errorMsg = error instanceof Error ? error.message : String(error);
@@ -109,7 +158,7 @@ export async function createAndRunInvestigation(params: {
 }): Promise<string> {
   const collection = await getCollection(COLLECTIONS.investigations);
   const store = createInvestigationStore(collection);
-  
+
   // Create investigation record
   const investigationId = await store.create({
     userAddress: params.userAddress,
@@ -117,11 +166,11 @@ export async function createAndRunInvestigation(params: {
     tokenAddress: params.tokenAddress,
     chainId: params.chainId,
   });
-  
+
   // Start execution (async, don't await)
   executeInvestigation({ investigationId, userAddress: params.userAddress }).catch(error => {
     console.error(`Investigation ${investigationId} failed:`, error);
   });
-  
+
   return investigationId;
 }

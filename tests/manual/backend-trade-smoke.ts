@@ -71,7 +71,7 @@ async function main() {
       resolvedIdentities: result.trade.roster.length, completedStages: result.analysis.completedStages,
       reports: ["market", "security", "liquidity", "redteam", "simulation", "decision"].map(role => ({ role, status: result.analysis[`${role}Report` as "marketReport"].status })),
       liquidityReportHash: proof.signedReport.reportHash, verified, tamperedVerified, persisted: true,
-      stress: result.analysis.stressResults.validation, economicDecision: result.trade.economicDecision, executionAuthorized: false }, null, 2));
+      stress: result.analysis.stressResults?.validation, economicDecision: result.trade.economicDecision, executionAuthorized: false }, null, 2));
   } catch (error) {
     const name = error instanceof Error && /^[A-Za-z0-9_]+$/.test(error.name) ? error.name : "unavailable";
     const code = typeof error === "object" && error !== null && "code" in error && typeof error.code === "number" ? error.code : null;

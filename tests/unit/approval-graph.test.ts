@@ -4,9 +4,10 @@ import { flowFixture, FLOW_NOW } from "./investigation-flow-fixture";
 import { fixtureCommitmentReceipt, fixtureExecutionReceipt } from "../fixtures/contracts";
 import { unconfiguredENSService, unconfiguredWeb3Service } from "@/lib/services";
 import { canonicalizeJson, sha256Hex } from "@/shared/canonical";
+import type { Continuation } from "@/lib/investigation-review-schema";
 function setup() {
   const record = flowFixture();
-  const save = vi.fn(async () => undefined);
+  const save = vi.fn<(state: Continuation) => Promise<void>>(async () => undefined);
   const execute = vi.fn(async () => ({ ...fixtureExecutionReceipt, status: "CONFIRMED" as const, verified: true, provenance: "LIVE" as const }));
   const deps: ApprovalDependencies = { now: () => FLOW_NOW, executionEnabled: true, autonomousEnabled: true, route: () => "0.0.19264", save, progress: vi.fn(async () => undefined),
     ens: { ...unconfiguredENSService, verifySignature: vi.fn(async () => true) }, verifyForecast: vi.fn(async () => true), prepareUserSwap: vi.fn(async () => []),

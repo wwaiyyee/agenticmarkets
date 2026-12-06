@@ -10,6 +10,12 @@ import type { ObservationSet } from '../evidence';
 import type { TechnicalSignal } from '../analysis/indicators';
 import type { LiquidityIdentityResult } from '../liquidity-identity';
 import type { ReportIdentity } from '../report-identity';
+import type { AgentMessage } from '../communication/messages';
+import type { InvestigationEvent } from '../communication/events';
+import type { EvidenceRecord } from '../evidence-registry';
+import type { RedTeamChallenge, StructuredAgentReport } from '../reports/agent-report';
+import type { UsageMetrics } from '../providers/model';
+import type { AgentIdentity } from '@/shared/types';
 
 /**
  * Shared state passed between agents in the LangGraph workflow
@@ -50,6 +56,24 @@ export interface InvestigationState {
   
   // Final decision
   decisionReport?: AgentReport;
+
+  // Collaborative multi-agent state
+  investigationId?: string;
+  userAddress?: string;
+  network?: 'hedera-testnet' | 'ethereum-sepolia';
+  executionMode?: 'USER_SIGNED' | 'AGENT_AUTONOMOUS';
+  agentIdentities?: AgentIdentity[];
+  evidenceRegistry?: EvidenceRecord[];
+  agentMessages?: AgentMessage[];
+  reportVersions?: StructuredAgentReport[];
+  pendingAgentRequests?: AgentMessage[];
+  completedAgentRequests?: AgentMessage[];
+  redTeamChallenges?: RedTeamChallenge[];
+  unresolvedIssues?: string[];
+  collaborationRound?: number;
+  reinvestigationRound?: number;
+  usageMetrics?: UsageMetrics;
+  events?: InvestigationEvent[];
   
   // Error handling
   errors: string[];

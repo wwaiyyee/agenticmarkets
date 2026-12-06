@@ -15,6 +15,14 @@ import { InternalReportSchema, unavailable } from "./report";
 import { evaluatePolicy, type PolicyDecision } from "../policy";
 import type { ProgressReporter } from "@/lib/investigation-progress";
 import { signAgentReport, type ReportIdentityDependencies } from "../report-identity";
+import { loadAIConfig } from "../config";
+import { createInitialUsageMetrics, OpenAIModelProvider, type AIModelProvider, type UsageMetrics } from "../providers/model";
+import { createAgentMessage, type AgentMessage } from "../communication/messages";
+import { createInvestigationEvent, type InvestigationEvent, type InvestigationEventListener } from "../communication/events";
+import type { EvidenceRecord } from "../evidence-registry";
+import type { RedTeamChallenge, StructuredAgentReport } from "../reports/agent-report";
+import { buildEvidenceRecordsFromObservations, buildRedTeamChallenges, runCollaborationRound, toStructuredReport } from "../graph/collaboration";
+import type { AgentIdentity } from "@/shared/types";
 
 type Role = AgentReport["role"];
 type Node = (state: InvestigationState, signal: AbortSignal) => Promise<Partial<InvestigationState>>;
@@ -30,9 +38,14 @@ export interface InvestigationDependencies {
   /** Opaque server-owned ID binds report signatures to the persisted trade request. */
   investigationId?: string;
   onProgress?: ProgressReporter;
+  onEvent?: InvestigationEventListener;
   reportIdentity?: ReportIdentityDependencies;
   /** Forecast signing/commitment joins all three specialists before adversarial review. */
   afterSpecialists?: (state: InvestigationState) => Promise<void>;
+  modelProvider?: AIModelProvider;
+  maxReinvestigationRounds?: number;
+  enableReinvestigation?: boolean;
+  agentIdentities?: AgentIdentity[];
 }
 export interface InvestigationResult extends InvestigationState { policy: PolicyDecision; completedStages: string[] }
 
@@ -59,8 +72,17 @@ export function mergeUpdates(left: Partial<InvestigationState>, right: Partial<I
 const GraphState = Annotation.Root({
   input: Annotation<InvestigationState>(),
   updates: Annotation<Partial<InvestigationState>>({ reducer: mergeUpdates, default: () => ({}) }),
+  revisedReports: Annotation<Partial<InvestigationState>>({ reducer: (a, b) => ({ ...a, ...b }), default: () => ({}) }),
   errors: Annotation<string[]>({ reducer: (a, b) => [...new Set([...a, ...b])], default: () => [] }),
   completedStages: Annotation<string[]>({ reducer: (a, b) => [...a, ...b], default: () => [] }),
+  evidenceRegistry: Annotation<EvidenceRecord[]>({ reducer: (a, b) => (b.length ? b : a), default: () => [] }),
+  agentMessages: Annotation<AgentMessage[]>({ reducer: (a, b) => [...a, ...b], default: () => [] }),
+  reportVersions: Annotation<StructuredAgentReport[]>({ reducer: (a, b) => [...a, ...b], default: () => [] }),
+  redTeamChallenges: Annotation<RedTeamChallenge[]>({ reducer: (a, b) => (b.length ? b : a), default: () => [] }),
+  collaborationRound: Annotation<number>({ reducer: (_a, b) => b, default: () => 0 }),
+  reinvestigationRound: Annotation<number>({ reducer: (_a, b) => b, default: () => 0 }),
+  events: Annotation<InvestigationEvent[]>({ reducer: (a, b) => [...a, ...b], default: () => [] }),
+  usageMetrics: Annotation<UsageMetrics>({ reducer: (_a, b) => b, default: () => createInitialUsageMetrics() }),
   policy: Annotation<PolicyDecision>(),
 });
 const defaults: Record<Role, Node> = { market: marketAgentNode, security: securityAgentNode, liquidity: liquidityAgentNode,
@@ -73,11 +95,39 @@ const ownedOutputs: Record<Role, string[]> = {
 };
 
 export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
+  const aiConfig = loadAIConfig();
   const investigationId = deps.investigationId ?? randomUUID();
   const timeout = deps.timeoutMs ?? 10_000;
+  const maxReinvestigationRounds = deps.maxReinvestigationRounds ?? aiConfig.maxReinvestigationRounds;
+  if (!Number.isInteger(maxReinvestigationRounds) || maxReinvestigationRounds < 0 || maxReinvestigationRounds > 2) throw new Error("Invalid reinvestigation limit");
+  const modelProvider = deps.modelProvider ?? new OpenAIModelProvider(aiConfig);
+  const nowIso = () => new Date((deps.now ?? Date.now)()).toISOString();
+  const emitEvent = async (
+    params: Omit<Parameters<typeof createInvestigationEvent>[0], "investigationId" | "timestamp">,
+  ): Promise<InvestigationEvent> => {
+    const event = createInvestigationEvent({ ...params, investigationId, timestamp: nowIso() });
+    await deps.onEvent?.(event);
+    return event;
+  };
+  const assembleState = (graph: typeof GraphState.State): InvestigationState => ({
+    ...graph.input,
+    ...graph.updates,
+    ...graph.revisedReports,
+    reportIdentities: { ...graph.updates.reportIdentities, ...graph.revisedReports.reportIdentities },
+    investigationId,
+    evidenceRegistry: graph.evidenceRegistry,
+    agentMessages: graph.agentMessages,
+    reportVersions: graph.reportVersions,
+    redTeamChallenges: graph.redTeamChallenges,
+    collaborationRound: graph.collaborationRound,
+    reinvestigationRound: graph.reinvestigationRound,
+    usageMetrics: graph.usageMetrics,
+    events: graph.events,
+    errors: graph.errors,
+  });
   if (!Number.isInteger(timeout) || timeout < 1 || timeout > 30_000) throw new Error("Invalid analysis timeout");
   const node = (role: Role) => async (graph: typeof GraphState.State) => {
-    const state = { ...graph.input, ...graph.updates, errors: graph.errors };
+    const state = assembleState(graph);
     const key = `${role}Report` as const;
     try {
       const output = await bounded(async signal => {
@@ -118,37 +168,254 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
           errors: [...errors, "liquidity: ENS report not accepted"], completedStages: [role] };
         }
       }
-      return { updates, errors, completedStages: [role] };
+      const structured = toStructuredReport(report, {
+        investigationId,
+        version: graph.reportVersions.filter(report => report.agentRole === role).length + 1,
+        evidenceRecords: buildEvidenceRecordsFromObservations(state, (deps.now ?? Date.now)()),
+        identities: deps.agentIdentities ?? state.agentIdentities,
+      });
+      return { updates, reportVersions: [structured], errors, completedStages: [role] };
     } catch {
       return { updates: { [key]: unavailable(role, `${role} analysis failed, timed out or returned invalid output.`, state) },
         errors: [`${role}: analysis unavailable`], completedStages: [role] };
     }
   };
   const tracked = (role: Role) => async (graph: typeof GraphState.State) => {
-    const updatedAt = () => new Date((deps.now ?? Date.now)()).toISOString();
-    await deps.onProgress?.(role, { status: "RUNNING", updatedAt: updatedAt(), detail: `${role} agent is processing source evidence.` });
+    const startEvent = await emitEvent({ type: "AGENT_STARTED", nodeId: role, agentRole: role, summary: `${role} agent started analysis.` });
+    await deps.onProgress?.(role, { status: "RUNNING", updatedAt: nowIso(), detail: `${role} agent is processing source evidence.` });
     const result = await node(role)(graph);
     const updates: Partial<InvestigationState> = result.updates;
     const report = InternalReportSchema.parse(updates[`${role}Report`]);
-    await deps.onProgress?.(role, { status: report.status === "AVAILABLE" ? "SUCCEEDED" : report.status === "PARTIAL" ? "PARTIAL" : "FAILED", updatedAt: updatedAt(),
+    const reportEvent = await emitEvent({
+      type: "REPORT_GENERATED",
+      nodeId: role,
+      agentRole: role,
+      summary: `${role} agent produced ${report.status.toLowerCase()} report (${report.recommendation}).`,
+      metadata: { status: report.status, recommendation: report.recommendation, riskScore: report.riskScore },
+    });
+    await deps.onProgress?.(role, { status: report.status === "AVAILABLE" ? "SUCCEEDED" : report.status === "PARTIAL" ? "PARTIAL" : "FAILED", updatedAt: nowIso(),
       detail: report.status === "AVAILABLE" ? `${role} report saved for downstream review.` : `${role} agent completed with ${report.status.toLowerCase()} evidence; its limitations remain in the report.` });
-    return result;
+    return { ...result, events: [startEvent, reportEvent] };
   };
   return new StateGraph(GraphState)
     .addNode("market", tracked("market")).addNode("security", tracked("security")).addNode("liquidity", tracked("liquidity"))
-    .addNode("redteam", tracked("redteam")).addNode("simulation", tracked("simulation")).addNode("decision", tracked("decision"))
     .addNode("merge_commit", async graph => {
-      await deps.afterSpecialists?.({ ...graph.input, ...graph.updates, errors: graph.errors });
-      return {};
+      const state = assembleState(graph);
+      const evidenceRegistry = buildEvidenceRecordsFromObservations(state, (deps.now ?? Date.now)());
+      await deps.afterSpecialists?.(state);
+      const ev = await emitEvent({
+        type: "EVIDENCE_COLLECTED",
+        nodeId: "merge_commit",
+        summary: `Registered ${evidenceRegistry.length} validated evidence records.`,
+      });
+      return { evidenceRegistry, events: [ev] };
     })
+    .addNode("collaborate_agents", async graph => {
+      const state = assembleState(graph);
+      const usageMetrics = { ...graph.usageMetrics };
+      const { messages } = await runCollaborationRound(state, {
+        investigationId,
+        nowIso: nowIso(),
+        modelProvider,
+        usageMetrics,
+      });
+      const events: InvestigationEvent[] = [];
+      for (const msg of messages) {
+        events.push(await emitEvent({
+          type: "AGENT_MESSAGE",
+          nodeId: "collaborate_agents",
+          agentRole: msg.fromAgent,
+          summary: `${msg.fromAgent} -> ${msg.toAgent} [${msg.messageType}]: ${msg.content.slice(0, 120)}`,
+          metadata: { messageId: msg.messageId, toAgent: msg.toAgent, messageType: msg.messageType },
+        }));
+      }
+      return {
+        agentMessages: messages,
+        collaborationRound: graph.collaborationRound + 1,
+        usageMetrics,
+        events,
+      };
+    })
+    .addNode("redteam", async graph => {
+      const isRevision = graph.reinvestigationRound > 0;
+      const result = await tracked("redteam")(graph);
+      const state = {
+        ...assembleState(graph),
+        ...result.updates,
+      };
+      const { challenges, messages } = buildRedTeamChallenges(state, {
+        investigationId,
+        existingChallenges: graph.redTeamChallenges,
+        nowIso: nowIso(),
+      });
+      const events: InvestigationEvent[] = [...("events" in result && Array.isArray(result.events) ? result.events : [])];
+      if (!isRevision) {
+        for (const ch of challenges) {
+          events.push(await emitEvent({
+            type: "CHALLENGE_CREATED",
+            nodeId: "redteam",
+            agentRole: "redteam",
+            summary: `Challenge ${ch.challengeId} (${ch.severity}) -> ${ch.targetAgent}: ${ch.description.slice(0, 120)}`,
+            metadata: { challengeId: ch.challengeId, targetAgent: ch.targetAgent, severity: ch.severity },
+          }));
+        }
+      }
+      // On revision passes, write to revisedReports so mergeUpdates never throws on duplicate redteamReport,
+      // and do not duplicate completedStages["redteam"].
+      if (isRevision) {
+        return {
+          updates: {},
+          revisedReports: result.updates,
+          errors: result.errors,
+          reportVersions: "reportVersions" in result && result.reportVersions ? result.reportVersions : [],
+          completedStages: [],
+          redTeamChallenges: challenges,
+          agentMessages: messages,
+          events,
+        };
+      }
+      return {
+        ...result,
+        redTeamChallenges: challenges,
+        agentMessages: messages,
+        events,
+      };
+    })
+    .addNode("targeted_reinvestigation", async graph => {
+      const nextRound = graph.reinvestigationRound + 1;
+      let state = assembleState(graph);
+      let refreshedObservations: InvestigationState["observations"];
+      if (deps.loadObservations) {
+        try {
+          const raw = await bounded(signal => deps.loadObservations!(AnalysisRequestSchema.parse(state), signal), timeout);
+          refreshedObservations = validateObservations(raw, state, (deps.now ?? Date.now)());
+          state = { ...state, observations: refreshedObservations, analysisAt: nowIso() };
+        } catch { /* Existing evidence stays available for review; missing evidence remains unresolved. */ }
+      }
+      const retryGraph = { ...graph, revisedReports: { ...graph.revisedReports, observations: state.observations, analysisAt: state.analysisAt } };
+      const openChallenges = graph.redTeamChallenges.filter(c => c.resolutionStatus === "REINVESTIGATION_REQUESTED");
+      const targets = [...new Set(openChallenges.map(c => c.targetAgent))];
+      const events: InvestigationEvent[] = [];
+      const newMessages: AgentMessage[] = [];
+      const newVersions: StructuredAgentReport[] = [];
+      const revisedReports: Partial<InvestigationState> = { observations: state.observations, analysisAt: state.analysisAt };
+
+      events.push(await emitEvent({
+        type: "REINVESTIGATION_STARTED",
+        nodeId: "targeted_reinvestigation",
+        summary: `Reinvestigation round ${nextRound}/${maxReinvestigationRounds} targeting: ${targets.join(", ")}`,
+        metadata: { round: nextRound, targets },
+      }));
+
+      for (const target of targets) {
+        if (target === "simulation") continue;
+        const targetChallenges = openChallenges.filter(c => c.targetAgent === target);
+        const rerun = await node(target)(retryGraph);
+        const update: Partial<InvestigationState> = rerun.updates;
+        const key = `${target}Report` as const;
+        const existingReport = state[key];
+        const nextReport = update?.[key] ?? existingReport;
+        if (nextReport) {
+          const revised = InternalReportSchema.parse(nextReport);
+          if (update.reportIdentities) revisedReports.reportIdentities = { ...revisedReports.reportIdentities, ...update.reportIdentities };
+          if (update.liquidityIdentity) revisedReports.liquidityIdentity = update.liquidityIdentity;
+          revisedReports[key] = revised;
+          const prevVersions = graph.reportVersions.filter(v => v.agentRole === target).length;
+          newVersions.push(toStructuredReport(revised, {
+            investigationId,
+            version: prevVersions + 1,
+            evidenceRecords: graph.evidenceRegistry,
+            identities: deps.agentIdentities ?? state.agentIdentities,
+            respondingToChallenges: targetChallenges.map(c => c.challengeId),
+          }));
+          const msg = createAgentMessage({
+            investigationId,
+            fromAgent: target,
+            toAgent: "redteam",
+            messageType: "REVISION",
+            content: `Revised ${target} report (v${prevVersions + 1}) addressing ${targetChallenges.length} challenge(s). Status remains ${revised.status}.`,
+            referencedReportIds: [`${investigationId}:${target}:v${prevVersions + 1}`],
+            priority: "MEDIUM",
+            createdAt: nowIso(),
+          });
+          newMessages.push(msg);
+          events.push(await emitEvent({
+            type: "REPORT_REVISED",
+            nodeId: target,
+            agentRole: target,
+            summary: `${target} revised report to v${prevVersions + 1} (${revised.status}).`,
+          }));
+        }
+      }
+
+      const remaining = new Set(buildRedTeamChallenges({ ...state, ...revisedReports }, {
+        investigationId, nowIso: nowIso(),
+      }).challenges.map(c => c.challengeId));
+      const updatedChallenges = graph.redTeamChallenges.map(c => {
+        if (c.resolutionStatus !== "REINVESTIGATION_REQUESTED") return c;
+        const targetReport = revisedReports[`${c.targetAgent}Report` as keyof InvestigationState] as AgentReport | undefined;
+        const resolved = refreshedObservations !== undefined && !remaining.has(c.challengeId) && targetReport?.status === "AVAILABLE";
+        return {
+          ...c,
+          resolutionStatus: (resolved ? "ADDRESSED" : "UNRESOLVED") as RedTeamChallenge["resolutionStatus"],
+          resolutionNote: resolved
+            ? `Addressed in reinvestigation round ${nextRound}.`
+            : `Reinvestigated in round ${nextRound}; underlying evidence remains incomplete or risky.`,
+        };
+      });
+
+      return {
+        revisedReports,
+        evidenceRegistry: buildEvidenceRecordsFromObservations(state, (deps.now ?? Date.now)()),
+        reportVersions: newVersions,
+        agentMessages: newMessages,
+        redTeamChallenges: updatedChallenges,
+        reinvestigationRound: nextRound,
+        events,
+      };
+    })
+    .addNode("human_review", async graph => {
+      const state = assembleState(graph);
+      const detail = "Unresolved evidence requires human review; simulation and decision synthesis were skipped.";
+      await deps.onProgress?.("human_review", { status: "PARTIAL", updatedAt: nowIso(), detail });
+      const event = await emitEvent({ type: "HUMAN_REVIEW_REQUIRED", nodeId: "human_review", summary: detail });
+      return { updates: {
+        simulationReport: unavailable("simulation", detail, state),
+        decisionReport: unavailable("decision", detail, state),
+      }, errors: [detail], completedStages: ["human_review"], events: [event] };
+    })
+    .addNode("simulation", tracked("simulation")).addNode("decision", tracked("decision"))
     .addNode("evaluate_policy", async graph => {
-      const policy = evaluatePolicy({ ...graph.input, ...graph.updates, errors: graph.errors }, (deps.now ?? Date.now)());
+      const policy = evaluatePolicy(assembleState(graph), (deps.now ?? Date.now)());
+      const policyEvent = await emitEvent({
+        type: "POLICY_EVALUATED",
+        nodeId: "evaluate_policy",
+        summary: `Policy evaluated: ${policy.analysisRecommendation} (decision=${policy.decision}).`,
+        metadata: { score: policy.score, analysisRecommendation: policy.analysisRecommendation },
+      });
       await deps.onProgress?.("policy", { status: "SUCCEEDED", updatedAt: policy.timestamp, detail: `Policy evaluated: ${policy.analysisRecommendation}.` });
-      return { policy, completedStages: ["policy"] };
+      return { policy, completedStages: ["policy"], events: [policyEvent] };
     })
     .addEdge(START, "market").addEdge(START, "security").addEdge(START, "liquidity")
-    .addEdge(["market", "security", "liquidity"], "merge_commit").addEdge("merge_commit", "redteam")
-    .addEdge("redteam", "simulation").addEdge("simulation", "decision").addEdge("decision", "evaluate_policy").addEdge("evaluate_policy", END)
+    .addEdge(["market", "security", "liquidity"], "merge_commit")
+    .addEdge("merge_commit", "collaborate_agents")
+    .addEdge("collaborate_agents", "redteam")
+    .addConditionalEdges("redteam", (graph: typeof GraphState.State) => {
+      if (deps.enableReinvestigation === false) return "simulation";
+      const hasOpen = graph.redTeamChallenges.some(c => c.resolutionStatus === "REINVESTIGATION_REQUESTED");
+      if (hasOpen && graph.reinvestigationRound < maxReinvestigationRounds) {
+        return "targeted_reinvestigation";
+      }
+      if (graph.redTeamChallenges.some(c => c.resolutionStatus !== "ADDRESSED")) return "human_review";
+      return "simulation";
+    }, {
+      human_review: "human_review",
+      targeted_reinvestigation: "targeted_reinvestigation",
+      simulation: "simulation",
+    })
+    .addEdge("targeted_reinvestigation", "redteam")
+    .addEdge("human_review", "evaluate_policy")
+    .addEdge("simulation", "decision").addEdge("decision", "evaluate_policy").addEdge("evaluate_policy", END)
     .compile();
 }
 
@@ -163,7 +430,23 @@ export async function runInvestigation(tokenSymbol: string, tokenAddress: string
     now = (deps.now ?? Date.now)();
     observations = validateObservations(raw, request, now);
   } catch { errors.push("Observation adapter unavailable or returned invalid evidence"); }
-  const input: InvestigationState = { ...request, observations, analysisAt: new Date(now).toISOString(), errors: [] };
-  const result = await createInvestigationGraph(deps).invoke({ input, errors }, { recursionLimit: 12 });
-  return { ...input, ...result.updates, errors: result.errors, policy: result.policy, completedStages: result.completedStages };
+  const input: InvestigationState = { ...request, investigationId: deps.investigationId, observations, analysisAt: new Date(now).toISOString(), errors: [] };
+  const result = await createInvestigationGraph(deps).invoke({ input, errors }, { recursionLimit: 30 });
+  return {
+    ...input,
+    ...result.updates,
+    ...result.revisedReports,
+    reportIdentities: { ...result.updates.reportIdentities, ...result.revisedReports.reportIdentities },
+    evidenceRegistry: result.evidenceRegistry,
+    agentMessages: result.agentMessages,
+    reportVersions: result.reportVersions,
+    redTeamChallenges: result.redTeamChallenges,
+    collaborationRound: result.collaborationRound,
+    reinvestigationRound: result.reinvestigationRound,
+    usageMetrics: result.usageMetrics,
+    events: result.events,
+    errors: result.errors,
+    policy: result.policy,
+    completedStages: result.completedStages,
+  };
 }

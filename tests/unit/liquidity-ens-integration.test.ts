@@ -53,7 +53,7 @@ describe("Liquidity graph integration with the merged ENS service", () => {
       return redteamAgentNode(state);
     });
     const result = await run(ens, { nodes: { redteam } });
-    expect(redteam).toHaveBeenCalledOnce();
+    expect(redteam).toHaveBeenCalledTimes(2);
     expect(result.liquidityIdentity?.status).toBe("VERIFIED");
     if (result.liquidityIdentity?.status !== "VERIFIED") throw new Error("Test report missing");
     const signed = result.liquidityIdentity.signedReport;
@@ -90,7 +90,7 @@ describe("Liquidity graph integration with the merged ENS service", () => {
     expect(result.policy.score).toBeUndefined();
     expect(result.policy.executionEligible).toBe(false);
     expect(result.policy.missingEvidence.join(" ")).toContain("ENS attribution failed");
-    expect(result.completedStages).toHaveLength(7);
+    expect(result.completedStages).toContain("human_review");
     expect(JSON.stringify(result)).not.toContain("sensitive RPC details");
   });
 

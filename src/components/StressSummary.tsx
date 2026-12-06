@@ -1,5 +1,6 @@
 import type { AnalysisResult } from "@/lib/analysis-result-schema";
 export function StressSummary({ stress }: { stress: AnalysisResult["stressResults"] }) {
+  if (!stress) return <section aria-label="Stress validation summary"><h3>Stress validation</h3><p>Simulation was not run. Unresolved evidence requires review.</p></section>;
   const validation = stress.validation ?? { passed: stress.passed, failed: stress.failed + stress.unavailable, missingEvidence: stress.unavailable, scenarioBreaches: stress.failed, decisionReady: stress.unavailable === 0 && stress.failed === 0 };
   const processed = Math.min(stress.total, stress.results.length);
   const findings = new Map<string, { reason: string; count: number; missing: boolean }>();

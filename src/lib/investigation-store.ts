@@ -1,6 +1,6 @@
 /**
  * Investigation Store - Persists investigation requests and agent progress
- * 
+ *
  * Flow:
  * 1. User submits trade → Create investigation record
  * 2. Run LangGraph agents → Update progress after each stage
@@ -15,11 +15,16 @@ import { z } from "zod";
 import type { InvestigationResult } from "@/modules/ai/agents/investigation-graph";
 import type { PolicyDecision } from "@/modules/ai/policy";
 import type { AgentReport } from "@/shared/types";
+import type { AgentMessage } from "@/modules/ai/communication/messages";
+import type { InvestigationEvent } from "@/modules/ai/communication/events";
+import type { RedTeamChallenge, StructuredAgentReport } from "@/modules/ai/reports/agent-report";
+import type { UsageMetrics } from "@/modules/ai/providers/model";
+import type { FinalInvestigationReport } from "@/modules/ai/reports/final-report";
 
 export const InvestigationStateSchema = z.enum([
   "CREATED",
   "DISCOVERING",
-  "INVESTIGATING", 
+  "INVESTIGATING",
   "COMMITTING",
   "REVIEWING",
   "SIMULATING",
@@ -30,21 +35,63 @@ export const InvestigationStateSchema = z.enum([
 
 export type InvestigationState = z.infer<typeof InvestigationStateSchema>;
 
+export interface ProgressUpdate {
+  status: "RUNNING" | "SUCCEEDED" | "PARTIAL" | "FAILED" | "WAITING" | "NOT_REQUESTED";
+  updatedAt: string;
+  detail: string;
+  percentage?: number;
+}
+
 export interface InvestigationRecord {
   investigationId: string;
   kind: "INVESTIGATION_V1";
   userAddress: string;
-  
+
   // Request
   tokenSymbol: string;
   tokenAddress: string;
   chainId: number;
-  
+
   // State
   state: InvestigationState;
+  progress: number; // 0-100
   createdAt: string;
   updatedAt: string;
-  
+
+  // Detailed progress tracking per stage
+  progressUpdates?: {
+    discover_ens?: ProgressUpdate;
+    snapshot?: ProgressUpdate;
+    market?: ProgressUpdate;
+    security?: ProgressUpdate;
+    liquidity?: ProgressUpdate;
+    merge?: ProgressUpdate;
+    sign?: ProgressUpdate;
+    commit?: ProgressUpdate;
+    redteam?: ProgressUpdate;
+    simulation?: ProgressUpdate;
+    decision?: ProgressUpdate;
+    policy?: ProgressUpdate;
+  };
+
+  // Agent identities (discovered from ENS)
+  agentIdentities?: Array<{
+    name: string;
+    role: string;
+    signingAddress: string;
+    capabilities?: string[];
+    version?: string;
+  }>;
+
+  // Observations collected
+  observations?: {
+    market?: unknown;
+    security?: unknown;
+    liquidity?: unknown;
+    quote?: unknown;
+    hts?: unknown;
+  };
+
   // Agent results (populated as they complete)
   marketReport?: AgentReport;
   securityReport?: AgentReport;
@@ -52,14 +99,44 @@ export interface InvestigationRecord {
   redteamReport?: AgentReport;
   simulationReport?: AgentReport;
   decisionReport?: AgentReport;
-  
+
+  // Report identities (ENS signatures)
+  reportIdentities?: {
+    market?: { status: "VERIFIED" | "FAILED"; signedReport?: unknown; reason?: string };
+    security?: { status: "VERIFIED" | "FAILED"; signedReport?: unknown; reason?: string };
+    liquidity?: { status: "VERIFIED" | "FAILED"; signedReport?: unknown; reason?: string };
+  };
+
   // Policy decision
   policy?: PolicyDecision;
-  
+
+  // HCS receipts
+  predictionCommitment?: {
+    topicId: string;
+    sequenceNumber: string;
+    consensusTimestamp: string;
+    state: string;
+  };
+  auditReceipt?: {
+    topicId: string;
+    sequenceNumber: string;
+    consensusTimestamp: string;
+    state: string;
+  };
+
+  // Collaborative multi-agent telemetry & final report
+  agentMessages?: AgentMessage[];
+  redTeamChallenges?: RedTeamChallenge[];
+  reportVersions?: StructuredAgentReport[];
+  events?: InvestigationEvent[];
+  reinvestigationRound?: number;
+  usageMetrics?: UsageMetrics;
+  finalReport?: FinalInvestigationReport;
+
   // Completed stages
   completedStages: string[];
   errors: string[];
-  
+
   // Approval tracking
   userApprovedAt?: string;
   userRejectedAt?: string;
@@ -86,7 +163,23 @@ export interface UpdateProgressParams {
   state?: InvestigationState;
 }
 
-export function createInvestigationStore(collection: Collection) {
+export interface InvestigationStore {
+  create(params: CreateInvestigationParams): Promise<string>;
+  updateStageProgress(investigationId: string, userAddress: string, stage: string, update: ProgressUpdate, overallProgress?: number): Promise<void>;
+  storeAgentIdentities(investigationId: string, userAddress: string, identities: Array<{ name: string; role: string; signingAddress: string; capabilities?: string[]; version?: string }>): Promise<void>;
+  storeObservations(investigationId: string, userAddress: string, observations: { market?: unknown; security?: unknown; liquidity?: unknown; quote?: unknown; hts?: unknown }): Promise<void>;
+  storePredictionCommitment(investigationId: string, userAddress: string, receipt: { topicId: string; sequenceNumber: string; consensusTimestamp: string; state: string }): Promise<void>;
+  storeAuditReceipt(investigationId: string, userAddress: string, receipt: { topicId: string; sequenceNumber: string; consensusTimestamp: string; state: string }): Promise<void>;
+  updateProgress(investigationId: string, userAddress: string, updates: UpdateProgressParams): Promise<void>;
+  appendEvent(investigationId: string, userAddress: string, event: InvestigationEvent): Promise<void>;
+  complete(investigationId: string, userAddress: string, result: InvestigationResult, finalReport?: FinalInvestigationReport): Promise<void>;
+  fail(investigationId: string, userAddress: string, error?: string): Promise<void>;
+  load(investigationId: string, userAddress: string): Promise<InvestigationRecord | null>;
+  approve(investigationId: string, userAddress: string, notes?: string): Promise<void>;
+  reject(investigationId: string, userAddress: string, notes?: string): Promise<void>;
+}
+
+export function createInvestigationStore(collection: Collection): InvestigationStore {
   return {
     /**
      * Create new investigation record
@@ -94,7 +187,7 @@ export function createInvestigationStore(collection: Collection) {
     async create(params: CreateInvestigationParams): Promise<string> {
       const investigationId = randomUUID();
       const now = new Date().toISOString();
-      
+
       const record: InvestigationRecord = {
         investigationId,
         kind: "INVESTIGATION_V1",
@@ -103,14 +196,156 @@ export function createInvestigationStore(collection: Collection) {
         tokenAddress: params.tokenAddress,
         chainId: params.chainId,
         state: "CREATED",
+        progress: 0,
         createdAt: now,
         updatedAt: now,
+        progressUpdates: {},
         completedStages: [],
         errors: [],
       };
-      
+
       await collection.insertOne(record);
       return investigationId;
+    },
+
+    /**
+     * Update detailed progress for a specific stage
+     */
+    async updateStageProgress(
+      investigationId: string,
+      userAddress: string,
+      stage: string,
+      update: ProgressUpdate,
+      overallProgress?: number
+    ): Promise<void> {
+      const now = new Date().toISOString();
+
+      const setFields: Record<string, unknown> = {
+        updatedAt: now,
+        [`progressUpdates.${stage}`]: update,
+      };
+
+      if (overallProgress !== undefined) {
+        setFields.progress = overallProgress;
+      }
+
+      await collection.updateOne(
+        { investigationId, userAddress: userAddress.toLowerCase() },
+        { $set: setFields }
+      );
+    },
+
+    /**
+     * Store agent identities discovered from ENS
+     */
+    async storeAgentIdentities(
+      investigationId: string,
+      userAddress: string,
+      identities: Array<{
+        name: string;
+        role: string;
+        signingAddress: string;
+        capabilities?: string[];
+        version?: string;
+      }>
+    ): Promise<void> {
+      const now = new Date().toISOString();
+
+      await collection.updateOne(
+        { investigationId, userAddress: userAddress.toLowerCase() },
+        {
+          $set: {
+            updatedAt: now,
+            agentIdentities: identities,
+            state: "DISCOVERING",
+            progress: 5,
+          },
+        }
+      );
+    },
+
+    /**
+     * Store observations collected from providers
+     */
+    async storeObservations(
+      investigationId: string,
+      userAddress: string,
+      observations: {
+        market?: unknown;
+        security?: unknown;
+        liquidity?: unknown;
+        quote?: unknown;
+        hts?: unknown;
+      }
+    ): Promise<void> {
+      const now = new Date().toISOString();
+
+      await collection.updateOne(
+        { investigationId, userAddress: userAddress.toLowerCase() },
+        {
+          $set: {
+            updatedAt: now,
+            observations,
+            state: "INVESTIGATING",
+            progress: 15,
+          },
+        }
+      );
+    },
+
+    /**
+     * Store HCS prediction commitment receipt
+     */
+    async storePredictionCommitment(
+      investigationId: string,
+      userAddress: string,
+      receipt: {
+        topicId: string;
+        sequenceNumber: string;
+        consensusTimestamp: string;
+        state: string;
+      }
+    ): Promise<void> {
+      const now = new Date().toISOString();
+
+      await collection.updateOne(
+        { investigationId, userAddress: userAddress.toLowerCase() },
+        {
+          $set: {
+            updatedAt: now,
+            predictionCommitment: receipt,
+            state: "COMMITTING",
+            progress: 45,
+          },
+        }
+      );
+    },
+
+    /**
+     * Store HCS audit decision receipt
+     */
+    async storeAuditReceipt(
+      investigationId: string,
+      userAddress: string,
+      receipt: {
+        topicId: string;
+        sequenceNumber: string;
+        consensusTimestamp: string;
+        state: string;
+      }
+    ): Promise<void> {
+      const now = new Date().toISOString();
+
+      await collection.updateOne(
+        { investigationId, userAddress: userAddress.toLowerCase() },
+        {
+          $set: {
+            updatedAt: now,
+            auditReceipt: receipt,
+            progress: 90,
+          },
+        }
+      );
     },
 
     /**
@@ -122,15 +357,30 @@ export function createInvestigationStore(collection: Collection) {
       updates: UpdateProgressParams
     ): Promise<void> {
       const now = new Date().toISOString();
-      
+
       const setFields: Partial<InvestigationRecord> = {
         updatedAt: now,
         ...updates,
       };
-      
+
       await collection.updateOne(
         { investigationId, userAddress: userAddress.toLowerCase() },
         { $set: setFields }
+      );
+    },
+
+    async appendEvent(
+      investigationId: string,
+      userAddress: string,
+      event: InvestigationEvent
+    ): Promise<void> {
+      const now = new Date().toISOString();
+      await collection.updateOne(
+        { investigationId, userAddress: userAddress.toLowerCase() },
+        {
+          $set: { updatedAt: now },
+          $push: { events: { $each: [event], $slice: -100 } } as never,
+        }
       );
     },
 
@@ -140,10 +390,11 @@ export function createInvestigationStore(collection: Collection) {
     async complete(
       investigationId: string,
       userAddress: string,
-      result: InvestigationResult
+      result: InvestigationResult,
+      finalReport?: FinalInvestigationReport
     ): Promise<void> {
       const now = new Date().toISOString();
-      
+
       await collection.updateOne(
         { investigationId, userAddress: userAddress.toLowerCase() },
         {
@@ -159,6 +410,13 @@ export function createInvestigationStore(collection: Collection) {
             policy: result.policy,
             completedStages: result.completedStages,
             errors: result.errors,
+            ...(result.agentMessages ? { agentMessages: result.agentMessages } : {}),
+            ...(result.redTeamChallenges ? { redTeamChallenges: result.redTeamChallenges } : {}),
+            ...(result.reportVersions ? { reportVersions: result.reportVersions } : {}),
+            ...(result.events ? { events: result.events } : {}),
+            ...(result.reinvestigationRound !== undefined ? { reinvestigationRound: result.reinvestigationRound } : {}),
+            ...(result.usageMetrics ? { usageMetrics: result.usageMetrics } : {}),
+            ...(finalReport ? { finalReport } : {}),
           },
         }
       );
@@ -173,7 +431,7 @@ export function createInvestigationStore(collection: Collection) {
       error?: string
     ): Promise<void> {
       const now = new Date().toISOString();
-      
+
       await collection.updateOne(
         { investigationId, userAddress: userAddress.toLowerCase() },
         {
@@ -197,7 +455,7 @@ export function createInvestigationStore(collection: Collection) {
         investigationId,
         userAddress: userAddress.toLowerCase(),
       });
-      
+
       return record as InvestigationRecord | null;
     },
 
@@ -210,7 +468,7 @@ export function createInvestigationStore(collection: Collection) {
       notes?: string
     ): Promise<void> {
       const now = new Date().toISOString();
-      
+
       const result = await collection.updateOne(
         {
           investigationId,
@@ -227,7 +485,7 @@ export function createInvestigationStore(collection: Collection) {
           },
         }
       );
-      
+
       if (result.matchedCount === 0) {
         throw new Error("Investigation not found, already approved/rejected, or not completed");
       }
@@ -242,7 +500,7 @@ export function createInvestigationStore(collection: Collection) {
       notes?: string
     ): Promise<void> {
       const now = new Date().toISOString();
-      
+
       const result = await collection.updateOne(
         {
           investigationId,
@@ -259,7 +517,7 @@ export function createInvestigationStore(collection: Collection) {
           },
         }
       );
-      
+
       if (result.matchedCount === 0) {
         throw new Error("Investigation not found, already approved/rejected, or not completed");
       }

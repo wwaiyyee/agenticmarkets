@@ -998,3 +998,25 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: none for P1 integration implementation; actual configured per-agent signing availability remains runtime evidence. ENS/Web3 internals and shared interfaces unchanged.
 - Contract change: additive P1-private reportIdentities projection and injectable post-specialist boundary only.
 - Next task: durable user review/continuation, forecast/evaluation adapters and simple workflow page.
+
+### 2026-12-06 — Person 1 (WY scope) — AI-01..AI-04 / Collaborative Multi-Agent Upgrade
+- Status: IN_REVIEW
+- Delivered / files:
+  - Fixed baseline typecheck/test issues in `tests/unit/approval-graph.test.ts`, `tests/unit/ai-evidence.test.ts`, and `src/lib/trade-analysis.ts` (`resultDigest` consistency).
+  - Added `src/modules/ai/config.ts`, `src/modules/ai/providers/model.ts` (`OpenAIModelProvider` with Zod structured output + usage/budget tracking, failing closed when `OPENAI_API_KEY` is absent).
+  - Added `src/modules/ai/communication/messages.ts` (`AgentMessageSchema` + allowlisted routing), `src/modules/ai/communication/events.ts` (`InvestigationEventSchema`), `src/modules/ai/evidence-registry.ts`, `src/modules/ai/reports/agent-report.ts`, `src/modules/ai/prompts/system-prompts.ts`.
+  - Upgraded `src/modules/ai/agents/investigation-graph.ts` & `src/modules/ai/graph/collaboration.ts` with `collaborate_agents`, structured `RedTeamChallenge[]`, and bounded `targeted_reinvestigation` (default max 2 rounds) preserving immutable `reportVersions`.
+  - Added `src/modules/ai/economics/profitability.ts`, `src/modules/ai/reports/final-report.ts`, persisted events/messages/challenges in `src/lib/investigation-store.ts`, `src/lib/run-investigation.ts`, `src/app/api/investigations/[id]/status/route.ts`, and `src/components/LiveGraphVisualizer.tsx` in `src/app/workflow/page.tsx`.
+  - Added `tests/unit/ai-collaboration-economics.test.ts` and `docs/AI_ARCHITECTURE.md`.
+- Tests run and results (PASS / FAIL / NOT RUN): pending final full verification run.
+- Contract change: none (`src/shared/interfaces.ts` preserved; additive optional fields on `InvestigationState` and `/api/investigations/[id]/status`).
+- Next task: run full `npm run lint`, `npm run typecheck`, `npm test`, and `npm run build` verification.
+
+### 2026-12-06 — Person 1 — AI-01/AI-03 workflow evidence routing
+- Status: IN_REVIEW.
+- Delivered / files: adopted user-authorized staged collaboration drafts; LangGraph validates retry limits, refreshes provider observations, validates and re-signs revisions, preserves report versions/evidence references, and routes unresolved evidence to human review without simulation/decision synthesis. Analysis UI/schema and execution guard accept explicitly skipped simulation. Final report cannot upgrade REVIEW to APPROVE from economics. Restored the existing validated progress contract alongside the draft reporter.
+- Tests run and results: PASS 47 focused workflow/identity/provider tests, full suite 662 tests (7 live tests skipped) before final identity-history refinement; strict typecheck PASS after concurrent approval edit completed. Full lint PASS before final refinement. Live integration NOT RUN.
+- Evidence / PR / sanitized references: actual test-only signer regressions; no paid calls, HCS submissions or swaps.
+- Blocker / owner / next action: actual forecast commitment/scheduling and decision anchoring remain unintegrated; detailed persisted UI follows. Frozen baseline ownership mismatch remains team-owned; frozen files unchanged.
+- Contract change: no shared service contract changes; P1 analysis projection permits absent stress results when simulation is skipped.
+- Next task: explicit graph boundaries and persisted detailed stage view.

@@ -1323,3 +1323,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: exact gated packages unavailable; human visual acceptance pending. Timeline only renders data already returned by owner-scoped APIs; unrevealed forecast payload/salt not added.
 - Contract change: none.
 - Next task: full regression, production build and responsive browser checks where available.
+
+### 2026-12-06 — Person 1 — UI-01 dropdown regression integration
+- Status: IN_REVIEW.
+- Delivered / files: trade-workspace regression now opens the combobox before checking the same two allowed pairs, then cancels before amount submission. Exact raw-unit/auth/logout/idempotency assertions unchanged.
+- Tests run and results: initial full suite FAIL 1 obsolete native-select assertion / 734 passed / 7 live skipped. Corrected test PASS all 3 workspace regressions; whitespace PASS. Full suite rerun/build follow. check:baseline FAIL on pre-existing frozen Person 2/3 ownership rows, unchanged by this work.
+- Evidence / PR / sanitized references: no runtime mutation in this follow-up; no test removed or requirement weakened.
+- Blocker / owner / next action: pre-existing baseline conflict requires team resolution outside this workflow; no frozen-file edits.
+- Contract change: none.
+- Next task: sequential full suite and production build, responsive browser check.

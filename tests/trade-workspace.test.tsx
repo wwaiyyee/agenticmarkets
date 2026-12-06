@@ -17,7 +17,9 @@ it("submits exact HBAR raw units, recovers saved status and hides the result aft
   vi.mocked(useWalletSession).mockReturnValue(session);
   const id = "a".repeat(64), fetch = vi.fn(async () => Response.json({ investigationId: id, status: "ERROR", error: "Test-only interrupted request" }));
   vi.stubGlobal("fetch", fetch); const view = mount();
+  fireEvent.click(screen.getByRole("combobox", { name: "Supported pair" }));
   expect(screen.getAllByRole("option")).toHaveLength(2);
+  fireEvent.keyDown(screen.getByRole("combobox"), { key: "Escape" });
   expect(screen.queryByText(/1,000 HBAR/)).toBeNull();
   fireEvent.change(screen.getByLabelText("Amount (HBAR)"), { target: { value: "1.00000001" } });
   fireEvent.click(screen.getByRole("button", { name: "Analyze supported swap" }));

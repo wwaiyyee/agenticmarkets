@@ -5,6 +5,7 @@ import { parseUnits } from "viem";
 import { useWalletSession } from "@/lib/wallet-session";
 import { TradeAnalysisInputSchema, TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
 import { StoredTradeView } from "./StoredTradeView";
+import { continuationInProgress } from "./ReviewPanel";
 import Link from "next/link";
 function TradeForm() {
   const [network, setNetwork] = useState("hedera-testnet");
@@ -17,7 +18,7 @@ function TradeForm() {
       const response = await fetch(`/api/investigations/${id}`, { credentials: "same-origin", cache: "no-store" });
       if (!response.ok) throw new Error(response.status === 401 ? "Session expired. Sign in again to read your result." : "Stored result unavailable. Retry from your history.");
       return TradeAnalysisStatusSchema.parse(await response.json());
-    }, refetchInterval: query => query.state.data?.status === "RUNNING" ? 2000 : false,
+    }, refetchInterval: query => query.state.data && (query.state.data.status === "RUNNING" || continuationInProgress(query.state.data)) ? 2000 : false,
   });
   async function submit() {
     setError(null); setPending(true); setId(null);
@@ -43,7 +44,7 @@ function TradeForm() {
       <button type="submit" className="button button-primary" disabled={pending || result.data?.status === "RUNNING"}>{pending ? "Collecting quote, agent findings and ENS proof…" : "Analyze supported swap"}</button></form>
     {pending && <div role="status"><label htmlFor="analysis-progress">Collecting evidence and running validation…</label><progress id="analysis-progress" aria-label="Analysis in progress" /><p>Check counts appear when the backend returns its result.</p></div>}
     {error && <p role="alert">{error}</p>}{id && <p><Link href={`/investigations/${id}`}>Open saved investigation</Link></p>}</section>
-    {id && (result.isPending ? <p role="status">Loading stored result…</p> : result.isError ? <p role="alert">{result.error.message}</p> : result.data && <StoredTradeView state={result.data} />)}</>;
+    {id && (result.isPending ? <p role="status">Loading stored result…</p> : result.isError ? <p role="alert">{result.error.message}</p> : result.data && <StoredTradeView state={result.data} onChanged={() => void result.refetch()} />)}</>;
 }
 export function InvestigationWorkspace() {
   const session = useWalletSession();

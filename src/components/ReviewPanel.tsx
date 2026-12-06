@@ -1,0 +1,92 @@
+"use client";
+import { useState } from "react";
+import { z } from "zod";
+import type { TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
+
+type State = z.infer<typeof TradeAnalysisStatusSchema>;
+type Decision = "APPROVE" | "DECLINE";
+
+const reviewErrors: Record<number, string> = {
+  400: "The review was rejected as malformed. Reload the result and try again.",
+  401: "Your signed session expired. Sign in again before reviewing.",
+  403: "This review must be sent from the application origin.",
+  404: "Investigation not found for this wallet.",
+  409: "This result changed or already has a review. Reload to see its current state.",
+  429: "Review rate limit reached. Wait a minute and retry.",
+};
+
+/** Continuation states that the approval workflow is still working on. */
+export function continuationInProgress(state: Pick<State, "continuation">): boolean {
+  return state.continuation?.status === "QUEUED" || state.continuation?.status === "RUNNING";
+}
+
+function ContinuationStatus({ state }: { state: State }) {
+  const continuation = state.continuation;
+  if (!continuation) return <p role="status">Review saved. Waiting for the approval workflow to start.</p>;
+  const audit = continuation.auditReceipt;
+  return <div>
+    <h3>Approval workflow: {continuation.status}</h3>
+    {continuationInProgress(state) && <p role="status">The server is checking policy, proofs and guards. This page refreshes automatically.</p>}
+    {continuation.decision && <p>Final policy decision: <strong>{continuation.decision.decision}</strong> (policy {continuation.decision.policyVersion})</p>}
+    {audit ? <p>Decision anchored on HCS: topic <a href={`https://hashscan.io/testnet/topic/${audit.topicId}`} target="_blank" rel="noreferrer">{audit.topicId}</a>, sequence {audit.sequenceNumber}, state {audit.state}.</p>
+      : <p>No verified HCS decision receipt is recorded.</p>}
+    {continuation.receipt && <p>Execution receipt: {continuation.receipt.status}{continuation.receipt.verified ? " (verified)" : " (not verified)"} · {continuation.receipt.transactionRef}</p>}
+    {continuation.reasons.length > 0 && <><h4>Reasons</h4><ul>{continuation.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul></>}
+  </div>;
+}
+
+/**
+ * Owner review of one exact saved result. The server re-checks the digest, session and origin,
+ * stores the review once, and runs the approval workflow. Nothing here authorizes execution:
+ * the policy, HCS proof and transaction guards decide on the server.
+ */
+export function ReviewPanel({ state, onChanged }: { state: State; onChanged?: () => void }) {
+  const [authorizeAudit, setAuthorizeAudit] = useState(false);
+  const [authorizeExecution, setAuthorizeExecution] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (state.status !== "COMPLETED" || !state.result || !state.resultDigest) return null;
+
+  if (state.review) {
+    const review = state.review;
+    return <section className="panel demo-detail" aria-label="Owner review">
+      <h2>Your review</h2>
+      <p>{review.decision === "APPROVE" ? "Approved" : "Declined"} at {review.reviewedAt}. HCS audit consent: {review.authorizeAudit ? "yes" : "no"}. Execution consent: {review.authorizeExecution ? "yes" : "no"}.</p>
+      <ContinuationStatus state={state} />
+    </section>;
+  }
+
+  async function submit(decision: Decision) {
+    setPending(true); setError(null); setMessage(null);
+    try {
+      const response = await fetch(`/api/investigations/${state.investigationId}/review`, {
+        method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ resultDigest: state.resultDigest, decision, authorizeAudit, authorizeExecution: decision === "APPROVE" && authorizeExecution }),
+      });
+      if (response.status === 202) {
+        const body = await response.json().catch(() => ({})) as { queued?: boolean };
+        setMessage(body.queued === false ? "Review saved, but the workflow could not be queued yet. Submitting the same review again retries it." : "Review saved. The approval workflow is running.");
+        onChanged?.();
+        return;
+      }
+      throw new Error(reviewErrors[response.status] ?? "Review could not be saved. No execution was authorized.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Review could not be saved. No execution was authorized.");
+    } finally { setPending(false); }
+  }
+
+  return <section className="panel demo-detail" aria-label="Owner review">
+    <h2>Review this result</h2>
+    <p>You are reviewing the saved result with digest <span className="trade-reference">{state.resultDigest}</span>. Approving does not execute a swap by itself: the server still requires an APPROVE policy decision, a verified HCS decision receipt, a fresh quote and every transaction guard.</p>
+    <label><input type="checkbox" checked={authorizeAudit} disabled={pending} onChange={event => setAuthorizeAudit(event.target.checked)} /> Record the final decision on Hedera Consensus Service (a paid testnet HCS message).</label>
+    <label><input type="checkbox" checked={authorizeExecution} disabled={pending} onChange={event => setAuthorizeExecution(event.target.checked)} /> Allow the guarded swap for these exact terms if every check passes.</label>
+    {authorizeExecution && !authorizeAudit && <p role="note">Execution needs a verified HCS decision receipt, so it stays blocked unless you also allow the HCS audit.</p>}
+    <div>
+      <button type="button" className="button button-primary" disabled={pending} onClick={() => void submit("APPROVE")}>{pending ? "Saving review…" : "Approve"}</button>{" "}
+      <button type="button" className="button" disabled={pending} onClick={() => void submit("DECLINE")}>Decline</button>
+    </div>
+    {message && <p role="status">{message}</p>}
+    {error && <p role="alert">{error}</p>}
+  </section>;
+}

@@ -3,7 +3,8 @@ import { z } from "zod";
 import { TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
 import { LiveGraphVisualizer } from "./LiveGraphVisualizer";
 import { AnalysisResults } from "./AnalysisResults";
-export function StoredTradeView({ state }: { state: z.infer<typeof TradeAnalysisStatusSchema> }) {
+import { ReviewPanel } from "./ReviewPanel";
+export function StoredTradeView({ state, onChanged }: { state: z.infer<typeof TradeAnalysisStatusSchema>; onChanged?: () => void }) {
   const telemetry = state.telemetry ?? state.result?.telemetry;
   const graph = <LiveGraphVisualizer investigationState={state.status} completedStages={state.result?.analysis.completedStages ?? []}
     reports={state.result ? { market: state.result.analysis.marketReport, security: state.result.analysis.securityReport, liquidity: state.result.analysis.liquidityReport, redteam: state.result.analysis.redteamReport, simulation: state.result.analysis.simulationReport, decision: state.result.analysis.decisionReport } : telemetry?.reports ?? {}}
@@ -22,5 +23,5 @@ export function StoredTradeView({ state }: { state: z.infer<typeof TradeAnalysis
       return <div key={role}><h4>{role}: {identity?.status ?? "UNVERIFIED"}</h4>{identity?.status === "FAILED" && <p>{identity.reason}</p>}{identity?.status === "VERIFIED" && <><p>ENS: {identity.signedReport.report.identitySnapshot.ensName}</p><p className="trade-reference">Report digest: {identity.signedReport.reportHash}</p><details><summary>Signed report envelope</summary><pre className="overflow-auto whitespace-pre-wrap">{JSON.stringify(identity.signedReport, null, 2)}</pre></details></>}</div>;
     })}</details>
     <details><summary>Report version history ({telemetry?.reportVersions?.length ?? 0})</summary>{telemetry?.reportVersions?.map(report => <article key={report.reportId}><h4>{report.agentRole} · version {report.version} · {report.status}</h4><p>{report.createdAt}</p><p>{report.summary}</p><p>Evidence: {report.evidenceIds.join(", ") || "No registered evidence"}</p><details><summary>Full version</summary><pre className="overflow-auto whitespace-pre-wrap">{JSON.stringify(report, null, 2)}</pre></details></article>) ?? <p>No versions recorded.</p>}</details>
-  </section><AnalysisResults result={analysis} /></>;
+  </section><ReviewPanel state={state} onChanged={onChanged} /><AnalysisResults result={analysis} /></>;
 }

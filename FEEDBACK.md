@@ -1262,3 +1262,28 @@ Copy the following template for each update. Keep entries grouped by task; coord
   - Dev-server restarts mid-run: rehearse on `npm run build && npm start`.
 - Contract change: none.
 - Next task: FY replaces the OpenAI key and rehearses on the production build.
+
+### 2026-12-06 — Person 3 (FY) — User-paid analysis and swap fees (scope decision by FY)
+- Status: IN_REVIEW
+- Delivered / files:
+  - Server: `src/lib/service-fees.ts`, `src/lib/config.ts`, `src/lib/mongodb.ts` (`fee_payments` collection and index), `src/app/api/fees/route.ts`, `src/lib/trade-analysis.ts`, `src/lib/investigation-review.ts`, `src/lib/run-costs.ts`, `src/lib/trade-analysis-schema.ts`.
+  - Client: `src/lib/fee-payment.ts`, `src/components/InvestigationWorkspace.tsx`, `src/components/ReviewPanel.tsx`, `src/lib/run-view.ts`.
+  - Docs: `.env.example`.
+  - Commits: 57bdff6, 362ba5e, 17c8437, 973b13e, f8e6282, 76e46aa.
+- What it does:
+  - With `ENABLE_SERVICE_FEES=true`, a Hedera analysis first asks MetaMask to send the analysis fee (default 1 HBAR) to AURA's treasury (default `HEDERA_AGENT_ACCOUNT_ID` 0.0.11755482).
+  - "Pay fee & approve swap" asks MetaMask to send the swap fee (default 0.3% of the HBAR input) before approval.
+  - The server verifies each payment on Hedera Testnet before it accepts the request, and returns 402 otherwise. It checks the receipt status, chain 296, sender = signed-in wallet, recipient = treasury, amount ≥ fee and age ≤ 30 minutes.
+  - Each payment is recorded once in `fee_payments`. A transaction hash cannot pay for a different investigation or purpose. A retry after a failed save reuses the same payment.
+  - The run's economics show the fees actually collected.
+  - The Sepolia lane is unchanged: no fee.
+- Scope decision: FY approved user-paid fees on testnet. This departs from the plan's deferral of optional payments (WEB-07) and stays off by default. Swaps still use AURA's treasury funds on the Hedera lane.
+- Known limitation: the testnet swap fee is not refunded if a later safety check stops the swap. The UI states this before payment, and refuses to charge when the quote has under 20 s left.
+- Tests run and results:
+  - PASS: eslint, typecheck, full vitest suite (88 files, 741 tests passed, 7 skipped), `npm run build`.
+  - Unit tests cover verification failures (missing, failed, wrong network, sender, recipient, underpaid, stale, reused) and the 402 paths for analysis and approval.
+  - UI tests cover one payment per action, reuse on retry and the near-expiry refusal.
+- Evidence / PR / sanitized references: NOT RUN live. No MetaMask payment has been made yet. Live use needs testnet HBAR on the user's Hedera Testnet account.
+- Blocker / owner / next action: FY sets `ENABLE_SERVICE_FEES=true`, restarts the app, funds the MetaMask account on Hedera Testnet and runs one paid analysis and swap.
+- Contract change: approved by FY. Additive and optional: the `X-Aura-Fee-Tx` header, `feeTx` on review, `runCosts.feeRevenueTinybars`, `GET /api/fees`.
+- Next task: live paid run; set `ENABLE_SERVICE_FEES` and the demo `ENABLE_*` flags back to false after the demo.

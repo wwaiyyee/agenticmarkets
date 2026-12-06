@@ -935,3 +935,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: E04 original forecast verification adapter and Q01/F-05 historical source decision require owner acceptance. This is an honest blocked runtime lane, not completed live evaluation. No ENS/Web3 internals, shared interfaces, secrets or paid operations changed.
 - Contract change: none to shared schemas/interfaces; P1-private draft dependencies corrected.
 - Next task: R04 deduplicated identity-scoped reputation and committed-forecast coverage; then P1 wallet/foundation work while external proof gates remain blocked.
+
+### 2026-12-06 — Person 1 — AI-06 / reputation coverage R04
+- Status: IN_REVIEW.
+- Delivered / files: adopted and repaired the staged Brier draft, moved its known vectors into tests, reused exact eight-place integer score serialization in evaluation, and added identity/version/signer-scoped aggregation from the full committed forecast set. Repeated predictions/evaluation attempts do not inflate sample counts; later failures cannot replace a successful score. Unknown/empty score and accuracy are null, and pending forecasts remain in the denominator. Invalid counts/scores and conflicting committed payloads reject.
+- Tests run and results: PASS 37 focused reputation/observation/evaluation/scheduling tests, strict typecheck and full lint. Production build passed before this pure scoring extraction; full regression/build will rerun at the final checkpoint. Live evaluation, reputation persistence/UI and npm ci NOT RUN for this change.
+- Evidence / PR / sanitized references: exact basis-point vectors, pending denominator, identity isolation, duplicate attempts, empty samples and impossible-score regressions.
+- Blocker / owner / next action: Q01/E04 external proof/source gates unchanged. Aggregator requires actual committed records from its future trusted repository caller; it does not infer commitment from an arbitrary prediction or authorize execution.
+- Contract change: none to shared schemas/interfaces; P1-private draft APIs corrected.
+- Next task: P01 MetaMask-only injected connection and supported testnet switching; then remaining integration/release evidence.

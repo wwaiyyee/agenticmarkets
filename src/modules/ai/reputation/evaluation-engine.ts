@@ -4,6 +4,7 @@ import { canonicalizeJson, sha256Hex } from "@/shared/canonical";
 import { AgentIdentitySchema, EvaluationResultSchema, VerificationResultSchema } from "@/shared/schemas";
 import type { EvaluationResult, SignedPrediction, VerificationResult } from "@/shared/types";
 import { observeOutcome, type PriceObserver } from "./outcome-observation";
+import { calculateBrierScoreDecimal } from "./brier-score";
 
 export class EvaluationUnavailableError extends Error {
   constructor() { super("Prediction evaluation requires verified original payload, historical identity and outcome adapters"); }
@@ -49,17 +50,14 @@ export async function evaluatePrediction(predictionId: string, deps: EvaluationD
   } catch { throw new EvaluationUnavailableError(); }
   const outcome = await observeOutcome(prediction, deps.priceObserver, now);
   if (outcome.status !== "VALID" || outcome.binaryOutcome === null) return result(outcome.status === "INVALID" ? "INVALID" : "OUTCOME_UNAVAILABLE", null, { proof, outcome });
-  // Integer squared error has at most eight decimal places for probability in basis points.
-  const errorBps = BigInt(prediction.pBps) - BigInt(outcome.binaryOutcome) * 10000n;
-  const numerator = errorBps * errorBps;
-  const score = `${numerator / 100000000n}.${(numerator % 100000000n).toString().padStart(8, "0")}`;
+  const score = calculateBrierScoreDecimal({ probabilityBps: prediction.pBps, outcome: outcome.binaryOutcome });
   return result("EVALUATED", score, { proof, outcome });
 }
 
 /** Deterministic selection; a successful score is immutable and duplicate attempts cannot inflate coverage. */
 export function deduplicateEvaluations(evaluations: EvaluationResult[]): EvaluationResult[] {
   const selected = new Map<string, EvaluationResult>();
-  const sorted = [...evaluations].map(value => EvaluationResultSchema.parse(value)).sort((a, b) => a.evaluatedAt.localeCompare(b.evaluatedAt) || a.evaluationId.localeCompare(b.evaluationId));
+  const sorted = [...evaluations].map(value => EvaluationResultSchema.parse(value)).sort((a, b) => Date.parse(a.evaluatedAt) - Date.parse(b.evaluatedAt) || a.evaluationId.localeCompare(b.evaluationId));
   for (const value of sorted) {
     const previous = selected.get(value.predictionId);
     if (!previous || previous.status !== "EVALUATED") selected.set(value.predictionId, value);

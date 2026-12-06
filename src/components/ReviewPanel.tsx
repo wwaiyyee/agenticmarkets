@@ -41,7 +41,7 @@ function ContinuationStatus({ state }: { state: State }) {
  * stores the review once, and runs the approval workflow. Nothing here authorizes execution:
  * the policy, HCS proof and transaction guards decide on the server.
  */
-export function ReviewPanel({ state, onChanged }: { state: State; onChanged?: () => void }) {
+export function ReviewPanel({ state, onChanged, compact = false }: { state: State; onChanged?: () => void; compact?: boolean }) {
   const [authorizeAudit, setAuthorizeAudit] = useState(false);
   const [authorizeExecution, setAuthorizeExecution] = useState(false);
   const [pending, setPending] = useState(false);
@@ -49,6 +49,13 @@ export function ReviewPanel({ state, onChanged }: { state: State; onChanged?: ()
   const [error, setError] = useState<string | null>(null);
   if (state.status !== "COMPLETED" || !state.result || !state.resultDigest) return null;
 
+  if (state.review && compact) {
+    // The live status card already shows the outcome; keep the full workflow record one click away.
+    return <div className="review-compact">
+      <SignPreparedSwap state={state} onChanged={onChanged} />
+      {state.continuation && <details className="review-details"><summary>Approval details</summary><ContinuationStatus state={state} /></details>}
+    </div>;
+  }
   if (state.review) {
     const review = state.review;
     return <section className="panel demo-detail" aria-label="Owner review">
@@ -77,6 +84,18 @@ export function ReviewPanel({ state, onChanged }: { state: State; onChanged?: ()
       setError(cause instanceof Error ? cause.message : "Review could not be saved. No execution was authorized.");
     } finally { setPending(false); }
   }
+
+  if (compact) return <form className="review-compact review-form" aria-label="Owner review" onSubmit={event => event.preventDefault()}>
+    <label><input type="checkbox" checked={authorizeAudit} disabled={pending} onChange={event => setAuthorizeAudit(event.target.checked)} /> Record the final decision on Hedera Consensus Service (a paid testnet HCS message).</label>
+    <label><input type="checkbox" checked={authorizeExecution} disabled={pending} onChange={event => setAuthorizeExecution(event.target.checked)} /> Allow the guarded swap for these exact terms if every check passes.</label>
+    {authorizeExecution && !authorizeAudit && <p role="note">Execution needs a verified HCS decision receipt, so it stays blocked unless you also allow the HCS audit.</p>}
+    <div className="review-actions">
+      <button type="button" className="button button-primary" disabled={pending} onClick={() => void submit("APPROVE")}>{pending ? "Saving review…" : "Approve"}</button>
+      <button type="button" className="button button-secondary" disabled={pending} onClick={() => void submit("DECLINE")}>Decline</button>
+    </div>
+    {message && <p role="status">{message}</p>}
+    {error && <p role="alert">{error}</p>}
+  </form>;
 
   return <section className="panel demo-detail" aria-label="Owner review">
     <h2>Review this result</h2>

@@ -1,0 +1,134 @@
+import { formatUnits } from "viem";
+import type { z } from "zod";
+import { deriveRequestStages, type RequestStage, type RequestStageStatus } from "./request-stages";
+import type { FlowStage } from "./investigation-progress";
+import type { TradeAnalysisStatusSchema } from "./trade-analysis-schema";
+import type { AnalysisResultSchema } from "./analysis-result-schema";
+
+/**
+ * Display model for the simplified investigation page. Everything here is derived from the
+ * backend state returned by GET /api/investigations/[id]; nothing is invented. Unknown values stay
+ * undefined so the UI can say "not yet" instead of showing a guess.
+ */
+type State = z.infer<typeof TradeAnalysisStatusSchema>;
+export type Report = z.infer<typeof AnalysisResultSchema.shape.marketReport>;
+export type Tone = "done" | "running" | "waiting" | "failed" | "idle" | "skipped";
+export type AgentRole = "market" | "security" | "liquidity" | "redteam" | "simulation" | "decision";
+
+export function toneOf(status: RequestStageStatus | undefined): Tone {
+  switch (status) {
+    case "SUCCEEDED": case "PARTIAL": return "done";
+    case "RUNNING": return "running";
+    case "WAITING": return "waiting";
+    case "FAILED": return "failed";
+    case "NOT_REQUESTED": return "skipped";
+    default: return "idle";
+  }
+}
+
+const TOKENS: Record<string, { symbol: string; decimals: number }> = {
+  HBAR: { symbol: "HBAR", decimals: 8 },
+  ETH: { symbol: "ETH", decimals: 18 },
+  "0.0.1183558": { symbol: "SAUCE", decimals: 6 },
+  "0x1c7d4b196cb0c7b01d743fbc6116a902379c7238": { symbol: "USDC", decimals: 6 },
+};
+export function tokenInfo(id: string) { return TOKENS[id] ?? TOKENS[id.toLowerCase()] ?? { symbol: id, decimals: 0 }; }
+/** Human amount with at most `digits` decimals, never rounded up past the raw value's precision. */
+export function formatAmount(raw: string | undefined, token: string, digits = 4): string | undefined {
+  if (!raw || !/^\d+$/.test(raw)) return undefined;
+  const { symbol, decimals } = tokenInfo(token);
+  const [whole, fraction = ""] = formatUnits(BigInt(raw), decimals).split(".");
+  const trimmed = fraction.slice(0, digits).replace(/0+$/, "");
+  return `${Number(whole).toLocaleString("en-US")}${trimmed ? `.${trimmed}` : ""} ${symbol}`;
+}
+
+export function hashscanTx(network: string, ref: string): string {
+  if (network === "ethereum-sepolia") return `https://sepolia.etherscan.io/tx/${ref}`;
+  const match = /^(0\.0\.\d+)@(\d+)\.(\d+)$/.exec(ref);
+  return `https://hashscan.io/testnet/transaction/${match ? `${match[1]}-${match[2]}-${match[3]}` : ref}`;
+}
+export const hashscanTopic = (topicId: string) => `https://hashscan.io/testnet/topic/${topicId}`;
+
+/** "Forecast committed on HCS topic 0.0.x, sequence N" → topic and sequence, from the backend's own detail text. */
+export function forecastAnchor(detail: string | undefined): { topicId: string; sequence: string } | undefined {
+  const match = detail && /topic (0\.0\.\d+), sequence (\d+)/.exec(detail);
+  return match ? { topicId: match[1], sequence: match[2] } : undefined;
+}
+
+export type Phase = { id: string; label: string; tone: Tone; detail?: string };
+const PHASES: { id: string; label: string; stages: FlowStage[]; final: FlowStage }[] = [
+  { id: "quote", label: "Quote", stages: ["discovery", "quote", "sources"], final: "sources" },
+  { id: "agents", label: "Agents", stages: ["market", "security", "liquidity", "merge", "sign", "redteam", "human_review", "simulation", "decision"], final: "decision" },
+  { id: "forecast", label: "Forecast", stages: ["commitment"], final: "commitment" },
+  { id: "decision", label: "Decision", stages: ["policy", "review", "audit"], final: "audit" },
+  { id: "swap", label: "Swap", stages: ["execution"], final: "execution" },
+  { id: "score", label: "Score", stages: ["evaluation"], final: "evaluation" },
+];
+
+function phaseTone(stages: RequestStage[], final: RequestStage): Tone {
+  if (stages.some(stage => stage.status === "FAILED")) return "failed";
+  if (stages.some(stage => stage.status === "RUNNING")) return "running";
+  const finalTone = toneOf(final.status);
+  if (finalTone === "done" || finalTone === "skipped") return finalTone;
+  if (stages.some(stage => stage.status === "WAITING")) return "waiting";
+  if (stages.some(stage => toneOf(stage.status) === "done")) return "running";
+  return "idle";
+}
+
+export type Headline = { tone: Tone; title: string; detail: string };
+export type Fact = { label: string; value: string; href?: string };
+export type RunView = { headline: Headline; phases: Phase[]; facts: Fact[]; stages: Record<FlowStage, RequestStage>; overridden: boolean };
+
+function firstReason(reasons: string[] | undefined): string | undefined {
+  return reasons?.find(reason => !reason.startsWith("Overridden:") && !reason.startsWith("TESTNET DEMO OVERRIDE"));
+}
+
+export function deriveRunView(state: State): RunView {
+  const { stages: list, current } = deriveRequestStages(state);
+  const stages = Object.fromEntries(list.map(stage => [stage.id, stage])) as Record<FlowStage, RequestStage>;
+  const phases = PHASES.map(phase => ({ id: phase.id, label: phase.label, tone: phaseTone(phase.stages.map(id => stages[id]), stages[phase.final]), detail: stages[phase.final].detail }));
+  const trade = state.result?.trade, quote = trade?.quoteResult.status === "AVAILABLE" ? trade.quoteResult.quote : undefined;
+  const continuation = state.continuation, decision = continuation?.decision;
+  const overridden = Boolean(decision?.policyVersion.includes("testnet-demo-override"));
+  const received = continuation?.receipt?.actualAmountOut ?? (continuation?.status === "CONFIRMED" ? quote?.expectedOut : undefined);
+
+  let headline: Headline;
+  if (state.status === "ERROR") headline = { tone: "failed", title: "Analysis stopped", detail: state.error ?? "No swap was submitted." };
+  else if (state.status === "RUNNING") headline = { tone: "running", title: "Agents are analysing your swap", detail: current ? `${current.label}: ${current.detail}` : "Starting…" };
+  else if (!continuation) headline = state.review ? { tone: "running", title: "Starting approval…", detail: "Your decision is being processed." }
+    : { tone: "waiting", title: "Your approval is needed", detail: `Policy verdict: ${state.result?.analysis.policy.analysisRecommendation ?? state.result?.analysis.policy.decision ?? "unknown"}. Review the result below, then approve or decline.` };
+  else switch (continuation.status) {
+    case "QUEUED": case "RUNNING": headline = { tone: "running", title: "Executing", detail: stages.audit.status === "SUCCEEDED" ? "Decision recorded on Hedera. Swapping now…" : "Recording the decision on Hedera Consensus Service…" }; break;
+    case "PREPARED": headline = { tone: "waiting", title: "Sign the swap in MetaMask", detail: "The guarded transaction is ready for your signature." }; break;
+    case "CONFIRMED": headline = { tone: "done", title: "Swap confirmed", detail: received && quote ? `You received ${formatAmount(received, quote.tokenOut)}.` : "The swap receipt was verified." }; break;
+    case "DECLINED": case "REVIEWED": headline = { tone: "skipped", title: "No swap requested", detail: continuation.status === "DECLINED" ? "You declined this result." : "You approved review only." }; break;
+    default: headline = { tone: continuation.status === "FAILED" ? "failed" : "waiting", title: "Swap not executed", detail: firstReason(continuation.reasons) ?? "A safety check did not pass." };
+  }
+
+  const facts: Fact[] = [];
+  if (trade) facts.push({ label: "You pay", value: formatAmount(trade.request.amountIn, trade.request.tokenIn) ?? trade.request.amountIn });
+  if (quote) facts.push({ label: continuation?.status === "CONFIRMED" ? "You received" : "You get (quoted)", value: `${formatAmount(received ?? quote.expectedOut, quote.tokenOut)}${continuation?.status === "CONFIRMED" ? "" : ` · min ${formatAmount(quote.minOut, quote.tokenOut)}`}` });
+  const policy = state.result?.analysis.policy;
+  if (policy) facts.push({ label: "Policy", value: `${policy.analysisRecommendation ?? policy.decision}${policy.score === undefined ? "" : ` · risk ${Math.round(policy.score)}/100`}${overridden ? " · demo override" : ""}` });
+  const forecast = forecastAnchor(stages.commitment.detail);
+  if (forecast) facts.push({ label: "Forecast on HCS", value: `#${forecast.sequence}`, href: hashscanTopic(forecast.topicId) });
+  if (continuation?.auditReceipt) facts.push({ label: "Decision on HCS", value: `#${continuation.auditReceipt.sequenceNumber}`, href: hashscanTopic(continuation.auditReceipt.topicId) });
+  if (continuation?.receipt) facts.push({ label: "Swap transaction", value: continuation.receipt.status, href: hashscanTx(continuation.receipt.network, continuation.receipt.transactionRef) });
+  return { headline, phases, facts, stages, overridden };
+}
+
+/** Reports for the agent graph: the saved result when complete, live telemetry while running. */
+export function agentReports(state: State): Partial<Record<AgentRole, Report>> {
+  const analysis = state.result?.analysis;
+  if (analysis) return { market: analysis.marketReport, security: analysis.securityReport, liquidity: analysis.liquidityReport, redteam: analysis.redteamReport, simulation: analysis.simulationReport, decision: analysis.decisionReport };
+  return (state.telemetry ?? state.result?.telemetry)?.reports ?? {};
+}
+
+/** First one or two sentences, so the detail panel stays readable. */
+export function summarize(text: string, max = 280): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  const sentences = clean.match(/[^.!?]+[.!?]+/g) ?? [clean];
+  let out = "";
+  for (const sentence of sentences) { if ((out + sentence).length > max) break; out += sentence; }
+  return (out || clean.slice(0, max)).trim() + (out.length < clean.length ? " …" : "");
+}

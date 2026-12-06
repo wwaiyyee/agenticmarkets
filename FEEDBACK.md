@@ -1224,3 +1224,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: visual human acceptance pending. Applied requested palette/font and frame scope over full marketing-page recipes (static export, full-screen sections, stock imagery and theatrical motion are unsuitable here). Existing component hardcoded lavender remains for later scoped migrations. Frozen files untouched; pre-existing ownership conflict remains outside this change.
 - Contract change: none.
 - Next task: redesign one component per user instruction: trade form (clear field groups/units and single main action), progress/results (one status hierarchy), agent details (readable evidence), history (scannable table), audit proof (compact provenance and disclosure). Preserve actual unavailable/error/loading states; no invented metrics or decorative charts. Use restrained CSS feedback with reduced-motion support; no added animation dependency.
+
+### 2026-12-06 — Person 1 — UI-01 frame verification
+- Status: IN_REVIEW.
+- Delivered / files: frame committed as f335e70; restored only Next build-generated tsconfig.json and next-env.d.ts changes to their clean startup contents.
+- Tests run and results: PASS production build (24 Workflow steps, 4 workflows), lint, strict typecheck, 2 shell tests and staged whitespace check. Full regression, browser screenshots, responsive visual acceptance and live wallet interactions NOT RUN. npm ci NOT RUN (no dependency change).
+- Evidence / PR / sanitized references: local production compilation of self-hosted fonts and all routes succeeded; no live provider mutation or deployment.
+- Blocker / owner / next action: human visual review at mobile/tablet/desktop widths; existing component styling intentionally pending.
+- Contract change: none.
+- Next task: user-selected individual component redesign, starting with trade form recommended.

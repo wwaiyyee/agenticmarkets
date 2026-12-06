@@ -4,6 +4,7 @@ import { useWalletSession } from "@/lib/wallet-session";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { HistoryPageSchema } from "@/lib/history-schema";
 import { Icon } from "./Icon";
+import Link from "next/link";
 
 function PrivateHistory({ address }: { address: string }) {
   const queryClient = useQueryClient();
@@ -32,7 +33,7 @@ function PrivateHistory({ address }: { address: string }) {
     <div className="history-table-scroll"><table className="data-table" aria-label="Your investigations">
       <thead><tr><th>Investigation</th><th>Network</th><th>Analysis</th><th>Execution</th><th>Prediction</th><th>Created</th></tr></thead>
       <tbody>{items.map(item => <tr key={item.investigationId}>
-        <th scope="row">{item.investigationId}</th><td>{item.network === "hedera-testnet" ? "Hedera Testnet" : "Ethereum Sepolia"}</td>
+        <th scope="row"><Link href={`/investigations/${encodeURIComponent(item.investigationId)}`}>{item.investigationId}</Link></th><td>{item.network === "hedera-testnet" ? "Hedera Testnet" : "Ethereum Sepolia"}</td>
         <td>{item.investigationState.replaceAll("_", " ")}</td><td>{item.executionState.replaceAll("_", " ")}</td><td>{item.predictionState.replaceAll("_", " ")}</td>
         <td><time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time></td>
       </tr>)}</tbody>

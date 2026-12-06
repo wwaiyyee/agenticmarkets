@@ -247,5 +247,6 @@ p { line-height: 1.7; }
 @media(max-width: 850px) { .analysis-visuals { grid-template-columns: 1fr; }.analysis-stats { grid-template-columns: 1fr 1fr; }.analysis-heading { align-items: flex-start; flex-direction: column; } }
 
 .economic-panel { border: 1px solid var(--line); padding: 24px; margin-bottom: 28px; border-radius: 10px; background: var(--surface); }
+.saved-quote { margin-block: 24px; overflow-wrap: anywhere; }.saved-quote dl { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(0, 2fr); gap: 12px; }.saved-quote dd { margin: 0; }.trade-reference { overflow-wrap: anywhere; font-size: 12px; }
 .economic-comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 20px 0; border-block: 1px solid var(--line); margin: 20px 0; }.economic-comparison h3 { margin-top: 0; }.economic-comparison strong { font-size: 14px; }.economic-checks { list-style: none; padding: 0; }.economic-checks li { padding: 15px 0; border-bottom: 1px solid var(--line); }.economic-checks p { margin: 8px 0; }.economic-checks small { color: var(--muted); }.economic-pool { padding: 14px; border-left: 3px solid var(--accent); background: var(--accent-soft); margin-top: 15px; }
 @media(max-width: 650px) { .economic-comparison { grid-template-columns: 1fr; }.economic-panel { padding: 16px; } }

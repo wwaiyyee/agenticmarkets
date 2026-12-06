@@ -1,6 +1,7 @@
 "use client";
 
 import { LiveAgentRunner } from "@/components/LiveAgentRunner";
+import { InvestigationWorkspace } from "@/components/InvestigationWorkspace";
 import { useState } from "react";
 import Link from "next/link";
 import { agentRoles } from "@/lib/agentRoles";
@@ -43,7 +44,8 @@ export default function DemoPage() {
     <div className="breadcrumb">Workspace <span>/</span> Agent walkthrough</div>
     <section className="page-intro demo-intro"><p className="eyebrow">LIVE TESTNET ANALYSIS</p><h1>Understand the evidence before the trade.</h1><p>Analyze live market history, token controls and downside assumptions with six specialist stages.</p></section>
     <div className="availability-notice"><Icon name="lock" size={18} /><p><strong>Read-only agent runner available below.</strong> The public analysis reads SaucerSwap Testnet candles and Mirror Node controls for wrapped HBAR. Missing trade costs remain visible; analysis never authorizes a swap.</p></div>
-    <LiveAgentRunner />
+    <InvestigationWorkspace />
+    <details><summary>Public token-only diagnostic (no stored trade quote)</summary><LiveAgentRunner /></details>
     <section className="demo-layout" aria-label="Current agent sequence">
       <div className="panel demo-sequence"><div className="table-heading"><div><h2>Current execution order</h2><p>LangGraph · first three specialists run in parallel</p></div></div>
         <ol>{agentRoles.map((agent, index) => <li key={agent.id}><button type="button" aria-pressed={selected === index} onClick={() => setSelected(index)}><span className="demo-step">{index + 1}</span><Icon name={agent.icon} size={18} /><span>{agent.name}</span><span className="demo-code-label">Inspect</span></button></li>)}</ol>

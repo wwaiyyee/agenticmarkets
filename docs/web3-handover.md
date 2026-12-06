@@ -4,7 +4,7 @@ Updated 2026-12-06, Asia/Kuala_Lumpur. This is a continuation guide, not a compl
 
 ## Handover to WY: integration pieces built in her area (2026-12-06 evening)
 
-FY built these on `fy` (commits `2403f5d`..`0a6ff55`) and hands them over to WY to own and restyle. No separate review gate was requested. Status stays IN_REVIEW until the acceptance evidence is checked.
+FY built these on `fy` (commits `2403f5d`..`cf4783d`) and hands them over to WY to own and restyle. No separate review gate was requested. Status stays IN_REVIEW until the acceptance evidence is checked.
 
 | Piece | Files | What it does | WY next |
 |---|---|---|---|
@@ -13,6 +13,7 @@ FY built these on `fy` (commits `2403f5d`..`0a6ff55`) and hands them over to WY 
 | MetaMask signing | `src/components/SignPreparedSwap.tsx` | Signs exactly the stored PREPARED Sepolia swap, blocks a second swap, then verifies | Restyle only. Signing and verification logic is FY's Web3 lane. |
 | Verify route | `src/app/api/investigations/[id]/execution/route.ts`, `src/lib/user-swap-verification.ts` | Owner-only; stores only verified CONFIRMED or REVERTED-of-the-prepared-tx | FY's Web3 lane. |
 | Forecast commitment | `src/lib/forecast-commitment.ts`; default `afterSpecialists` in `src/lib/trade-analysis.ts`; outcome-aware progress in `investigation-graph.ts` | Sign once → persist privately → `commitPrediction` → verify → `scheduleEvaluation`; retries reuse the saved forecast | Supply an approved model (`learnedPrediction`); confirm pair/source naming (`<tokenAddress>/USD`, `CLOSE_AT_OR_BEFORE_END`, tolerance 0) together with the outcome observer. |
+| Agent reputation (AI-06) | `src/lib/agent-reputation.ts`; `src/app/api/agents/route.ts`; `src/app/agents/page.tsx` | `GET /api/agents` adds each resolved identity's public track record: committed, evaluated, pending, invalid, unavailable, unrevealed, mean Brier, coverage. Forecast contents never leave the server; storage failure gives UNAVAILABLE | Restyle the column. Numbers stay at zero evaluated until the evaluator is unblocked (item 3 below). |
 
 **Still open in WY's area. Until these are resolved, no swap is prepared:**
 

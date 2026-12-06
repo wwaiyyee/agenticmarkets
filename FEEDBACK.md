@@ -1138,3 +1138,15 @@ Copy the following template for each update. Keep entries grouped by task; coord
   - Item 8: frozen baseline unchanged (team decision).
 - Contract change: none to `src/shared`. Additive: new route, new lib modules, optional `afterSpecialists` return value (backward compatible).
 - Next task: WY review/merge; agree forecast pair/source + observer; configure all six agent keys and decide the economics gate; then live acceptance (one forecast → HCS receipt → schedule; one MetaMask Sepolia swap) with explicit authorization.
+
+### 2026-12-06 — Person 3 (FY, Web3) — follow-up: evaluation progress + AI-06 reputation (branch `fy`)
+- Status: IN_REVIEW. Handed over to WY together with the earlier pieces (`docs/web3-handover.md`, "Handover to WY").
+- Delivered / files:
+  - `aa64918` docs correction: all six reports are already signed in code (red-team, simulation, decision sign inline). The real gap is configuring all six keys in `ENS_AGENT_KEYS_JSON` to match ENS.
+  - `e2617c0` `progress.evaluation` is written when an evaluation is scheduled (WAITING, with the observation end) and when a due evaluation is blocked (`recordBlockedEvaluation` in `src/workflows/steps/schedule-evaluation.ts`). The committed forecast is never changed.
+  - `cf4783d` AI-06: `GET /api/agents` and `/agents` show each resolved identity's committed/evaluated/pending/invalid/unavailable/unrevealed counts, mean Brier and coverage (`src/lib/agent-reputation.ts`, reusing `aggregateAgentReputation`). No forecast contents are returned. Storage failure shows "Unavailable"; no forecasts shows "No committed forecasts yet".
+- Tests run and results: PASS full suite 701 passed / 7 skipped (opt-in live), 81 files; PASS `eslint src tests`; PASS strict typecheck; PASS `npm run build` at `cf4783d` (`/agents` and `/api/agents` listed). NOT RUN: browser check, live data (no committed forecasts exist yet).
+- Evidence / PR / sanitized references: unit tests only; no on-chain, HCS or database writes performed.
+- Blocker / owner / next action: unchanged from the entry above. The economics gate (`trade-analysis.ts:119`, hard-coded FAIL) needs a team decision; six agent keys (Wendy); approved forecast model and historical price observer (WY/team); frozen baseline (team).
+- Contract change: additive `reputation` field on each `/api/agents` agent entry; no `src/shared` change.
+- Next task: team decision on the economics gate; then live acceptance with explicit authorization.

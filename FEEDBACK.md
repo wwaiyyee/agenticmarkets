@@ -1215,3 +1215,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: consent decision for the team. One click now sends `authorizeAudit` and `authorizeExecution` together, and the button text states both actions. Server checks (policy, HCS proof, quote expiry, caps, kill switch, guard) are unchanged. The non-compact review panel keeps separate checkboxes. WY to confirm this is acceptable as explicit opt-in.
 - Contract change: none.
 - Next task: push `fy` after FY approves.
+
+### 2026-12-06 — Person 1 — UI-01 shared frontend frame
+- Status: IN_REVIEW; user requested frame first and deferred component redesigns.
+- Delivered / files: root layout, global theme tokens and AppShell; black header, white surfaces, pink accents, Inter UI and Source Serif 4 headings. Self-hosted variable fonts and OFL licenses under public/fonts. Added keyboard skip link and reduced-motion transition override. Component markup, functional data, APIs and execution behavior unchanged.
+- Tests run and results: PASS lint, strict typecheck, 2 existing shell tests, diff whitespace. Production build in progress; browser visual review and full regression NOT RUN at this point.
+- Evidence / PR / sanitized references: installed design-taste-frontend (tasteskill 2.5.1), genjutsu and motion-design globally for Codex with npx skills; confirmed installation paths under ~/.agents/skills. Reviewed upstream sources first. Installer scanners reported critical flags for Taste and Motion Design; no bundled checker/browser/download scripts executed. Global skills available next turn; repo dependency manifests unchanged.
+- Blocker / owner / next action: visual human acceptance pending. Applied requested palette/font and frame scope over full marketing-page recipes (static export, full-screen sections, stock imagery and theatrical motion are unsuitable here). Existing component hardcoded lavender remains for later scoped migrations. Frozen files untouched; pre-existing ownership conflict remains outside this change.
+- Contract change: none.
+- Next task: redesign one component per user instruction: trade form (clear field groups/units and single main action), progress/results (one status hierarchy), agent details (readable evidence), history (scannable table), audit proof (compact provenance and disclosure). Preserve actual unavailable/error/loading states; no invented metrics or decorative charts. Use restrained CSS feedback with reduced-motion support; no added animation dependency.

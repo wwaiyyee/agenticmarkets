@@ -17,6 +17,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <>
       <header className="app-header">
+        <a className="skip-link" href="#main-content">Skip to content</a>
         <div className="header-inner">
           <Link className="brand" href="/" aria-label="AURA home"><span className="brand-mark"><Icon name="layers" size={23} /></span>AURA</Link>
           <nav className="primary-nav" aria-label="Main navigation">
@@ -25,7 +26,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="header-wallet"><span className="network-badge"><span>ℏ</span>Hedera Testnet</span><ConnectWallet /></div>
         </div>
       </header>
-      <main className="workspace">{children}</main>
+      <main className="workspace" id="main-content" tabIndex={-1}>{children}</main>
       <footer className="app-footer"><span>AURA <span className="footer-divider">/</span> Evidence before execution.</span><span>Testnet environment</span></footer>
     </>
   );

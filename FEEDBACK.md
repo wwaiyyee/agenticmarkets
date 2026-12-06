@@ -1278,3 +1278,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: human responsive visual acceptance, native keyboard focus/Escape verification in real browser.
 - Contract change: none.
 - Next task: production build and user review.
+
+### 2026-12-06 — Person 1 — UI-01 dialog Strict Mode lifecycle and final evidence
+- Status: IN_REVIEW.
+- Delivered / files: WalletDialog effect no longer calls close during cleanup, preventing Strict Mode effect replay from dismissing a newly opened dialog. Native removal handles top-layer cleanup. Added regression test; restored only build-generated tsconfig.json/next-env.d.ts edits.
+- Tests run and results: PASS 10 wallet tests including Strict Mode regression, lint and strict typecheck after lifecycle correction. Production build PASS immediately before this narrow correction (24 steps / 4 workflows); not rebuilt afterward. Prior focused shell/navbar/wallet run PASS 13 tests before adding the new regression. Full suite, npm ci (no dependencies changed), real-browser native focus/Escape/responsiveness and live extension interaction NOT RUN.
+- Evidence / PR / sanitized references: prior atomic commits 18d35ee and 3cd891d; no service contract, signing, transaction or deployment change.
+- Blocker / owner / next action: user visual acceptance pending; retain IN_REVIEW.
+- Contract change: none.
+- Next task: user review at phone/tablet/desktop sizes, then next requested component.

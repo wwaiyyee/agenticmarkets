@@ -1,3 +1,5 @@
+import { StrictMode } from "react";
+import { WalletDialog } from "@/components/WalletDialog";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -184,4 +186,11 @@ it("marks only the actual network connected and exposes only allowed testnets", 
   expect(within(dialog).getByRole("button", { name: "Hedera Testnet Connected" }).getAttribute("aria-pressed")).toBe("true");
   expect(within(dialog).getByRole("button", { name: "Sepolia" }).getAttribute("aria-pressed")).toBe("false");
   expect(within(dialog).getAllByRole("button")).toHaveLength(3);
+});
+
+it("keeps a dialog open through Strict Mode effect replay", () => {
+  const onClose = vi.fn();
+  render(<StrictMode><WalletDialog title="Wallet account" onClose={onClose}><p>Account actions</p></WalletDialog></StrictMode>);
+  expect(screen.getByRole("dialog", { name: "Wallet account" }).hasAttribute("open")).toBe(true);
+  expect(onClose).not.toHaveBeenCalled();
 });

@@ -9,7 +9,8 @@ export function WalletDialog({ title, onClose, children, account = false }: { ti
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
-    return () => { element?.close(); };
+    // Removing the dialog removes it from the top layer. Do not call close in
+    // effect cleanup: Strict Mode replays effects and would dismiss the open dialog.
   }, []);
   return createPortal(<dialog ref={dialog} className={`wallet-dialog${account ? " wallet-dialog-account" : ""}`} aria-labelledby={titleId} onClose={onClose} onClick={event => { if (event.target === event.currentTarget) dialog.current?.close(); }}>
     <div className="wallet-dialog-body">

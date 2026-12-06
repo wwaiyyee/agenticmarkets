@@ -8,7 +8,7 @@ npm ci
 npm run dev
 ```
 
-Open http://localhost:3000. The application lives in `src/`; root npm scripts own the app. Read the immutable `AGENTS.md` and `IMPLEMENTATION.md` before changes, and use `FEEDBACK.md` for actual status. Set `NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID` in `.env` to override the configured public WalletConnect project ID.
+Open http://localhost:3000. The application lives in `src/`; root npm scripts own the app. Read the immutable `AGENTS.md` and `IMPLEMENTATION.md` before changes, and use `FEEDBACK.md` for actual status. MetaMask browser extension is the only supported wallet; no WalletConnect project ID is required.
 
 Development uses `.next-dev/`; production builds and `npm start` use `.next/`. You can run verification builds without overwriting the CSS and JavaScript served by `npm run dev`. Restart any older dev server once after pulling this configuration change.
 
@@ -21,19 +21,15 @@ npm run check
 # Or run lint, typecheck, test and build individually.
 ```
 
-The Proof Wall demo routes, original standalone wallet stack and unused contract tooling have been removed from the active application. The active WalletConnect path is supplied through the approved RainbowKit configuration. The upstream implementation remains available at Git commit `0199b7d`; dependency-free identity and Mirror transaction-ID helpers are retained under `src/utils/scaffold-hbar/` for later reviewed integration. Their transaction lookups are not verified HCS proof and cannot authorize execution. No Hedera backend integration is claimed by this foundation.
+The Proof Wall demo routes, original standalone wallet stack and unused contract tooling have been removed from the active application. The active wallet path uses wagmi's MetaMask-targeted injected connector. The upstream implementation remains available at Git commit `0199b7d`; dependency-free identity and Mirror transaction-ID helpers are retained under `src/utils/scaffold-hbar/` for later reviewed integration. Their transaction lookups are not verified HCS proof and cannot authorize execution. No Hedera backend integration is claimed by this foundation.
 
 ## Wallet connection
 
-Click **Connect Wallet** in the top-right header to open RainbowKit's wallet list (MetaMask, Rainbow, WalletConnect, plus browser-injected wallets). RainbowKit manages connection, account/disconnect dialogs, QR fallback, and wrong-network recovery.
+Click **Connect Wallet** in the top-right header to connect the MetaMask browser extension. The connected address, explicit Hedera Testnet/Sepolia selector and Disconnect action use actual wagmi state. Missing extensions and rejected requests show errors; no QR/relay fallback is configured.
 
-Only Hedera Testnet (296) is registered in the connection UI and is set as RainbowKit's initial chain. An external chain change shows RainbowKit's wrong-network state; only Hedera can be selected. Sepolia remains a future same-chain swap target and will need its own approved execution integration.
+The stack uses wagmi 2.19.5, viem 2.39.0 and `@tanstack/react-query`. `src/lib/wagmi.ts` configures only `injected({ target: "metaMask" })` with provider discovery disabled, and permits Hedera Testnet (296) and Sepolia (11155111). Public browser RPC overrides must use public endpoints; server credentials remain private. Tests exercise the real connector against a test-only EIP-1193 provider. Genuine browser wallet acceptance remains pending.
 
-The stack uses RainbowKit 2.2.11 (`getDefaultConfig` with `ssr: true`), wagmi 2.19.5, viem 2.39.0, and `@tanstack/react-query`. `src/lib/wagmi.ts` owns supported connection networks and the public WalletConnect project ID, `src/components/Providers.tsx` supplies the `WagmiProvider`, `QueryClientProvider`, and `RainbowKitProvider`, and `src/components/ConnectWallet.tsx` renders RainbowKit's `ConnectButton` labeled `Connect Wallet`. Tests render RainbowKit's actual dialogs against a test-only EIP-1193 provider and stubbed SDK transport edges; live RPC/relay calls are blocked in these tests.
-
-Signed nonce login, server sessions, logout, and the History UI are wired. Auth mutations use same-origin checks and persistent MongoDB rate limits (120 requests per action per minute globally; nonce/verify additionally 10 per wallet per minute). Buckets are atomic, expire via TTL, and fail closed if storage is unavailable. These are initial operational limits and should be reviewed against expected team traffic. No client-provided IP header is trusted.
-
-Real wallet prompts and live MongoDB login remain acceptance checks; unit tests do not prove a live wallet flow. RainbowKit's approved multi-wallet, Hedera-only entry setup is recorded in `FEEDBACK.md`. Sepolia execution needs Wendy/WY's future explicit execution-chain integration; do not silently restore the older wallet picker.
+Signed login currently requires Hedera Testnet; support for chain-bound Sepolia login is tracked separately in the completion checklist. A network switch invalidates the current private view rather than authorizing execution.
 
 ## Frontend workspace
 

@@ -14,7 +14,7 @@ Reviewed 2026-12-06 on `wy`, Person 1 integration scope. This is a mutable worki
 
 ## 1. Presentation and wallet (P1; UI-01/02/03, F-01)
 
-- [ ] P01: MetaMask-only injected connection, both Sepolia and Hedera Testnet; remove unused connectors/project-ID configuration. Verify installed version APIs before edits.
+- [ ] P01 IN_REVIEW (connector/UI; unused dependency cleanup pending): MetaMask-only injected connection, both Sepolia and Hedera Testnet; remove unused connectors/project-ID configuration. Verify installed version APIs before edits.
 - [ ] P02: verify connect/disconnect, account/chain changes, network switches and genuine signed login in browser; clear private views on identity changes.
 - [ ] P03: render real quote expiry, policy, HCS proof and independent investigation/execution/prediction states.
 - [ ] P04: expose guarded user transaction preparation/signing and autonomous execution controls; show pending/unknown/reverted states honestly.

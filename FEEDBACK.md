@@ -944,3 +944,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: Q01/E04 external proof/source gates unchanged. Aggregator requires actual committed records from its future trusted repository caller; it does not infer commitment from an arbitrary prediction or authorize execution.
 - Contract change: none to shared schemas/interfaces; P1-private draft APIs corrected.
 - Next task: P01 MetaMask-only injected connection and supported testnet switching; then remaining integration/release evidence.
+
+### 2026-12-06 — Person 1 — BASE-01/UI-01 / MetaMask injected wallet P01
+- Status: IN_REVIEW.
+- Delivered / files: wagmi now configures only the MetaMask-targeted injected connector, disables discovery of other connectors, and offers both allowed testnets. Replaced RainbowKit runtime/provider/CSS with actual wagmi connect/disconnect/account/network controls and honest extension/rejection errors. Removed public project-ID fallback. README updated; package cleanup follows separately.
+- Tests run and results: PASS 16 focused wallet/session/shell tests with actual injected connector state, including missing extension, rejection/retry, both switches, rejected switch, unsupported chain and account removal. Strict typecheck/full lint PASS before the documentation-only update. Live MetaMask/browser acceptance NOT RUN; no wallet prompt or transaction.
+- Evidence / PR / sanitized references: installed wagmi 2.19.5 source inspected for MetaMask selection; official injected connector/v2 migration docs checked. Test provider fixtures stay under tests/.
+- Blocker / owner / next action: signed login remains Hedera-only in this small connector change; extend chain-bound auth as the next independent behavior. Existing RainbowKit dependency/test transport mocks will be cleaned separately without changing lockfile manually.
+- Contract change: none to shared service interfaces/schemas.
+- Next task: P02 chain-bound login on both supported testnets, then unused connector dependency cleanup.

@@ -1,31 +1,23 @@
-import { getDefaultConfig } from "@rainbow-me/rainbowkit";
-import { metaMaskWallet, rainbowWallet, walletConnectWallet } from "@rainbow-me/rainbowkit/wallets";
-import { http } from "wagmi";
-import { hederaTestnet } from "wagmi/chains";
+import { createConfig, http } from "wagmi";
+import { injected } from "wagmi/connectors";
+import { hederaTestnet, sepolia } from "wagmi/chains";
 
 export const connectionChain = hederaTestnet;
-// Sepolia remains a future swap target; it is not exposed in RainbowKit's entry UI.
-export const walletChains = [hederaTestnet] as const;
-// WalletConnect project IDs are public browser configuration, not signing keys.
-export const walletConnectProjectId = process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID || "10b9d36199b9dabd0d4a197c971f0603";
+export const walletChains = [hederaTestnet, sepolia] as const;
 
 export function createWalletConfig() {
-  return getDefaultConfig({
-    appName: "AURA",
-    projectId: walletConnectProjectId,
+  return createConfig({
     chains: walletChains,
-    wallets: [{ groupName: "Recommended", wallets: [metaMaskWallet, rainbowWallet, walletConnectWallet] }],
+    connectors: [injected({ target: "metaMask", shimDisconnect: true })],
+    multiInjectedProviderDiscovery: false,
     ssr: true,
     transports: {
       [hederaTestnet.id]: http(process.env.NEXT_PUBLIC_HEDERA_TESTNET_RPC_URL || undefined),
+      [sepolia.id]: http(process.env.NEXT_PUBLIC_SEPOLIA_RPC_URL || undefined),
     },
   });
 }
-
 export const wagmiConfig = createWalletConfig();
-
 declare module "wagmi" {
-  interface Register {
-    config: typeof wagmiConfig;
-  }
+  interface Register { config: typeof wagmiConfig; }
 }

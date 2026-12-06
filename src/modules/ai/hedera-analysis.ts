@@ -45,7 +45,9 @@ export async function loadHederaAnalysis(request: AnalysisRequest, signal: Abort
   const observations: Record<string, unknown> = {
     ...(latest && source && history.length >= 50 ? { market: { ...source, priceUsd: latest.closeUsd, history: history.map(c => ({ timestamp: c.timestampSeconds * 1000, price: c.closeUsd })), ...(fullDay ? { volume24hUsd: volume } : {}) } } : {}),
   };
-  if (latest && source && fullDay) observations.liquidity = { ...source, tvlUsd: latest.liquidityUsd, volume24hUsd: volume };
+  if (latest && source && fullDay) observations.liquidity = { ...source, tvlUsd: latest.liquidityUsd, volume24hUsd: volume,
+    ...(candles[0]?.liquidityUsd > 0 ? { tvl7daysAgoUsd: candles[0].liquidityUsd } : {}),
+    ...(hourly.length >= 7 ? { volumeHistoryUsd: hourly.slice(-7).map(c => c.volumeUsd) } : {}) };
   const metadataResponse = metadataResult.status === "fulfilled" ? metadataResult.value : undefined;
   try {
     if (!metadataResponse?.ok) throw new Error("HTS controls unavailable");

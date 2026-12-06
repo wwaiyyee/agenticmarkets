@@ -11,6 +11,7 @@ import { createAuthHandlers } from "@/lib/auth";
 import { COLLECTIONS, getCollection } from "@/lib/mongodb";
 import { createInvestigationStore } from "@/lib/investigation-store";
 import { createServiceRegistry } from "@/lib/services";
+import { calculateReportHash, transformPolicyForAudit } from "@/lib/policy-transform";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -73,17 +74,22 @@ export async function POST(
     await store.approve(investigationId, session.address, parsed.data.notes);
     
     // Record decision to HCS audit trail (if configured)
-    // Note: This requires the policy decision to be in shared schema format with
-    // investigationId, reportHash, provenance, etc. Currently the AI module returns
-    // a different PolicyDecision shape, so this will fail until we add transformation.
     let auditReceipt = null;
     let auditError = null;
     try {
       const services = createServiceRegistry();
-      // This will throw ServiceUnavailableError if HCS not configured (expected in dev)
-      // or if policy format doesn't match shared schema (needs transformation)
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      auditReceipt = await services.web3.recordDecision(record.policy as any);
+      
+      // Transform AI policy decision to shared schema format
+      const reportHash = calculateReportHash(record);
+      const sharedPolicy = transformPolicyForAudit(
+        record.policy,
+        investigationId,
+        reportHash
+        // quoteId can be added when quote integration is complete
+      );
+      
+      // Record to HCS (throws ServiceUnavailableError if not configured)
+      auditReceipt = await services.web3.recordDecision(sharedPolicy);
     } catch (error) {
       auditError = error instanceof Error ? error.message : String(error);
       console.warn("HCS recordDecision skipped:", auditError);

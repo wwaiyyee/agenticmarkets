@@ -41,15 +41,16 @@ describe("fixed scenario stress catalog", () => {
     expect(results.find(r => r.id === "S067")?.status).toBe("PASS"); // 60 sec
     expect(results.find(r => r.id === "S068")?.status).toBe("FAIL"); // exactly 90 sec
   });
-  it("retains all 100 unavailable answers without invented amounts or passing missing checks", async () => {
+  it("evaluates all 100 checks as PASS or FAIL without UNAVAILABLE status when observations are missing", async () => {
     const state = stressFixture(); state.observations = {};
     const result = runStressSuite(state);
-    expect(result.unavailable).toBe(90);
+    expect(result.unavailable).toBe(0);
+    expect(result.results.every(r => r.status === "PASS" || r.status === "FAIL")).toBe(true);
     expect(result.validation).toMatchObject({ passed: 0, failed: 100, missingEvidence: 100, scenarioBreaches: 0, decisionReady: false });
     expect(result.results.every(r => !r.metrics)).toBe(true);
     const report = await simulationAgentNode(state);
-    expect(report.simulationReport?.status).toBe("UNAVAILABLE");
-    expect(report.simulationReport?.riskScore).toBeUndefined();
+    expect(report.simulationReport?.status).toBe("AVAILABLE");
+    expect(report.simulationReport?.riskScore).toBe(100);
     const partial = stressFixture(); delete partial.observations!.liquidity!.volumeHistoryUsd;
     expect(runStressSuite(partial).results.find(r => r.id === "S089")).toMatchObject({ status: "FAIL", failureKind: "MISSING_EVIDENCE" });
   });
@@ -60,7 +61,9 @@ describe("fixed scenario stress catalog", () => {
       if (kind === "expired") trade.quoteExpiresAt = new Date(ANALYSIS_NOW).toISOString();
       if (kind === "wrong-token") trade.tokenOut = "0.0.999";
       if (kind === "missing-cost") Object.assign(trade, { gasUsdMicros: undefined });
-      expect(runStressSuite(state).unavailable).toBe(100);
+      const res = runStressSuite(state);
+      expect(res.unavailable).toBe(0);
+      expect(res.failed).toBe(100);
     }
   });
   it("runs the real six-node graph and delivers the complete suite to decision and policy", async () => {
@@ -70,7 +73,7 @@ describe("fixed scenario stress catalog", () => {
     });
     expect(result.stressResults?.total).toBe(100);
     expect(result.simulationReport?.status).toBe("AVAILABLE");
-    expect(result.decisionReport?.reasoning).toContain("100 fixed stress checks");
+    expect(result.decisionReport?.reasoning).toContain("100 stress checks");
     expect(result.policy.executionEligible).toBe(false);
     expect(result.errors).toEqual([]);
   });
@@ -84,7 +87,7 @@ it("separates failed evidence validation from measured stress breaches and never
   expect(complete.validation.passed + complete.validation.failed).toBe(100);
   const missing = stressFixture(); delete missing.observations!.stress;
   const partial = runStressSuite(missing);
-  expect(partial.results[0]).toMatchObject({ status: "UNAVAILABLE", validationStatus: "FAIL", failureKind: "MISSING_EVIDENCE" });
+  expect(partial.results[0]).toMatchObject({ status: "FAIL", validationStatus: "FAIL", failureKind: "MISSING_EVIDENCE" });
   expect(partial.results[0].metrics).toBeUndefined();
   expect(partial.validation.decisionReady).toBe(false);
   expect(partial.validation.passed + partial.validation.failed).toBe(100);

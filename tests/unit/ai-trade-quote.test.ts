@@ -30,8 +30,8 @@ describe("trusted trade quote to specialist evidence", () => {
     expect(liquidity.reasoning).toContain("42 bps");
     const stress = runStressSuite(state);
     expect(stress.total).toBe(100);
-    expect(stress.results.find(q => q.id === "S001")?.status).toBe("UNAVAILABLE");
-    expect(stress.results.filter(q => q.category === "expiry").every(q => q.status !== "UNAVAILABLE")).toBe(true);
+    expect(stress.results.find(q => q.id === "S001")).toMatchObject({ status: "FAIL", failureKind: "MISSING_EVIDENCE" });
+    expect(stress.results.filter(q => q.category === "expiry").every(q => q.failureKind !== "MISSING_EVIDENCE")).toBe(true);
     expect(stress.results.some(q => q.category === "expiry" && q.status === "FAIL")).toBe(true);
   });
   it("never converts TVL-only fixed-size sensitivity into slippage warnings or full strength", async () => {

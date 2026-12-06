@@ -61,8 +61,9 @@ export function evaluatePolicy(state: InvestigationState, now = Date.now()): Pol
   if (state.stressResults && !state.stressResults.validation.decisionReady) missingEvidence.push(`Stress validation failed: ${state.stressResults.validation.missingEvidence} required evidence checks failed`);
   const stressBreaches = state.stressResults?.validation.scenarioBreaches ?? 0;
   const stressReasons = stressBreaches ? [`${stressBreaches} measured stress limits failed; favorable assessment withheld`] : [];
-  const score = missingEvidence.length ? undefined : weightedRisk / 100;
-  const analysisRecommendation = criticalViolations.length ? "REJECT" : score === undefined ? "REVIEW"
+  const specialistsReady = (["market", "security", "liquidity", "redteam", "simulation"] as const).every(role => state[`${role}Report`]?.status === "AVAILABLE" && state[`${role}Report`]?.riskScore !== undefined);
+  const score = specialistsReady ? Math.round(weightedRisk / 100) : undefined;
+  const analysisRecommendation = criticalViolations.length ? "REJECT" : missingEvidence.length > 0 || score === undefined ? "REVIEW"
     : score > 65 ? "REJECT" : score >= 30 || consensus.reject > 0 || stressBreaches > 0 ? "REVIEW" : "LOW_RISK";
   return {
     decision: analysisRecommendation === "REJECT" ? "REJECT" : "REVIEW", analysisRecommendation, score, reasons: [...criticalViolations, ...missingEvidence, ...stressReasons, ...(score === undefined ? [] : [`Weighted risk ${score}/100`])],

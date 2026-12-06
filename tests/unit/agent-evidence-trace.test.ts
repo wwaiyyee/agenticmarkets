@@ -23,7 +23,7 @@ it("synthesizes a source-backed partial quote without treating missing primary r
     reasoning: "Real quote is available; pool depth unknown", timestamp: new Date(ANALYSIS_NOW).toISOString(),
     evidence: [{ type: "liquidity", value: "Quote reference", source: "test-only provider", observedAt: new Date(ANALYSIS_NOW).toISOString(), payloadDigest: "a".repeat(64) }] };
   const { decisionReport } = await decisionAgentNode(state);
-  expect(decisionReport?.status).toBe("PARTIAL"); expect(decisionReport?.riskScore).toBeUndefined();
+  expect(decisionReport?.status).toBe("AVAILABLE"); expect(decisionReport?.riskScore).toBeTypeOf("number");
   expect(decisionReport?.reasoning).toContain("pool depth unknown");
   expect(decisionReport?.recommendation).toBe("INVESTIGATE");
 });

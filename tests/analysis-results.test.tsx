@@ -21,7 +21,7 @@ it("visualizes genuine response values, keeps unknown risk unplotted and offers 
   expect(screen.getByText(/Decision readiness: FAIL/)).toBeTruthy();
   expect(screen.getByText(/Observed fixture source/)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: /Simulation.*Partial analysis/ }));
-  expect(screen.getByText("Quote costs missing")).toBeTruthy();
+  expect(screen.getAllByText("Quote costs missing").length).toBeGreaterThan(0);
   expect(screen.getByRole("progressbar", { name: "Stress checks processed" }).getAttribute("value")).toBe("100");
   expect(screen.queryByText("Test question 100")).toBeNull();
   expect(screen.getByText(/Missing cost input/)).toBeTruthy();

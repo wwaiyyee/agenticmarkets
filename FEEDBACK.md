@@ -907,3 +907,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 ### 2026-12-06 — Person 1 — AI-02/03 derived finding traceability
 - Status: IN_REVIEW. Market indicator/ensemble findings now retain the original source timestamp, block reference and history digest. Quantitative baseline is explicitly distinguished from an active pretrained artifact. Red-team and simulation carry the primary source references; Decision deduplicates repeated evidence, uses readable specialist paragraphs and can synthesize an honest quote-backed PARTIAL report when no full primary report exists. No missing risk or cost is converted into approval. Simulation report shows grouped findings while all 100 raw case results remain in stored analysis.
 - Tests: PASS 29 existing focused graph/stress/persistence/rendering tests, two new source-lineage/partial-synthesis regressions and strict typecheck. No shared interface or ENS/Web3 internal changes. Pretrained activation remains BLOCKED on a real operator-approved artifact/evaluation dataset, previously confirmed absent by user; no model success claimed. Next: durable orchestration integration and final live evidence rerun; owner-dependent forecast/execution acceptance remains separate.
+### 2026-12-06 — Person 1 — BASE-01 / completion checklist R01
+- Status: IN_REVIEW. User requested the full remaining checklist and sequential implementation on wy. Detailed ordered tasks and owner/external gates are in docs/completion-checklist.md (checklist commit 1dce4e8).
+- Delivered / files: tests/demo.test.tsx now checks the actual compact-results flow and independent policy/execution/evaluation gates; no static scenario catalog is expected before real analysis. Existing analysis-results test retains actual processed-count and grouped-finding assertions.
+- Tests run and results: PASS 4 focused demo/results tests and focused ESLint; diff whitespace PASS. Global typecheck/lint remain blocked by pre-existing staged evaluation drafts until subsequent repairs. Live tests and build NOT RUN for this test-only change.
+- Evidence / PR / sanitized references: local test output; no wallet or blockchain operation.
+- Blocker / owner / next action: team-owned frozen baseline mismatch remains BLOCKED; neither frozen file changed. Existing unrelated staged files preserved and excluded from this commit.
+- Contract change: none.
+- Next task: AI-06 outcome observation schema, source/time binding and exact decimal comparisons (R02).
+

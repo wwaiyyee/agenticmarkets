@@ -23,12 +23,12 @@ it("reports a backend gate rather than a successful investigation", async () => 
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });
 
-it("exposes the exact benefit question and filters the fixed catalog", () => {
+it("keeps scenario results behind real analysis and explains the independent gates", () => {
   render(<DemoPage />);
-  expect(screen.getByText("can the user get the benefit more that they paid")).toBeTruthy();
-  expect(screen.getByText("100 of 100 questions")).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("Category"), { target: { value: "gas" } });
-  expect(screen.getByText("10 of 100 questions")).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("Find a question"), { target: { value: "unmatched filter" } });
-  expect(screen.getByText("No questions match this filter.")).toBeTruthy();
+  expect(screen.queryByLabelText("Category")).toBeNull();
+  expect(screen.queryByLabelText("Find a question")).toBeNull();
+  expect(screen.queryByRole("progressbar", { name: "Stress checks processed" })).toBeNull();
+  expect(screen.getByText("Connected · execution stays blocked")).toBeTruthy();
+  expect(screen.getByText("Unavailable · no swap controls")).toBeTruthy();
+  expect(screen.getByText("No committed prediction")).toBeTruthy();
 });

@@ -1,7 +1,6 @@
 "use client";
 import { StressSummary } from "./StressSummary";
 import { EconomicPanel } from "./EconomicPanel";
-import { useState } from "react";
 import type { AnalysisResult } from "@/lib/analysis-result-schema";
 export { AnalysisResultSchema, type AnalysisResult } from "@/lib/analysis-result-schema";
 import { agentRoles } from "@/lib/agentRoles";
@@ -22,10 +21,8 @@ function PriceChart({ samples }: { samples: { timestamp: number; price: number }
     </svg><p>Source: SaucerSwap Testnet candles. Indicative testnet valuation; not a redeemable USD balance or execution quote.</p>
   </figure>;
 }
-export function AnalysisResults({ result }: { result: AnalysisResult }) {
-  const [selected, setSelected] = useState("market");
+export function AnalysisResults({ result, omitAgentReports = false, omitStress = false }: { result: AnalysisResult; omitAgentReports?: boolean; omitStress?: boolean }) {
   const reports = agentRoles.map(role => ({ ...role, report: result[`${role.id}Report` as "marketReport"] }));
-  const active = reports.find(role => role.id === selected)!;
   const ready = reports.filter(role => role.report.status === "AVAILABLE").length;
   const stress = result.stressResults;
   const validation = stress ? (stress.validation ?? { passed: stress.passed, failed: stress.failed + stress.unavailable, missingEvidence: stress.unavailable, scenarioBreaches: stress.failed, decisionReady: stress.unavailable === 0 }) : undefined;
@@ -37,12 +34,10 @@ export function AnalysisResults({ result }: { result: AnalysisResult }) {
     <LiquidityIdentityProof proof={result.liquidityIdentity} />
     <div className="analysis-stats">{[["Indicative price", money(result.currentPrice)], ["Observed liquidity", money(result.poolLiquidity)], ["24 closed-hour volume", money(result.volume24h)], ["Stress requirements met", stress && validation ? `${validation.passed}/${stress.total} checks` : "Not run"]].map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
     <div className="analysis-visuals"><PriceChart samples={result.chartHistory ?? []} /><section className="analysis-chart"><h3>Heuristic risk by specialist</h3><p>Score / 100 · not a loss probability</p>{reports.map(role => <div className="analysis-risk" key={role.id}><span>{role.name}</span>{role.report.riskScore === undefined ? <em>Not computed</em> : <><div><span style={{ width: `${role.report.riskScore}%` }} /></div><strong>{role.report.riskScore}</strong></>}</div>)}<p>Unknown scores are omitted, never drawn as zero risk.</p></section></div>
-    <section className="analysis-findings"><h3>Specialist findings</h3><div className="analysis-agent-tabs" aria-label="Select specialist">{reports.map(role => <button type="button" aria-label={`${role.name}: ${role.report.status === "AVAILABLE" ? "Evidence analyzed" : role.report.status === "PARTIAL" ? "Partial analysis" : "Missing source"}`} aria-pressed={selected === role.id} key={role.id} onClick={() => setSelected(role.id)}>{role.name}<small>{role.report.status === "AVAILABLE" ? "Evidence analyzed" : role.report.status === "PARTIAL" ? "Partial analysis" : "Missing source"}</small></button>)}</div>
-      <article><h3>{active.name} findings</h3><p>{active.report.method && `Method: ${active.report.method}. `}Heuristic strength is not a probability of profit.</p><p style={{ whiteSpace: "pre-line" }}>{active.report.reasoning}</p><h4>Evidence and source timestamps</h4>{active.report.evidence.length ? <ul className="analysis-evidence">{active.report.evidence.map((item, index) => <li key={index}><p>{String(item.value)}</p><small>{item.source} · {new Date(item.observedAt).toISOString()}</small>{(item.blockRef || item.payloadDigest) && <details><summary>Source reference</summary><p>{item.blockRef}</p><p className="trade-reference">Payload digest: {item.payloadDigest ?? "Not supplied"}</p></details>}</li>)}</ul> : <p>No source observations are attached to this specialist. Its conclusion is withheld.</p>}</article>
-    </section>
-    <StressSummary stress={stress} />
-    <aside className="analysis-verdict"><h3>Final decision: {result.decisionReport.recommendation} {result.proposal?.economicAssessment.decision ? `(${result.proposal.economicAssessment.decision})` : `(${result.policy.decision})`}</h3><p style={{ whiteSpace: "pre-line" }}>{result.decisionReport.reasoning}</p><details><summary>Execution and identity requirements</summary><ul>{result.policy.executionBlockers.map(item => <li key={item}>{item}</li>)}</ul></details></aside>
-    {result.errors.length > 0 && <details><summary>Source diagnostics</summary>{result.errors.map(item => <p key={item}>{item}</p>)}</details>}
-    {result.providerFacts != null && <details><summary>Raw provider data (technical details)</summary><pre>{JSON.stringify(result.providerFacts, null, 2)}</pre></details>}
+    {!omitAgentReports && <section className="analysis-findings"><h3>Specialist findings</h3>{reports.map(active => <article key={active.id} className="expanded-report"><h3>{active.name} findings</h3><p>{active.report.status} · {active.report.recommendation}</p><p>{active.report.method && `Method: ${active.report.method}. `}Heuristic strength is not a probability of profit.</p><p className="full-reasoning">{active.report.reasoning}</p><h4>Evidence and source timestamps</h4>{active.report.evidence.length ? <ul className="analysis-evidence">{active.report.evidence.map((item, index) => <li key={index}><p>{String(item.value)}</p><small>{item.source} · {item.observedAt}</small>{(item.blockRef || item.payloadDigest) && <section><h4>Source reference</h4><p>{item.blockRef}</p><p className="trade-reference">Payload digest: {item.payloadDigest ?? "Not supplied"}</p></section>}</li>)}</ul> : <p>No source observations are attached to this specialist. Its conclusion is withheld.</p>}</article>)}</section>}
+    {!omitStress && <StressSummary stress={stress} />}
+    <aside className="analysis-verdict"><h3>Final decision: {result.decisionReport.recommendation} {result.proposal?.economicAssessment.decision ? `(${result.proposal.economicAssessment.decision})` : `(${result.policy.decision})`}</h3><p style={{ whiteSpace: "pre-line" }}>{result.decisionReport.reasoning}</p><section className="expanded-record"><h4>Execution and identity requirements</h4><ul>{result.policy.executionBlockers.map(item => <li key={item}>{item}</li>)}</ul></section></aside>
+    {result.errors.length > 0 && <section className="expanded-record"><h4>Source diagnostics</h4>{result.errors.map(item => <p key={item}>{item}</p>)}</section>}
+    {result.providerFacts != null && <section className="expanded-record"><h4>Raw provider data (technical details)</h4><pre>{JSON.stringify(result.providerFacts, null, 2)}</pre></section>}
   </section>;
 }

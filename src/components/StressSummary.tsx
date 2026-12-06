@@ -19,7 +19,9 @@ export function StressSummary({ stress }: { stress: AnalysisResult["stressResult
     <div className="analysis-coverage" role="img" aria-label={`${validation.passed} passes, ${validation.scenarioBreaches} measured breaches, ${validation.missingEvidence} missing evidence`}>
       <span style={{ width: `${validation.passed / Math.max(1, stress.total) * 100}%` }} /><span className="coverage-fail" style={{ width: `${validation.scenarioBreaches / Math.max(1, stress.total) * 100}%` }} /><span className="coverage-missing" style={{ width: `${validation.missingEvidence / Math.max(1, stress.total) * 100}%` }} />
     </div>
-    {ordered.length > 0 && <><h4>Main findings</h4><ul>{ordered.slice(0, 4).map(item => <li key={`${item.missing}:${item.reason}`}><strong>{item.missing ? "Evidence gap" : "Scenario breach"} · {item.count} checks:</strong> {item.reason}</li>)}</ul>{ordered.length > 4 && <details><summary>{ordered.length - 4} additional grouped findings</summary><ul>{ordered.slice(4).map(item => <li key={`${item.missing}:${item.reason}`}>{item.missing ? "Evidence gap" : "Scenario breach"} · {item.count} checks: {item.reason}</li>)}</ul></details>}</>}
-    <p>All {stress.total} fixed checks remain in the backend record. The summary groups repeated findings instead of listing every question.</p>
+    {ordered.length > 0 && <><h4>Grouped findings</h4><ul>{ordered.map(item => <li key={`${item.missing}:${item.reason}`}><strong>{item.missing ? "Evidence gap" : "Scenario breach"} · {item.count} checks:</strong> {item.reason}</li>)}</ul></>}
+    <h4>All recorded checks ({stress.results.length}/{stress.total})</h4>
+    <ol className="stress-results">{stress.results.map(item => <li key={item.id}><h5>{item.id} · {item.question}</h5><p>{item.validationStatus ?? item.status}{item.category ? ` · ${item.category}` : ""}{item.failureKind ? ` · ${item.failureKind}` : ""}</p><p>{item.reason}</p>{item.metrics && <dl>{Object.entries(item.metrics).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>}</li>)}</ol>
+    {stress.results.length === 0 && <p>No individual stress results are recorded yet.</p>}
   </section>;
 }

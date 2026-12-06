@@ -1314,3 +1314,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: exact gated source unavailable; timeline follows.
 - Contract change: none.
 - Next task: graph-left, fully expanded timeline-right with all public analysis and evidence.
+
+### 2026-12-06 — Person 1 — UI-01 expanded graph and analysis timeline
+- Status: IN_REVIEW.
+- Delivered / files: AgentFlow, StoredTradeView, AnalysisResults, StressSummary, economic/identity/review presentation, global styles and regressions. Left graph retains actual nodes/edges; right numbered/check-mark timeline renders all 13 grouped stages plus supporting records at once. Graph clicks scroll to sections; narrow screens stack columns and short viewports avoid an inaccessible sticky graph. Full agent reasoning/evidence/policy reasons, all recorded simulation questions/metrics, signatures, source references and version records are visible without disclosures/tabs. Independent evaluation/private forecast boundary preserved. Receipt output no longer substitutes the quote when actual amount is unavailable.
+- Tests run and results: PASS lint, strict typecheck, 23 focused run-view/analysis/request-stage/review tests, whitespace. Added regression for fourth sentence, sixth evidence and sixth policy reason; all 100 returned stress checks are rendered in the test. Full suite/build/browser checks follow.
+- Evidence / PR / sanitized references: shadcnui-blocks/timeline-05 registry HTTP 403; public demo inspected, original local timeline equivalent. No data-provider, policy, execution authorization, API or public schema mutation.
+- Blocker / owner / next action: exact gated packages unavailable; human visual acceptance pending. Timeline only renders data already returned by owner-scoped APIs; unrevealed forecast payload/salt not added.
+- Contract change: none.
+- Next task: full regression, production build and responsive browser checks where available.

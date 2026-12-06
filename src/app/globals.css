@@ -536,3 +536,32 @@ input:focus-visible, select:focus-visible, [role="combobox"]:focus-visible { bac
 .progress-bar-indeterminate .progress-bar-fill { width: 35%; transform: none; animation: progress-indeterminate 1.3s ease-in-out infinite; }
 @keyframes progress-indeterminate { from { transform: translateX(-110%); } to { transform: translateX(300%); } }
 @media (prefers-reduced-motion: reduce) { .progress-bar-fill { transition: none; } .progress-bar-indeterminate .progress-bar-fill { animation: none; transform: translateX(90%); } }
+
+/* Every analysis stage is visible; graph nodes navigate rather than hide findings. */
+.agent-flow { grid-template-columns: minmax(280px, .85fr) minmax(0, 1.4fr); gap: 40px; align-items: start; margin-top: 28px; }
+.agent-graph { position: sticky; top: 116px; }
+.analysis-timeline { list-style: none; margin: 0; padding: 0 0 0 36px; min-width: 0; }
+.timeline-item { position: relative; padding: 0 0 36px 24px; border-left: 1px solid var(--line); scroll-margin-top: 200px; overflow-wrap: anywhere; }
+.timeline-item:last-child { border-left-color: transparent; padding-bottom: 0; }
+.timeline-marker { position: absolute; left: -17px; top: 0; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #f0edef; color: var(--muted); border: 5px solid var(--background); font-size: 12px; font-weight: 650; }
+.timeline-done > .timeline-marker, .timeline-running > .timeline-marker { background: var(--pink); color: var(--ink); }
+.timeline-item .detail-head h3 { font-size: 20px; }
+.timeline-stage-updates { list-style: none; margin: 16px 0; padding: 0; color: var(--muted); font-size: 12px; }
+.timeline-stage-updates li { margin-bottom: 12px; }
+.timeline-stage-updates strong { font-size: 11px; font-weight: 600; }
+.timeline-stage-updates p { margin: 5px 0; line-height: 1.6; }
+.timeline-stage-updates time { font-size: 11px; }
+.full-reasoning { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.8; font-size: 14px; }
+.expanded-record { margin-top: 24px; min-width: 0; }
+.expanded-record > h4 { font-size: 14px; margin-bottom: 12px; }
+.expanded-record pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+.expanded-report { padding-block: 18px; border-bottom: 1px solid var(--line); }
+.stress-results { padding-left: 20px; }
+.stress-results > li { padding: 12px 0; border-top: 1px solid var(--line); }
+.stress-results h5 { margin: 0; font-size: 13px; }
+.stress-results p, .stress-results dl { margin: 6px 0; font-size: 12px; }
+.timeline-records .demo-detail { padding: 20px; }
+.timeline-records .analysis-visuals, .timeline-records .analysis-stats, .timeline-records .economic-comparison { grid-template-columns: 1fr; }
+.node-selected { outline: none; box-shadow: 0 3px 12px #17171714; }
+@media (max-width: 900px) { .agent-flow { grid-template-columns: 1fr; gap: 32px; } .agent-graph { position: relative; top: auto; } .analysis-timeline { padding-left: 20px; } .timeline-item { scroll-margin-top: 240px; } }
+@media (max-height: 900px) { .agent-graph { position: relative; top: auto; } }

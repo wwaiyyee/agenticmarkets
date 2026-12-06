@@ -1065,3 +1065,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: workflow admission/runtime infrastructure still requires live verification; forecast scheduling and HCS gates unchanged.
 - Contract change: no shared services; P1 worker/admission behavior only.
 - Next task: final build/regression and accurate architecture/handoff evidence.
+
+### 2026-12-06 — Person 1 — UI-01 legacy review/swap draft safety
+- Status: IN_REVIEW.
+- Delivered / files: adopted legacy reject/swap route drafts. Reject validates origin, rate and bounded JSON. Legacy token-only swap endpoint explicitly refuses execution because it has no immutable exact-trade amount/quote/intent; acknowledgment cannot create those proofs or cause a quote/chain side effect.
+- Tests run and results: PASS 3 route regressions; strict typecheck running/commit-hook required. No live calls.
+- Evidence / PR / sanitized references: tests prove local decline and 409 execution-ineligible response without HCS call.
+- Blocker / owner / next action: actual Web3 integration stays on the existing typed exact-trade continuation path and requires owner-reviewed live evidence.
+- Contract change: none to shared services.
+- Next task: final build/regression and handoff.

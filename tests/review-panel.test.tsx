@@ -4,6 +4,8 @@ import type { z } from "zod";
 import { ReviewPanel, continuationInProgress } from "@/components/ReviewPanel";
 import type { TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
 
+vi.mock("wagmi", () => ({ useAccount: () => ({}), useSwitchChain: () => ({}), useSendTransaction: () => ({}) }));
+
 type State = z.infer<typeof TradeAnalysisStatusSchema>;
 const id = "a".repeat(64), digest = "b".repeat(64);
 // Test-only projection: the panel reads status, digest, review and continuation; the result body is opaque here.

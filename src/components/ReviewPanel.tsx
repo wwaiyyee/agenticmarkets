@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { z } from "zod";
 import type { TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
+import { SignPreparedSwap } from "./SignPreparedSwap";
 
 type State = z.infer<typeof TradeAnalysisStatusSchema>;
 type Decision = "APPROVE" | "DECLINE";
@@ -54,6 +55,7 @@ export function ReviewPanel({ state, onChanged }: { state: State; onChanged?: ()
       <h2>Your review</h2>
       <p>{review.decision === "APPROVE" ? "Approved" : "Declined"} at {review.reviewedAt}. HCS audit consent: {review.authorizeAudit ? "yes" : "no"}. Execution consent: {review.authorizeExecution ? "yes" : "no"}.</p>
       <ContinuationStatus state={state} />
+      <SignPreparedSwap state={state} onChanged={onChanged} />
     </section>;
   }
 

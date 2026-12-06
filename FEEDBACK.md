@@ -1101,3 +1101,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: baseline check still FAILS on the pre-existing frozen ownership rows; frozen files unchanged.
 - Contract change: none.
 - Next task: production build and handoff evidence.
+
+### 2026-12-06 — Person 1 — UI-01 observed retry status
+- Status: IN_REVIEW.
+- Delivered / files: graph start/retry statuses derive from persisted events; completed research retries no longer remain labeled pending. Added accessible stage groups.
+- Tests run and results: PASS 2 topology/status rendering tests after adding per-test DOM cleanup; strict typecheck rechecked. Full suite previously PASS 672 tests (7 live skipped); production build PASS including 22 Workflow steps/3 workflows before this view-only correction. Final verification follows.
+- Evidence / PR / sanitized references: observed retry completion regression. No live call or graph behavior change.
+- Blocker / owner / next action: original external proof and baseline gates unchanged.
+- Contract change: none.
+- Next task: final build/evidence and push wy.

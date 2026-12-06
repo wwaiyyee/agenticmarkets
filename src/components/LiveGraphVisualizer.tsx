@@ -75,6 +75,14 @@ function getNodeStatus(
 ): NodeStatus {
   const { completedStages, reports, events } = props;
   if (["simulation", "decision"].includes(nodeId) && events.some(event => event.type === "HUMAN_REVIEW_REQUIRED") && !completedStages.includes(nodeId)) return "skipped";
+  if (nodeId === "__start__" && events.some(event => event.type === "AGENT_STARTED")) return "completed";
+  if (nodeId === "targeted_reinvestigation") {
+    const retryIndex = events.findLastIndex(event => event.type === "REINVESTIGATION_STARTED");
+    if (retryIndex >= 0) {
+      if (props.investigationState === "ERROR") return "failed";
+      return props.investigationState === "COMPLETED" || events.slice(retryIndex + 1).some(event => event.nodeId === "redteam" && event.type === "AGENT_STARTED") ? "completed" : "reinvestigating";
+    }
+  }
   if (nodeId === "__end__" && props.investigationState === "COMPLETED") return "completed";
   const aliases: Record<string, string> = { discover_ens: props.progress?.discovery ? "discovery" : "discover_ens", snapshot: props.progress?.sources ? "sources" : "snapshot", merge_commit: "merge", sign_reports: "sign", commit_prediction: "commitment", evaluate_policy: "policy", return_report: "complete" };
   const progress = props.progress?.[aliases[nodeId] ?? nodeId];
@@ -139,6 +147,7 @@ export function LiveGraphVisualizer(props: LiveGraphVisualizerProps) {
           return (
             <div
               key={node.id}
+              role="group" aria-label={node.label}
               className={`rounded-lg border px-3 py-2 text-xs transition-colors ${statusBadgeClass(status)}`}
             >
               <div className="flex items-center justify-between gap-2">

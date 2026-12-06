@@ -1,5 +1,7 @@
 import "server-only";
 import type { Collection } from "mongodb";
+import { COLLECTIONS, getCollection } from "@/lib/mongodb";
+import { createMongoSwapReservationStore, type ExecutionReservationRecord } from "./saucerswap/reservation-store";
 import { ServiceUnavailableError } from "@/lib/errors";
 import { canonicalizeJson, sha256Hex } from "@/shared/canonical";
 import { EvaluationResultSchema, PolicyDecisionSchema } from "@/shared/schemas";
@@ -110,5 +112,9 @@ export function createHederaWeb3Service(params: {
     throw new Error("Trading account must be separate from the HCS audit payer");
   }
   const quoteHedera = tradingAccountId ? (request: TradeRequest) => quoteSaucerSwap(request, { actor: tradingAccountId }) : undefined;
-  return createWeb3Service({ publisher, commitments, quoteHedera, loadSwapReservation: params.loadSwapReservation });
+  const loadSwapReservation: ReservationLookup = params.loadSwapReservation ?? (async intentId => {
+    const executions = await getCollection<ExecutionReservationRecord>(COLLECTIONS.executions);
+    return createMongoSwapReservationStore(executions).load(intentId);
+  });
+  return createWeb3Service({ publisher, commitments, quoteHedera, loadSwapReservation });
 }

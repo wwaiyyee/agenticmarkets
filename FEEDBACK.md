@@ -375,3 +375,11 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Evidence: native builder calldata and mirror fixtures exercised confirmation, revert, net transfers below minimum, unrelated transaction and incomplete evidence.
 - Blocker / next action: connect durable reservation lookup and verify against an approved project swap. A separate funded trading signer remains required.
 - Contract change: none to shared interfaces.
+
+### 2026-12-06 — FY / Web3 — WEB-05 durable execution lookup
+- Status: IN_REVIEW.
+- Delivered / files: MongoDB reservation adapter, shared internal reservation validation, default lookup in the Hedera service, recovery tests and handover.
+- Tests: PASS 288, one opt-in skip. PASS strict typecheck and lint. Live MongoDB recovery NOT RUN.
+- Evidence: adapter tests exercise single winner, matching replay across instances, collisions, lost acknowledgement and corrupt identifiers.
+- Contract change: none to shared service contracts or indexes.
+- Next task: test against configured MongoDB and prepare read-only simulation and fee estimation for a separate funded trader.

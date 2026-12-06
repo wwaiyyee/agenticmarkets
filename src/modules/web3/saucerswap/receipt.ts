@@ -27,9 +27,10 @@ const reservation = z.object({
 
 export type SwapReservation = z.input<typeof reservation>;
 
-export async function reconcileSaucerSwap(input: SwapReservation, fetchFn = fetch) {
-  const { executionId, transactionId, tradingAddress, intent, quote } = reservation.parse(input);
-  const [payer, start] = transactionId.split("@");
+export function parseSwapReservation(input: unknown) {
+  const parsed = reservation.parse(input);
+  const { transactionId, tradingAddress, intent, quote } = parsed;
+  const [payer] = transactionId.split("@");
   if (tradingAddress === zeroAddress || intent.network !== "hedera-testnet" || intent.chainId !== 296 ||
       intent.executionMode !== "AGENT_AUTONOMOUS" || intent.actor !== payer || intent.recipient !== payer ||
       intent.allowlistedRouter !== SAUCERSWAP_TESTNET.routerV1 || intent.tokenIn !== "HBAR" ||
@@ -38,6 +39,12 @@ export async function reconcileSaucerSwap(input: SwapReservation, fetchFn = fetc
       quote.quoteId !== intent.quoteId || quote.routeDigest !== intent.quoteDigest || quote.actor !== payer ||
       quote.tokenIn !== intent.tokenIn || quote.tokenOut !== intent.tokenOut || quote.amountIn !== intent.amountIn ||
       BigInt(intent.minOut) < BigInt(quote.minOut) || BigInt(intent.minOut) > BigInt(quote.expectedOut)) throw new Error("Invalid stored swap expectations");
+  return parsed;
+}
+
+export async function reconcileSaucerSwap(input: SwapReservation, fetchFn = fetch) {
+  const { executionId, transactionId, tradingAddress, intent, quote } = parseSwapReservation(input);
+  const [payer, start] = transactionId.split("@");
   const id = payer + "-" + start.replace(".", "-");
   const base = { provenance: "LIVE" as const, executionId, intentId: intent.intentId, network: intent.network, transactionRef: transactionId,
     sender: payer, recipient: payer };

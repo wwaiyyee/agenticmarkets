@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { MongoServerError, type Collection } from "mongodb";
+import { createMongoSwapReservationStore, type ExecutionReservationRecord } from "@/modules/web3/saucerswap/reservation-store";
+import { describe, expect, it, vi } from "vitest";
 import { decodeAbiParameters, getAddress, parseAbiParameters, pad, toEventSelector, slice, toHex } from "viem";
 import { reconcileSaucerSwap } from "@/modules/web3/saucerswap/receipt";
 import { entityToEvmAddress } from "@/modules/web3/saucerswap/config";
@@ -136,5 +138,45 @@ describe("native SaucerSwap receipt reconciliation", () => {
     expect((await evidence({}, { transaction_id: "other" })).status).toBe("UNKNOWN");
     expect((await evidence({}, {}, 206)).status).toBe("UNKNOWN");
     expect((await evidence({}, {}, 404)).status).toBe("UNKNOWN");
+  });
+});
+
+describe("execution reservation recovery", () => {
+  const original = { executionId: "execution-1", tradingAddress: "0x1234567890123456789012345678901234567890",
+    transactionId: TRADER + "@1796525999.000000001", quote, intent };
+  function harness() {
+    const rows: ExecutionReservationRecord[] = [];
+    const col = {
+      insertOne: vi.fn(async (record: ExecutionReservationRecord) => {
+        if (rows.some(r => r.intentId === record.intentId || r.executionId === record.executionId ||
+          r.transactionRef === record.transactionRef)) throw new MongoServerError({ code: 11000, message: "duplicate" });
+        rows.push(structuredClone(record));
+        return { acknowledged: true };
+      }),
+      findOne: vi.fn(async ({ intentId }: { intentId: string }) => rows.find(row => row.intentId === intentId) ?? null),
+    };
+    const reopen = () => createMongoSwapReservationStore(col as unknown as Collection<ExecutionReservationRecord>);
+    return { col, reopen, rows };
+  }
+  it("recovers an immutable snapshot across store instances and gives only one caller the claim", async () => {
+    const { col, reopen } = harness();
+    expect((await Promise.all([reopen().reserve(original), reopen().reserve(original)])).sort()).toEqual(["ALREADY_RESERVED", "RESERVED"]);
+    expect(await reopen().load(intent.intentId)).toEqual(original);
+    expect(col.insertOne).toHaveBeenCalledWith(expect.objectContaining({ transactionRef: original.transactionId }), { writeConcern: { w: "majority", j: true } });
+  });
+  it("rejects changed terms, reused transaction IDs and damaged identifiers", async () => {
+    const { reopen, rows } = harness();
+    await reopen().reserve(original);
+    await expect(reopen().reserve({ ...original, tradingAddress: "0x" + "a".repeat(40) })).rejects.toThrow("Conflicting");
+    await expect(reopen().reserve({ ...original, executionId: "exec-2", intent: { ...intent, intentId: "intent-2" } })).rejects.toThrow("Conflicting");
+    rows[0].transactionRef = "damaged";
+    await expect(reopen().load(intent.intentId)).rejects.toThrow("disagree");
+  });
+  it("propagates an uncertain write and recovers the persisted attempt for reconciliation", async () => {
+    const { col, rows, reopen } = harness();
+    col.insertOne.mockImplementationOnce(async record => { rows.push(record); throw new Error("response lost"); });
+    await expect(reopen().reserve(original)).rejects.toThrow("response lost");
+    expect(await reopen().reserve(original)).toBe("ALREADY_RESERVED");
+    expect(await reopen().load("absent")).toBeNull();
   });
 });

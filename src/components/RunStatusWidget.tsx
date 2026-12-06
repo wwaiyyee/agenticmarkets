@@ -2,7 +2,7 @@
 import type { z } from "zod";
 import type { TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
 import Link from "next/link";
-import { deriveRunView, needsFreshRun, quoteDeadline } from "@/lib/run-view";
+import { deriveEconomics, deriveRunView, needsFreshRun, quoteDeadline } from "@/lib/run-view";
 import { useNow } from "./useNow";
 import { ReviewPanel } from "./ReviewPanel";
 
@@ -12,7 +12,7 @@ type State = z.infer<typeof TradeAnalysisStatusSchema>;
 export function RunStatusWidget({ state, onChanged, onRerun }: { state: State; onChanged?: () => void; onRerun?: () => void }) {
   // Tick only while the owner can still act on a live quote.
   const now = useNow(state.status === "COMPLETED" && !state.review && quoteDeadline(state) !== undefined);
-  const view = deriveRunView(state, now), rerun = needsFreshRun(state, now);
+  const view = deriveRunView(state, now), rerun = needsFreshRun(state, now), economics = deriveEconomics(state);
   return <section className={`run-widget run-${view.headline.tone}`} aria-label="Live status">
     <div className="run-headline" role="status" aria-live="polite">
       <span className={`run-pulse pulse-${view.headline.tone}`} aria-hidden="true" />
@@ -33,6 +33,11 @@ export function RunStatusWidget({ state, onChanged, onRerun }: { state: State; o
         : <a key={link.label} href={link.href} target="_blank" rel="noopener noreferrer">{link.label} {link.value} ↗</a>)}</p>}
     </article>)}</div>}
     {view.facts.length > 0 && <dl className="run-facts">{view.facts.map(fact => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.href ? <a href={fact.href} target="_blank" rel="noreferrer">{fact.value} ↗</a> : fact.value}</dd></div>)}</dl>}
+    {economics && <details className="run-economics">
+      <summary>AURA&apos;s economics for this run · margin <strong>{economics.margin}</strong></summary>
+      <dl>{economics.rows.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>
+      <p>{economics.note}</p>
+    </details>}
     <ReviewPanel state={state} onChanged={onChanged} compact now={now} />
     {rerun && <div className="review-actions">{onRerun
       ? <button type="button" className="button button-primary" onClick={onRerun}>Run again with a fresh quote</button>

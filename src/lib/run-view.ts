@@ -4,7 +4,7 @@ import { deriveRequestStages, type RequestStage, type RequestStageStatus } from 
 import type { FlowStage } from "./investigation-progress";
 import type { TradeAnalysisStatusSchema } from "./trade-analysis-schema";
 import type { AnalysisResultSchema } from "./analysis-result-schema";
-import { PRICING_NOTE, analysisPriceLabel } from "./service-fee";
+import { ANALYSIS_PRICE_USD, PRICING_NOTE, SERVICE_FEE_COLLECTED, analysisPriceLabel } from "./service-fee";
 
 /**
  * Display model for the simplified investigation page. Everything here is derived from the
@@ -197,6 +197,28 @@ function deriveAnswers(state: State, stages: Record<FlowStage, RequestStage>, ov
     { question: "Can I trust it?", answer: `${signed} of 6 reports signed`, tone: signed === 6 ? "done" : signed ? "waiting" : "failed",
       detail: "Each report is signed by an ENS-named agent; the forecast is committed on Hedera before the outcome and scored afterwards.", links },
   ];
+}
+
+const usd = (value: number) => `$${value < 0.01 && value > 0 ? value.toFixed(4) : value.toFixed(2)}`;
+export type Economics = { rows: Fact[]; margin: string; note: string };
+/**
+ * AURA's own economics for one run: the listed price against what the run measurably cost.
+ * AI cost is the measured token usage at the model's list price; network costs are the fees Hedera
+ * actually charged, kept in HBAR (no exchange rate is assumed). Undefined until the run completes.
+ */
+export function deriveEconomics(state: State): Economics | undefined {
+  const analysis = state.result?.analysis;
+  if (state.status !== "COMPLETED" || !analysis) return undefined;
+  const usage = analysis.usageMetrics, costs = state.runCosts, receipt = state.continuation?.receipt;
+  const swapFee = receipt && receipt.network === "hedera-testnet" && receipt.feeUnit === "tinybar" && receipt.feeAmount && /^\d+$/.test(receipt.feeAmount) ? BigInt(receipt.feeAmount) : 0n;
+  const hcsFee = costs ? BigInt(costs.hcsFeeTinybars) : 0n, hbar = hcsFee + swapFee;
+  const rows: Fact[] = [{ label: "Price", value: `${analysisPriceLabel}${SERVICE_FEE_COLLECTED ? "" : " (not collected on testnet)"}` }];
+  rows.push({ label: "AI cost", value: usage ? `${usd(usage.estimatedCostUsd)} · ${usage.llmCalls} calls, ${usage.totalTokens.toLocaleString("en-US")} tokens` : "not measured for this run" });
+  rows.push({ label: "Hedera records", value: costs ? `${formatAmount(costs.hcsFeeTinybars, "HBAR", 4) ?? "0 HBAR"} · ${costs.hcsMessages} message${costs.hcsMessages === 1 ? "" : "s"}` : "not available" });
+  if (swapFee > 0n) rows.push({ label: "Swap network fee", value: `${formatAmount(swapFee.toString(), "HBAR", 4)} · paid by the AURA agent account` });
+  const gross = Number(ANALYSIS_PRICE_USD) - (usage?.estimatedCostUsd ?? 0);
+  const margin = `${usd(gross)}${hbar > 0n ? ` − ${formatAmount(hbar.toString(), "HBAR", 4)}` : ""}`;
+  return { rows, margin, note: SERVICE_FEE_COLLECTED ? "Measured from this run." : "Measured from this run; the price is shown but not collected on testnet." };
 }
 
 /** Reports for the agent graph: the saved result when complete, live telemetry while running. */

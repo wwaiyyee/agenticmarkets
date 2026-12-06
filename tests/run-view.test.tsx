@@ -5,7 +5,7 @@ import { AgentFlow } from "@/components/AgentFlow";
 import { ReviewPanel } from "@/components/ReviewPanel";
 import { RunStatusWidget } from "@/components/RunStatusWidget";
 vi.mock("@/components/SignPreparedSwap", () => ({ SignPreparedSwap: () => null }));
-import { deriveRunView, formatAmount, hashscanTx, humanize, keyPoints, needsFreshRun, summarize } from "@/lib/run-view";
+import { deriveEconomics, deriveRunView, formatAmount, hashscanTx, humanize, keyPoints, needsFreshRun, summarize } from "@/lib/run-view";
 import type { TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
 
 type State = z.infer<typeof TradeAnalysisStatusSchema>;
@@ -171,4 +171,22 @@ it("explains skipped HCS and swap after a review-only approval and offers a fres
 it("states beside Approve that AURA adds no fee to the swap", () => {
   render(<RunStatusWidget state={withDeadline(new Date(Date.now() + 95_000).toISOString())} />);
   expect(screen.getByText(/AURA adds no fee to the swap/)).toBeTruthy();
+});
+
+it("shows AURA's own economics from measured AI usage and the Hedera fees actually charged", () => {
+  const state = completed({
+    runCosts: { hcsMessages: 2, hcsFeeTinybars: "1321930" },
+    continuation: { status: "CONFIRMED", updatedAt: at, reasons: [], receipt: { status: "CONFIRMED", network: "hedera-testnet", transactionRef: "0.0.11755482@1796563524.988800074", feeAmount: "24747188", feeUnit: "tinybar", verified: true } },
+  } as unknown as Partial<State>);
+  (state.result!.analysis as Record<string, unknown>).usageMetrics = { model: "gpt-4o-mini", llmCalls: 3, promptTokens: 2400, completionTokens: 600, totalTokens: 3000, estimatedCostUsd: 0.00072 };
+  const economics = deriveEconomics(state)!;
+  expect(economics.rows.map(row => [row.label, row.value])).toEqual([
+    ["Price", "$1.00 (not collected on testnet)"],
+    ["AI cost", "$0.0007 · 3 calls, 3,000 tokens"],
+    ["Hedera records", "0.0132 HBAR · 2 messages"],
+    ["Swap network fee", "0.2474 HBAR · paid by the AURA agent account"],
+  ]);
+  expect(economics.margin).toBe("$1.00 − 0.2606 HBAR");
+  expect(deriveEconomics(completed())!.rows[1].value).toBe("not measured for this run");
+  expect(deriveEconomics({ investigationId: id, status: "RUNNING" } as State)).toBeUndefined();
 });

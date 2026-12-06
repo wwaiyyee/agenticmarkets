@@ -274,7 +274,7 @@ Copy the following template for each update. Keep entries grouped by task; coord
   - ✅ Stub services: ENS discovered 6 mock agents, Web3 returned mock quote
   - Full test suite: `npx tsx src/modules/ai/test-foundation.ts` executed; partial success demonstrates working infrastructure
 - Blocker / owner / next action:
-  - **Action needed from YOU**: Add Etherscan API key to `.env` file: `ETHERSCAN_API_KEY=B3CP7I7WEU61MJ84Z7A4YDPJS5QHCMU4RG`
+  - **Action needed from YOU**: Add Etherscan API key to `.env` file: `ETHERSCAN_API_KEY=[REDACTED: rotate explorer API key]`
   - Network issue with The Graph may be environmental (firewall/DNS); we have Binance as working alternative for MVP
   - OpenAI API key still needed for LangGraph agents (next checkpoint)
 - Contract change: none. No shared schemas modified; pure data infrastructure.
@@ -439,3 +439,9 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Phase 5 is partial: live source/graph/signature smoke and test suite pass, readable analysis UI exists; the full trade/forecast/history/deployment release demo does not. Frozen baseline check remains FAIL and no mandatory unverified lane is counted as DONE. No defensible completion percentage can be inferred from task/file counts.
 - The first pasted text contains a literal provider credential. It has not been copied into the audit or Git; redact credentials from shared plans and replace/rotate any credential circulated beyond its intended secret store.
 - Contract change: none. Only this review and sanitized evidence are recorded. Next task: address priorities 1–3 as small tested P1 changes, then coordinate the shared trade/quote/cost integration before expanding forecast/HCS/evaluation. Separate model selection/evaluation from execution authorization. Full-MVP release stays NO-GO until the baseline's actual live gates pass.
+
+### 2026-12-06 — Person 1 — AI-07 tracked credential redaction
+- Status: IN_REVIEW. Final configured-secret scan found the current explorer API credential in a pre-existing FEEDBACK.md entry (also present before the audit commit), not in the new evidence JSON. Redacted that occurrence without displaying it; local .env values are unchanged.
+- Tests run and results: targeted tracked-file secret scan and audit JSON consistency checks performed; source data/signature evidence unchanged. No runtime/dependency changes. The earlier broad scan correctly failed on this existing disclosure and must not be described as a clean scan.
+- Blocker / owner / next action: replace/rotate the disclosed explorer credential through the provider account; redaction does not remove historical Git copies. No history rewrite, provider permission mutation or key rotation performed by this session. Other configured credentials and ENS signer values must remain absent from tracked files.
+- Contract change: none. Next: complete owner review of agent readiness findings and address the prioritized analytical defects before trade/evaluation integration.

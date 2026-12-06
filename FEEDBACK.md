@@ -1242,3 +1242,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: human visual acceptance pending.
 - Contract change: none.
 - Next task: user review of wallet control, then next requested component.
+
+### 2026-12-06 — Person 1 — UI-01 resizable navbar and letter-swap links
+- Status: IN_REVIEW.
+- Delivered / files: AppShell, NavbarLink, global navbar styles, user-supplied public/Logo.svg (included as requested, SVG contents unchanged), shell/animation tests. Removed fixed Hedera badge and link icons; exact labels Investigation / Agents / History; Inter AURA wordmark. White rounded sticky navigation contracts beyond 100px scroll, wraps on smaller screens; original routes/wallet preserved. Bounded 300ms hover/focus letter swap, stable accessible label/layout, cleanup on leave/blur/unmount, reduced-motion support. Motion Design timing/feedback guidance applied.
+- Tests run and results: PASS lint, strict typecheck, 10 focused wallet/shell/navbar tests and diff whitespace. Initial reduced-motion assertion counted a Next Link timer; corrected to assert the animation's interval is never created. Production rebuild and browser visual acceptance pending; full suite and live wallet NOT RUN.
+- Evidence / PR / sanitized references: reviewed public Aceternity resizable-navbar source at https://ui.aceternity.com/components/resizable-navbar. 21st registry URLs returned HTTP 403; requested @21st-dev CLI reports API_KEY_21ST required for cnippet-dev/m-random-letter-swap-1. Implemented original dependency-free equivalent rather than claiming the gated source was installed. No installers run over AURA, no dependency/config change or borrowed code copied.
+- Blocker / owner / next action: exact 21st letter-swap package retrieval blocked by registry authentication; current equivalent ready for user review. Frozen docs untouched.
+- Contract change: none.
+- Next task: visual navbar acceptance, then next user-selected component.

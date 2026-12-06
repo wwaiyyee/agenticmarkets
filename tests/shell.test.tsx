@@ -12,9 +12,12 @@ it("keeps one wallet control in the shared header and marks the active page", as
   expect(await within(header).findByRole("button", { name: "Connect Wallet" })).toBeTruthy();
   expect(screen.getAllByRole("button", { name: "Connect Wallet" })).toHaveLength(1);
   expect(screen.getByRole("link", { name: "History" }).getAttribute("aria-current")).toBe("page");
-  expect(screen.getByRole("link", { name: "Investigate" }).getAttribute("href")).toBe("/");
+  expect(screen.getByRole("link", { name: "Investigation" }).getAttribute("href")).toBe("/");
   expect(screen.getByRole("link", { name: "Agents" }).getAttribute("href")).toBe("/agents");
   expect(screen.getByText("Page content")).toBeTruthy();
+  expect(header.querySelector(".network-badge")).toBeNull();
+  expect(within(header).getByRole("navigation").querySelector("svg")).toBeNull();
+  expect(header.querySelector("img")?.getAttribute("src")).toBe("/Logo.svg");
 });
 
 it("renders the wallet entry in initial server HTML before wallet initialization", async () => {

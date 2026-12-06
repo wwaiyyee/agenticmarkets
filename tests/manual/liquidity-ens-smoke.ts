@@ -4,6 +4,7 @@ import { loadServerConfig } from "../../src/lib/config";
 import { createServiceRegistry } from "../../src/lib/services";
 import { runInvestigation } from "../../src/modules/ai/agents/investigation-graph";
 import { loadLiveObservations } from "../../src/modules/ai/live-observations";
+import { liquiditySignerAddress } from "./ens-signer-config";
 
 async function main() {
   loadEnvConfig(process.cwd());
@@ -12,6 +13,8 @@ async function main() {
   if (!config.ENS_PARENT_NAME || !config.SEPOLIA_RPC_URL || !config.ENS_AGENT_KEYS_JSON) {
     throw new Error("NOT RUN: configure ENS_PARENT_NAME, SEPOLIA_RPC_URL and ENS_AGENT_KEYS_JSON in server secrets.");
   }
+  // Explain the common public-address/private-key mix-up before constructing the service.
+  liquiditySignerAddress(config.ENS_AGENT_KEYS_JSON);
   const { ens } = createServiceRegistry();
   // Wrapped-HBAR market context only; this is not the proposed 1,000 HBAR swap.
   const result = await runInvestigation("WHBAR", "0.0.15058", 296, {

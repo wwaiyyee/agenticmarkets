@@ -1287,3 +1287,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: user visual acceptance pending; retain IN_REVIEW.
 - Contract change: none.
 - Next task: user review at phone/tablet/desktop sizes, then next requested component.
+
+### 2026-12-06 — Person 1 — UI-01 centered navbar and borderless focus
+- Status: IN_REVIEW.
+- Delivered / files: globals.css; equal desktop side tracks center nav links independently of connected wallet width. Smaller screens retain their centered navigation row. Removed clicked focus outlines and hover border recoloring; keyboard focus uses underlining/background instead of rings, per user request.
+- Tests run and results: PASS lint, typecheck, 4 focused shell/navbar tests and whitespace check. Browser review pending.
+- Evidence / PR / sanitized references: visual/layout CSS only; no wallet/route changes.
+- Blocker / owner / next action: all three requested 21st.dev registry sources return HTTP 403; public demos say source requires an account. Local equivalents will be used, not claimed installed.
+- Contract change: none.
+- Next task: shared staggered selection control, pink progress bars, expanded graph/timeline.

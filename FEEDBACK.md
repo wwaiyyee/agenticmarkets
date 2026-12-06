@@ -523,3 +523,36 @@ Copy the following template for each update. Keep entries grouped by task; coord
   - INT-01: real audited decision for a WEB-03 acceptance swap signed in MetaMask.
 - Contract change: none.
 - Next task: Sepolia `verifyTransaction` and `prepareUserSwap` service wiring once notes 5–7 are agreed. Do not re-run the smoke swap without new explicit approval; the existing journal blocks it by design.
+
+### 2026-12-06 — Person 2 (FY, Web3/Hedera owner on `fy`) — WEB-04 / WEB-05 autonomous lane, WEB-03 service wiring
+- Status: IN_REVIEW. Code complete for all eight `Web3Service` methods. WEB-05 and WEB-03 acceptance still need a real audited decision (INT-01); see the blockers below.
+- Delivered / files (commits `7897b07`, `3ddbbdb`, `31ad8dc`, `05864d6`, `021c662`, `331a7a0`, `f970280`, `9113181`, `acabc45`, `7088ce3`, `71bb310`):
+  - `src/modules/web3/agent-limits.ts`: `AURA_AGENT_*` limits with hard testnet ceilings. Invalid values close only the autonomous lane.
+  - `saucerswap/build.ts`: gas limit, max fee, one attempt, fixed transaction ID. `saucerswap/receipt.ts`: accepts the long-zero payer sender.
+  - `saucerswap/budget-store.ts`: atomic, fee-inclusive daily budget per UTC day, never released. `saucerswap/execute.ts`: guard → budget → reservation → sign once → reconcile; a retry only reconciles.
+  - `decision-audit.ts`: guard evidence only from a VERIFIED HCS decision record.
+  - `uniswap/prepared-store.ts` and `uniswap/lane.ts`: prepare once per intent, re-run the guard on repeat, verify against the stored calldata.
+  - `service.ts`: `prepareUserSwap(intent, { sessionAddress })`, `executeAgentSwap`, Sepolia and Hedera `verifyTransaction`, lazy collections, and `createConfiguredWeb3Service(config, env)` for the registry.
+  - Tests: `tests/unit/web3-lookups.test.ts`, `uniswap-lane.test.ts`, `web3-service.test.ts` (extended); `tests/live/mongodb-budget.live.test.ts`, `saucerswap-swap.live.test.ts`.
+  - Docs: `docs/web3-handover.md` (function reference for WY), `docs/web3-architecture.md` (statuses and diagrams; all 5 Mermaid diagrams parse).
+- Tests run and results:
+  - `vitest run` (full): PASS, 39 files / 495 tests passed; 7 skipped (opt-in live tests).
+  - `tsc --noEmit`: PASS.
+  - `eslint src tests --max-warnings=0` (the project lint scope): PASS.
+  - A bare `eslint .` reports problems only in generated `.next-dev/` and the skill folders, outside the lint scope.
+  - Live MongoDB budget race (`AURA_MONGO_BUDGET_TEST=1`): PASS, run twice. 12 concurrent 5-HBAR claims from two clients against 20 HBAR: 4 reserved, 8 refused, one document, temporary collection dropped.
+  - Live autonomous operator smoke swap (`AURA_LIVE_AGENT_SWAP=1`): PASS, one run, authorized by FY.
+  - `npm run build` / `npm run dev`: NOT RUN, because they rewrite the frozen `AGENTS.md`.
+- Evidence / sanitized references:
+  - Operator smoke swap tx `0.0.11755482@1796531318.172794718`, consensus `1796531323.143863136`, SUCCESS, EVM hash `0x54eef4c246345621f63f260c94b4963f0f34d40dfd348952873a1199b7449798`.
+  - 1 HBAR in, 55,175,906 raw SAUCE out (minOut 54,624,146). Gas 143,879 of 400,000. Fee 0.2446 HBAR (cap 5 HBAR).
+  - `reconcileSaucerSwap` returned CONFIRMED, and an independent mirror balance read matched.
+  - The swap **bypassed the guard** (no decision or HCS event exists). It is an operator smoke test, not WEB-05 acceptance.
+  - The journal `.env.saucerswap-smoke/attempt.json` blocks a repeat.
+  - Local testing limits are in the ignored `.env.local`: 10 HBAR per swap, 100 HBAR per day, 300 bps, 400k gas, 5 HBAR max fee.
+- Blocker / owner / next action:
+  - WY: wire `createConfiguredWeb3Service` into `src/lib/services.ts` (one line, see the handover). Decide on the session parameter, the `executions` record kinds, intent storage, and the readiness flag's unused `SAUCERSWAP_API_KEY` requirement.
+  - P1 (INT-01): first real `DECISION_FINALIZED` event.
+  - FY: with explicit approval, one guarded `executeAgentSwap` (WEB-05) and one MetaMask-signed Uniswap swap (WEB-03).
+- Contract change: none applied to shared files. Proposed (needs WY and affected owners): optional `prepareUserSwap(intent, { sessionAddress })` on `AuraWeb3Service`, which is assignable to `Web3Service`.
+- Next task: API route handlers for quote, prepare, execute and verify once WY approves the contracts.

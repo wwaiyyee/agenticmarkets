@@ -45,8 +45,8 @@ export interface InvestigationDependencies {
   onDecision?: (policy: PolicyDecision) => Promise<void>;
   onReports?: (reports: Partial<InvestigationState>) => Promise<void>;
   reportIdentity?: ReportIdentityDependencies;
-  /** Forecast signing/commitment joins all three specialists before adversarial review. */
-  afterSpecialists?: (state: InvestigationState) => Promise<void>;
+  /** Forecast signing/commitment joins all three specialists before adversarial review. It may report its own progress outcome. */
+  afterSpecialists?: (state: InvestigationState) => Promise<void | { status: "SUCCEEDED" | "WAITING"; detail: string }>;
   modelProvider?: AIModelProvider;
   maxReinvestigationRounds?: number;
   enableReinvestigation?: boolean;
@@ -250,11 +250,11 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
     })
     .addNode("commit_prediction", async graph => {
       await deps.onProgress?.("commitment", { status: "RUNNING", updatedAt: nowIso(), detail: "Checking the server-owned immutable forecast commitment boundary." });
-      if (deps.afterSpecialists) await deps.afterSpecialists(assembleState(graph));
-      const detail = deps.afterSpecialists
+      const outcome = deps.afterSpecialists ? await deps.afterSpecialists(assembleState(graph)) : undefined;
+      const detail = outcome?.detail ?? (deps.afterSpecialists
         ? "Forecast boundary returned. Verified HCS proof must be checked separately before execution."
-        : "Forecast signing, verified HCS commitment and independent evaluation scheduling are not wired. Analysis continues for review only.";
-      await deps.onProgress?.("commitment", { status: "WAITING", updatedAt: nowIso(), detail });
+        : "Forecast signing, verified HCS commitment and independent evaluation scheduling are not wired. Analysis continues for review only.");
+      await deps.onProgress?.("commitment", { status: outcome?.status ?? "WAITING", updatedAt: nowIso(), detail });
       const event = await emitEvent({ type: "EVIDENCE_COLLECTED", nodeId: "commit_prediction", summary: detail });
       return { events: [event] };
     })

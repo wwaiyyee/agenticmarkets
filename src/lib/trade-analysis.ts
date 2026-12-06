@@ -17,6 +17,8 @@ import { bindTradeQuote } from "@/modules/ai/trade-quote";
 import { validateObservations } from "@/modules/ai/evidence";
 import { InvestigationTelemetrySchema, type InvestigationTelemetry } from "./investigation-telemetry";
 import type { ProgressReporter } from "./investigation-progress";
+import { commitMarketForecast, investigationForecastDeps, marketSigningKey, type ForecastOutcome } from "./forecast-commitment";
+import type { InvestigationState } from "@/modules/ai/agents/types";
 
 type Deps = {
   origin?: () => string | undefined;
@@ -24,7 +26,9 @@ type Deps = {
   limit?: (address: string) => Promise<boolean>;
   store?: () => Promise<TradeAnalysisStore>;
   services?: () => Pick<ReturnType<typeof createServiceRegistry>, "web3" | "ens">;
-  config?: () => Pick<ReturnType<typeof loadServerConfig>, "HEDERA_AGENT_ACCOUNT_ID" | "ENS_PARENT_NAME">;
+  config?: () => Pick<ReturnType<typeof loadServerConfig>, "HEDERA_AGENT_ACCOUNT_ID" | "ENS_PARENT_NAME"> & Partial<Pick<ReturnType<typeof loadServerConfig>, "ENS_AGENT_KEYS_JSON">>;
+  /** Forecast sign → private persist → HCS commit → verify → schedule. Defaults to the MongoDB-backed market forecast. */
+  afterSpecialists?: (state: InvestigationState) => Promise<ForecastOutcome | void>;
   loadObservations?: typeof loadLiveObservations;
   run?: typeof runInvestigation;
   now?: () => number;
@@ -96,6 +100,10 @@ export async function analyzeStoredTrade(record: TradeAnalysisRecord, deps: Deps
     },
     liquidityIdentity: { service: services.ens, parentName: config.ENS_PARENT_NAME },
     reportIdentity: { service: services.ens, parentName: config.ENS_PARENT_NAME },
+    afterSpecialists: deps.afterSpecialists ?? (state => commitMarketForecast(state, {
+      ...investigationForecastDeps(id, owner), investigationId: id, network: input.network, now,
+      marketSigningKey: marketSigningKey(config.ENS_AGENT_KEYS_JSON), web3: services.web3,
+    })),
     loadObservations: async (query, signal) => {
       let facts = {};
       await report("sources", "RUNNING", "Reading network-bound market, security and liquidity providers.");

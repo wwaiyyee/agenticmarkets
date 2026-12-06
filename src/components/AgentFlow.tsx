@@ -174,7 +174,6 @@ export function AgentFlow({ state }: { state: State }) {
       })}
     </div>
     <aside className="agent-detail">
-      <p className="eyebrow">{pinned ? "PINNED" : "HOVER OR TAP A STEP"}</p>
       <AgentDetail node={selected} state={state} report={selected.role ? reports[selected.role] : undefined} stages={selected.stages.map(id => stages[id])} />
     </aside>
   </section>;

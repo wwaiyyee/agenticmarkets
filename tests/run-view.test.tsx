@@ -92,7 +92,7 @@ it("draws every stage as a node and shows an agent's result when hovered, pinned
   expect(screen.getByText("Risk 85/100")).toBeTruthy();
   fireEvent.click(within(graph).getByRole("button", { name: "Liquidity: Done" }));
   fireEvent.mouseLeave(graph.querySelector(".agent-graph")!);
-  expect(screen.getByText("PINNED")).toBeTruthy();
+  expect(within(graph).getByRole("button", { name: "Liquidity: Done" }).getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByText(/Pool depth is adequate/)).toBeTruthy();
 });
 

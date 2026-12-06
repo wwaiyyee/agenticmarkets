@@ -1,3 +1,4 @@
+import { ProgressBar } from "./ProgressBar";
 import type { AnalysisResult } from "@/lib/analysis-result-schema";
 export function StressSummary({ stress }: { stress: AnalysisResult["stressResults"] }) {
   if (!stress) return <section aria-label="Stress validation summary"><h3>Stress validation</h3><p>Simulation was not run. Unresolved evidence requires review.</p></section>;
@@ -12,7 +13,7 @@ export function StressSummary({ stress }: { stress: AnalysisResult["stressResult
   }
   const ordered = [...findings.values()].sort((a, b) => Number(a.missing) - Number(b.missing) || b.count - a.count);
   return <section className="analysis-stress" aria-label="Stress validation summary"><h3>Stress validation</h3>
-    <label htmlFor="stress-progress">{processed}/{stress.total} checks processed</label><progress id="stress-progress" aria-label="Stress checks processed" max={Math.max(1, stress.total)} value={processed} />
+    <p>{processed}/{stress.total} checks processed</p><ProgressBar label="Stress checks processed" max={Math.max(1, stress.total)} value={processed} />
     <p><strong>{validation.passed} PASS · {validation.failed} FAIL</strong> — {validation.scenarioBreaches} measured breaches; {validation.missingEvidence} missing-evidence failures.</p>
     <p>{validation.decisionReady && validation.scenarioBreaches === 0 ? "Required checks passed. This is not a guarantee of profit or execution authorization." : "Decision readiness: FAIL. Failed checks or missing evidence prevent a favorable conclusion."} Missing evidence does not prove a financial loss.</p>
     <div className="analysis-coverage" role="img" aria-label={`${validation.passed} passes, ${validation.scenarioBreaches} measured breaches, ${validation.missingEvidence} missing evidence`}>

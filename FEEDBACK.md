@@ -1305,3 +1305,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: exact gated package unavailable; user visual acceptance pending.
 - Contract change: none.
 - Next task: pink progress bar for pending requests and recorded lifecycle progress.
+
+### 2026-12-06 — Person 1 — UI-01 pink progress bars
+- Status: IN_REVIEW.
+- Delivered / files: reusable ProgressBar, pending request, stress validation and RunStatusWidget integrations; pink fill, visible label/count, accessible determinate/indeterminate states and reduced-motion fallback. Lifecycle bar counts recorded resolved stages (including partial/failed/skipped); it does not claim approval, elapsed-time progress or future evaluation completion.
+- Tests run and results: PASS lint, strict typecheck, 16 focused progress/run-view/investigation tests plus analysis-results regression; whitespace checked before commit. Browser review pending.
+- Evidence / PR / sanitized references: intentui/progress-bar registry HTTP 403; public demo reviewed; original local implementation, no invented progress percentage during unknown work.
+- Blocker / owner / next action: exact gated source unavailable; timeline follows.
+- Contract change: none.
+- Next task: graph-left, fully expanded timeline-right with all public analysis and evidence.

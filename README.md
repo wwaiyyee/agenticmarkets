@@ -55,6 +55,73 @@ The agents use deterministic, rule-based models; the market forecast comes from 
 | **Hedera Testnet** | SaucerSwap | AURA's own restricted agent account, using project testnet funds only, after you approve |
 | **Ethereum Sepolia** | Uniswap | **You**, in MetaMask. AURA prepares the transaction and checks it |
 
+## Architecture
+
+Everything runs as **one Next.js app**: the web pages and the server live in the same project. The diagram shows how a swap request moves through the system.
+
+```mermaid
+flowchart TB
+  subgraph USER["👤 User"]
+    MM["MetaMask wallet<br/>Hedera Testnet · Sepolia"]
+    UI["AURA web app<br/>New investigation · Agents · History"]
+  end
+
+  subgraph APP["AURA server (Next.js)"]
+    API["API<br/>wallet sign-in · requests · approvals"]
+    WF["Background workflows<br/>investigate · approve · score later"]
+    POL["Rulebook (deterministic policy)<br/>LOW RISK / REVIEW / REJECT"]
+    GUARD["Transaction guard<br/>limits · fresh quote · allowed router · kill switch"]
+  end
+
+  subgraph AGENTS["Six AI agents (LangGraph)"]
+    direction LR
+    SPEC["Market · Security · Liquidity<br/>run in parallel"]
+    CHAL["Red-team → Simulation → Decision"]
+    SPEC --> CHAL
+  end
+
+  DB[("MongoDB<br/>requests · reports · forecasts · history")]
+
+  subgraph DATA["Live data sources"]
+    PRICES["SaucerSwap Testnet prices<br/>Hedera mirror node · Etherscan"]
+  end
+
+  subgraph CHAIN["Public testnet records"]
+    ENS["ENS on Sepolia<br/>agent names + signing keys"]
+    HCS["Hedera Consensus Service<br/>forecasts · decisions"]
+    SAU["SaucerSwap<br/>Hedera swap by AURA's agent account"]
+    UNI["Uniswap<br/>Sepolia swap signed by the user"]
+  end
+
+  MM -- "sign in / sign swap" --> UI
+  UI --> API
+  API --> DB
+  API --> WF
+  WF --> AGENTS
+  AGENTS -- "read live data" --> PRICES
+  AGENTS -- "verify identity, sign reports" --> ENS
+  AGENTS -- "commit forecast first" --> HCS
+  AGENTS --> POL
+  POL -- "result + reasons" --> UI
+  UI -- "user approves" --> API
+  API -- "record decision" --> HCS
+  API --> GUARD
+  GUARD -- "Hedera lane" --> SAU
+  GUARD -- "Sepolia lane: prepared tx" --> MM
+  MM --> UNI
+  WF -- "after the window: reveal + Brier score" --> HCS
+  WF --> DB
+  DB -- "track record" --> UI
+```
+
+**In short:**
+- **Front end:** the web app plus MetaMask. Your wallet proves who you are, and on Sepolia it signs the swap.
+- **Server:** checks your sign-in, saves each request and runs the slow steps (investigating, approving, scoring) as background workflows that survive restarts.
+- **Agents:** read live market data, sign their reports with their ENS identities, and lock the forecast on Hedera before any decision.
+- **Rulebook and guard:** fixed code, not AI, decides the risk level and checks every swap against the approved plan before anything is sent.
+- **Public records:** ENS proves who each agent is, HCS proves what was predicted and decided and when, and the swap receipt proves what actually happened.
+- **Scoring loop:** once the forecast window closes, a workflow compares the forecast with the real price and updates the agent's public track record.
+
 ## Safety rules
 
 - **No trade without you.** The policy never approves on its own; a person must approve.
@@ -133,10 +200,6 @@ npm run check   # lint, type check, tests and production build
 ```
 
 The tests need no private keys and never send real transactions.
-
-## Team and docs
-
-Built in two days by a three-person team. [IMPLEMENTATION.md](IMPLEMENTATION.md) is the scope and plan, [AGENTS.md](AGENTS.md) holds the working rules (both frozen), [FEEDBACK.md](FEEDBACK.md) is the progress log and evidence, and [docs/interfaces.md](docs/interfaces.md) describes the service contracts.
 
 ## Licence
 

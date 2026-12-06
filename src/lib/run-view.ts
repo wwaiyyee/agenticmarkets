@@ -48,6 +48,40 @@ export function hashscanTx(network: string, ref: string): string {
   return `https://hashscan.io/testnet/transaction/${match ? `${match[1]}-${match[2]}-${match[3]}` : ref}`;
 }
 export const hashscanTopic = (topicId: string) => `https://hashscan.io/testnet/topic/${topicId}`;
+export const hashscanAccount = (accountId: string) => `https://hashscan.io/testnet/account/${accountId}`;
+/** The exact HCS message as JSON from the public testnet mirror node (consensus time, payload, running hash). */
+export const mirrorMessage = (topicId: string, sequence: string) => `https://testnet.mirrornode.hedera.com/api/v1/topics/${topicId}/messages/${sequence}`;
+export const etherscanAddress = (address: string) => `https://sepolia.etherscan.io/address/${address}`;
+export const etherscanBlock = (block: string) => `https://sepolia.etherscan.io/block/${block}`;
+export const ensProfile = (name: string) => `https://sepolia.app.ens.domains/${name}`;
+/** Explorer page for a token, or undefined for the native coin. */
+export function tokenLink(token: string): string | undefined {
+  if (/^0\.0\.\d+$/.test(token)) return `https://hashscan.io/testnet/token/${token}`;
+  if (/^0x[0-9a-fA-F]{40}$/.test(token)) return `https://sepolia.etherscan.io/token/${token}`;
+  return undefined;
+}
+/** Payer account of a Hedera transaction ID (0.0.x@sec.nanos). */
+export const payerOf = (transactionRef: string) => /^(0\.0\.\d+)@/.exec(transactionRef)?.[1];
+export const shortHex = (value: string) => value.length > 14 ? `${value.slice(0, 6)}…${value.slice(-4)}` : value;
+
+const TOKEN_PATTERN = "HBAR|ETH|0\\.0\\.\\d+|0x[0-9a-fA-F]{40}";
+const compactUsd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 2 });
+/**
+ * Readable form of backend text: raw base units become token amounts, USD figures become compact,
+ * internal IDs and long hashes are shortened. Meaning is unchanged; only the presentation differs.
+ */
+export function humanize(text: string): string {
+  return text
+    .replace(new RegExp(`(\\d+) raw (${TOKEN_PATTERN})`, "g"), (whole, raw: string, token: string) => formatAmount(raw, token) ?? whole)
+    .replace(/ USD:? (\d+(?:\.\d+)?)/g, (_whole, value: string) => `: ${compactUsd.format(Number(value))}`)
+    .replace(/(Provider quote|quote) [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "$1")
+    .replace(/0x[0-9a-fA-F]{64}/g, shortHex)
+    .replace(/\s+/g, " ").trim();
+}
+/** Up to `max` readable sentences. Splits only at a full stop followed by a capital, so IDs like 0.0.123 stay whole. */
+export function keyPoints(text: string, max = 3): string[] {
+  return humanize(text).split(/(?<=[.!?])\s+(?=[A-Z])/).map(point => point.trim()).filter(Boolean).slice(0, max);
+}
 
 /** "Forecast committed on HCS topic 0.0.x, sequence N" → topic and sequence, from the backend's own detail text. */
 export function forecastAnchor(detail: string | undefined): { topicId: string; sequence: string } | undefined {
@@ -112,7 +146,7 @@ export function deriveRunView(state: State): RunView {
   if (policy) facts.push({ label: "Policy", value: `${policy.analysisRecommendation ?? policy.decision}${policy.score === undefined ? "" : ` · risk ${Math.round(policy.score)}/100`}${overridden ? " · demo override" : ""}` });
   const forecast = forecastAnchor(stages.commitment.detail);
   if (forecast) facts.push({ label: "Forecast on HCS", value: `#${forecast.sequence}`, href: hashscanTopic(forecast.topicId) });
-  if (continuation?.auditReceipt) facts.push({ label: "Decision on HCS", value: `#${continuation.auditReceipt.sequenceNumber}`, href: hashscanTopic(continuation.auditReceipt.topicId) });
+  if (continuation?.auditReceipt) facts.push({ label: "Decision on HCS", value: `#${continuation.auditReceipt.sequenceNumber}`, href: hashscanTx("hedera-testnet", continuation.auditReceipt.transactionId) });
   if (continuation?.receipt) facts.push({ label: "Swap transaction", value: continuation.receipt.status, href: hashscanTx(continuation.receipt.network, continuation.receipt.transactionRef) });
   return { headline, phases, facts, stages, overridden };
 }

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { z } from "zod";
 import type { TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
+import { hashscanTx } from "@/lib/run-view";
 import { SignPreparedSwap } from "./SignPreparedSwap";
 
 type State = z.infer<typeof TradeAnalysisStatusSchema>;
@@ -29,9 +30,9 @@ function ContinuationStatus({ state }: { state: State }) {
     <h3>Approval workflow: {continuation.status}</h3>
     {continuationInProgress(state) && <p role="status">The server is checking policy, proofs and guards. This page refreshes automatically.</p>}
     {continuation.decision && <p>Final policy decision: <strong>{continuation.decision.decision}</strong> (policy {continuation.decision.policyVersion})</p>}
-    {audit ? <p>Decision anchored on HCS: topic <a href={`https://hashscan.io/testnet/topic/${audit.topicId}`} target="_blank" rel="noreferrer">{audit.topicId}</a>, sequence {audit.sequenceNumber}, state {audit.state}.</p>
+    {audit ? <p>Decision anchored on HCS: topic <a href={`https://hashscan.io/testnet/topic/${audit.topicId}`} target="_blank" rel="noreferrer">{audit.topicId}</a>, sequence {audit.sequenceNumber}, state {audit.state} (<a href={hashscanTx("hedera-testnet", audit.transactionId)} target="_blank" rel="noopener noreferrer">transaction</a>).</p>
       : <p>No verified HCS decision receipt is recorded.</p>}
-    {continuation.receipt && <p>Execution receipt: {continuation.receipt.status}{continuation.receipt.verified ? " (verified)" : " (not verified)"} · {continuation.receipt.transactionRef}</p>}
+    {continuation.receipt && <p>Execution receipt: {continuation.receipt.status}{continuation.receipt.verified ? " (verified)" : " (not verified)"} · <a href={hashscanTx(continuation.receipt.network, continuation.receipt.transactionRef)} target="_blank" rel="noopener noreferrer">{continuation.receipt.transactionRef}</a></p>}
     {continuation.reasons.length > 0 && <><h4>Reasons</h4><ul>{continuation.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul></>}
   </div>;
 }

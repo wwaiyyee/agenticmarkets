@@ -365,3 +365,18 @@ progress { width: 100%; height: 12px; accent-color: var(--accent); }.analysis-st
   .pulse-running, .phase-running .phase-dot, .node-running { animation: none; }
   .agent-node { transition: none; }
 }
+
+/* Detail panel sections */
+.detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.detail-head .agent-meta { margin: 4px 0 0; }
+.detail-section { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.detail-section h4 { margin: 0 0 8px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.agent-points { margin: 0; padding-left: 18px; line-height: 1.5; }
+.agent-points li { margin: 4px 0; }
+.agent-points li::marker { color: #b8bccb; }
+.evidence-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.evidence-list li { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; background: #fafbfe; border: 1px solid var(--line); border-radius: 8px; }
+.evidence-list small { color: var(--muted); font-size: 12px; }
+.agent-dl > div { display: contents; }
+.agent-detail a { text-decoration: none; font-weight: 600; }
+.agent-detail a:hover { text-decoration: underline; }

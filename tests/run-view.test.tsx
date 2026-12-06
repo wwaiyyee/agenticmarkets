@@ -1,8 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import type { z } from "zod";
 import { AgentFlow } from "@/components/AgentFlow";
-import { deriveRunView, formatAmount, hashscanTx, summarize } from "@/lib/run-view";
+import { deriveRunView, formatAmount, hashscanTx, humanize, keyPoints, summarize } from "@/lib/run-view";
 import type { TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
 
 type State = z.infer<typeof TradeAnalysisStatusSchema>;
@@ -24,7 +24,7 @@ const completed = (overrides: Partial<State> = {}) => ({
   },
   ...overrides,
 }) as unknown as State;
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 it("formats raw amounts with token decimals and links Hedera transaction IDs to HashScan", () => {
   expect(formatAmount("55175906", "0.0.1183558")).toBe("55.1759 SAUCE");
@@ -56,7 +56,7 @@ it("shows a confirmed swap with the received amount, both HCS records and the de
   const view = deriveRunView(completed({
     review: { resultDigest: "b".repeat(64), decision: "APPROVE", authorizeAudit: true, authorizeExecution: true, reviewedAt: at },
     continuation: { status: "CONFIRMED", updatedAt: at, reasons: ["TESTNET DEMO OVERRIDE: owner executed a REVIEW decision.", "Overridden: weighted risk"],
-      decision: { policyVersion: "aura-policy@1+testnet-demo-override" }, auditReceipt: { topicId: "0.0.11750180", sequenceNumber: "12" },
+      decision: { policyVersion: "aura-policy@1+testnet-demo-override" }, auditReceipt: { topicId: "0.0.11750180", sequenceNumber: "12", transactionId: "0.0.11749638@1796563510.000000001" },
       receipt: { status: "SUCCESS", network: "hedera-testnet", transactionRef: "0.0.11755482@1796563524.988800074", actualAmountOut: "54936826" } },
   } as unknown as Partial<State>));
   expect(view.headline).toMatchObject({ tone: "done", title: "Swap confirmed", detail: "You received 54.9368 SAUCE." });
@@ -64,7 +64,7 @@ it("shows a confirmed swap with the received amount, both HCS records and the de
   const facts = Object.fromEntries(view.facts.map(fact => [fact.label, fact]));
   expect(facts["You received"].value).toBe("54.9368 SAUCE");
   expect(facts["Policy"].value).toContain("demo override");
-  expect(facts["Decision on HCS"]).toMatchObject({ value: "#12", href: "https://hashscan.io/testnet/topic/0.0.11750180" });
+  expect(facts["Decision on HCS"]).toMatchObject({ value: "#12", href: "https://hashscan.io/testnet/transaction/0.0.11749638-1796563510-000000001" });
   expect(facts["Swap transaction"].href).toBe("https://hashscan.io/testnet/transaction/0.0.11755482-1796563524-988800074");
 });
 
@@ -92,3 +92,26 @@ it("draws every stage as a node and shows an agent's result when hovered, pinned
   expect(screen.getByText("PINNED")).toBeTruthy();
   expect(screen.getByText(/Pool depth is adequate/)).toBeTruthy();
 });
+
+it("turns backend text into readable points without splitting Hedera IDs", () => {
+  const text = "Pool depth heuristic. Provider quote 578c98aa-b4c1-46a3-82ce-3e29c0a189f4: 1000000000 raw HBAR → 549132547 raw 0.0.1183558. TVL USD: 88193882.67; 24h volume USD: 8951444.22.";
+  expect(keyPoints(text)).toEqual(["Pool depth heuristic.", "Provider quote: 10 HBAR → 549.1325 SAUCE.", "TVL: $88.19M; 24h volume: $8.95M."]);
+  expect(humanize(`digest 0x${"ab".repeat(32)}`)).toBe("digest 0xabab…abab");
+});
+
+it("links the agent's ENS name, signer and the quote tokens to their explorers", () => {
+  const state = completed();
+  const identitySnapshot = { ensName: "market.wendy123.eth", signingAddress: "0x471c000000000000000000000000000000E972", resolvedAtBlock: "9800000" };
+  (state.result!.analysis as Record<string, unknown>).reportIdentities = { market: { status: "VERIFIED", signedReport: { report: { identitySnapshot } } } };
+  render(<AgentFlow state={state} />);
+  const graph = screen.getByRole("region", { name: "Agent flow" });
+  fireEvent.mouseEnter(within(graph).getByRole("button", { name: "Market: Done" }));
+  expect(screen.getByRole("link", { name: /market\.wendy123\.eth/ }).getAttribute("href")).toBe("https://sepolia.app.ens.domains/market.wendy123.eth");
+  expect(screen.getByRole("link", { name: /0x471c…E972/ }).getAttribute("href")).toBe("https://sepolia.etherscan.io/address/0x471c000000000000000000000000000000E972");
+  expect(screen.getByRole("link", { name: /block 9800000/ }).getAttribute("href")).toBe("https://sepolia.etherscan.io/block/9800000");
+  fireEvent.mouseEnter(within(graph).getByRole("button", { name: /Live data/ }));
+  expect(screen.getByRole("link", { name: /SAUCE/ }).getAttribute("href")).toBe("https://hashscan.io/testnet/token/0.0.1183558");
+  fireEvent.mouseEnter(within(graph).getByRole("button", { name: /Sign & forecast/ }));
+  expect(screen.getByRole("link", { name: /mirror node/ }).getAttribute("href")).toBe("https://testnet.mirrornode.hedera.com/api/v1/topics/0.0.11750180/messages/11");
+});
+

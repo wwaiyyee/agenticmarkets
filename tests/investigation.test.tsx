@@ -10,20 +10,22 @@ function mount() { render(<QueryClientProvider client={new QueryClient()}><Inves
 it("keeps private investigations inaccessible before wallet connection and signed login", () => {
   vi.mocked(useWalletSession).mockReturnValue(session); mount();
   expect(screen.getByRole("button", { name: "Sign in with wallet" }).hasAttribute("disabled")).toBe(true);
-  expect(screen.queryByRole("button", { name: "Analyze supported swap" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Check trade" })).toBeNull();
 });
 it("limits the form to adapter-supported pairs and labels native input for the selected network", () => {
   vi.mocked(useWalletSession).mockReturnValue({ ...session, authenticated: true, walletReady: true, address: "0x1111111111111111111111111111111111111111" }); mount();
   expect(screen.getByLabelText("Amount (HBAR)")).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("Supported pair"), { target: { value: "ethereum-sepolia" } });
+  fireEvent.change(screen.getByLabelText("Trade pair"), { target: { value: "ethereum-sepolia" } });
   expect((screen.getByLabelText("Amount (ETH)") as HTMLInputElement).value).toBe("");
   expect(screen.getAllByRole("option")).toHaveLength(2);
-  expect(screen.getByText(/does not switch your wallet or authorize execution/)).toBeTruthy();
+  const advanced = screen.getByText("Advanced options").closest("details");
+  expect(advanced?.open).toBe(false);
+  expect(advanced?.textContent).toContain("keeps your wallet on its current network");
 });
 it("does not display agent findings, charts or audit success before a stored result exists", () => {
   vi.mocked(useWalletSession).mockReturnValue({ ...session, authenticated: true, walletReady: true, address: "0x1111111111111111111111111111111111111111" }); mount();
   expect(screen.queryByRole("region", { name: "Analysis results" })).toBeNull();
   expect(screen.queryByRole("img")).toBeNull();
   expect(screen.queryByText(/Economic decision:/)).toBeNull();
-  expect(screen.getByText(/submits no swap or service payment/)).toBeTruthy();
+  expect(screen.getByText(/does not place a trade or charge your wallet/)).toBeTruthy();
 });

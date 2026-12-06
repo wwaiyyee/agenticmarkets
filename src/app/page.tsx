@@ -160,7 +160,10 @@ export default function Home() {
     }
   };
 
-  if (!investigationId) return <div className="container mx-auto p-6 max-w-6xl"><h1 className="text-3xl font-bold mb-6">Trade investigation workflow</h1><InvestigationWorkspace /></div>;
+  if (!investigationId) return <>
+    <section className="page-intro"><div><h1>Check a trade</h1><p>See the quote and risks before you decide.</p></div></section>
+    <InvestigationWorkspace />
+  </>;
 
   return (
     <div className="container mx-auto p-6 max-w-4xl">

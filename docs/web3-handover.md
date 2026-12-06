@@ -197,6 +197,8 @@ Appended after the live HCS setup and the follow-up build session. **Earlier sec
 
 ### Wiring for WY (P1 owns `src/lib/services.ts`)
 
+> Superseded on 2026-12-06 by `createConfiguredWeb3Service(config)`; see "Web3Service function reference (for WY)" at the end of this file. `createHederaWeb3Service` no longer exists.
+
 ```ts
 createHederaWeb3Service({
   payerAccountId: HEDERA_ACCOUNT_ID,          // audit payer, server-only
@@ -361,3 +363,88 @@ The test is `tests/live/uniswap-swap.live.test.ts`:
 - It needs both `AURA_LIVE_SWAP=1` and the expected address.
 - It journals to the ignored `.env.uniswap-smoke/attempt.json` before broadcasting.
 - An existing journal blocks any repeat. Do not delete it to force a retry. A new swap needs new explicit approval.
+
+### 2026-12-06 — Autonomous lane end-to-end and all eight Web3Service methods
+
+What was built (commits on `fy`, oldest first):
+
+| Commit | Change |
+| --- | --- |
+| `7897b07` | `agent-limits.ts`: configurable autonomous limits with hard testnet ceilings |
+| `3ddbbdb` | SaucerSwap builder sets gas limit, max transaction fee, one attempt and a fixed transaction ID; guard-free `prepareSaucerSwapCall` split out |
+| `31ad8dc` | SaucerSwap receipt accepts the payer's long-zero sender, as the live mirror reports it |
+| `05864d6` | `budget-store.ts`: atomic, fee-inclusive daily budget per trading account per UTC day |
+| `021c662` | `execute.ts`: guarded executor with SDK signer, reserve-before-sign and reconcile-only retries |
+| `331a7a0` | `decision-audit.ts` (VERIFIED HCS decision lookup) and `uniswap/prepared-store.ts` |
+| `f970280` | `uniswap/lane.ts`: prepare once per intent; verify against the stored calldata |
+| `9113181` | `service.ts`: all eight methods wired; `createLiveWeb3Service` and `createConfiguredWeb3Service` |
+| `acabc45` | Opt-in live MongoDB race test for the budget |
+| `7088ce3` | Opt-in, journaled 1 HBAR autonomous operator smoke swap |
+
+Live evidence:
+
+- **Autonomous operator smoke swap (Hedera Testnet), authorized by FY.**
+  - Tx `0.0.11755482@1796531318.172794718`, consensus `1796531323.143863136`, result SUCCESS.
+  - EVM hash `0x54eef4c246345621f63f260c94b4963f0f34d40dfd348952873a1199b7449798`.
+  - 1 HBAR in; 55,175,906 raw SAUCE out (55.175906 SAUCE; quote expectedOut 55,175,906, minOut 54,624,146).
+  - Gas limit 400,000, gas used 143,879. Fee charged 24,459,430 tinybars (0.2446 HBAR) against a 5 HBAR cap.
+  - `reconcileSaucerSwap` returned CONFIRMED. An independent mirror balance read matched: SAUCE +55,175,906, HBAR 48.6069 → 47.3623.
+  - This used the real builder, signer and reconciler with the configured limits, but **bypassed the guard**. It is an operator smoke test, not WEB-05 acceptance. No policy decision or HCS event authorized it. Its expectations were held in memory only, never written to MongoDB.
+  - The journal `.env.saucerswap-smoke/attempt.json` (mode 0600, ignored) blocks a repeat. Do not delete it.
+- **Daily budget on the real MongoDB deployment.** Two clients raced 12 concurrent 5-HBAR claims against a 20 HBAR limit in a temporary collection that had the real `executions` indexes. Exactly 4 won and 8 were refused. A repeat claim returned ALREADY_RESERVED, and the total was 20 HBAR in one document. The collection was dropped afterwards. The test ran twice; both passed.
+
+Testing limits (in FY's ignored `.env.local`; not secret):
+
+| Variable | Default | Ceiling | Local testing value |
+| --- | --- | --- | --- |
+| `AURA_AGENT_MAX_SWAP_TINYBARS` | 500,000,000 (5 HBAR) | 10,000,000,000 (100 HBAR) | 1,000,000,000 (10 HBAR) |
+| `AURA_AGENT_DAILY_LIMIT_TINYBARS` | 2,000,000,000 (20 HBAR) | 50,000,000,000 (500 HBAR) | 10,000,000,000 (100 HBAR) |
+| `AURA_AGENT_MAX_SLIPPAGE_BPS` | 100 | 1000 | 300 |
+| `AURA_AGENT_GAS_LIMIT` | 300,000 | 2,000,000 | 400,000 |
+| `AURA_AGENT_MAX_TX_FEE_TINYBARS` | 200,000,000 (2 HBAR) | 2,000,000,000 (20 HBAR) | 500,000,000 (5 HBAR) |
+| `AURA_AGENT_KILL_SWITCH` | false | — | false |
+
+Rules: the daily limit must be at least max swap plus max fee. An invalid or over-ceiling value closes the autonomous lane, but the other lanes keep working. Hedera charges at least 80% of the gas limit, so a higher gas limit raises every swap's fee. A real swap used about 144k gas, so 300k–400k is enough. The budget counts amount plus the maximum fee, and reservations are never released.
+
+### Web3Service function reference (for WY)
+
+**Initializer.** `createConfiguredWeb3Service(config: ServerConfig, env = process.env, options?)` in `src/modules/web3/service.ts`. It is synchronous and does not connect to MongoDB until a lane is used. P1 wiring in `src/lib/services.ts` (FY has not edited it):
+
+```ts
+import { createConfiguredWeb3Service } from "@/modules/web3/service";
+// inside createServiceRegistry, using the config it already loads:
+web3: overrides.web3 ?? createConfiguredWeb3Service(config, overrides.env ?? process.env),
+```
+
+- Every lane needs `MONGODB_URI`. Without it, all eight methods throw `ServiceUnavailableError`.
+- `ensureDatabaseIndexes` must have run. The stores rely on `uniq_event_id`, `uniq_prediction_id`, `uniq_quote_id`, `uniq_execution_id`, `uniq_intent_id` and `uniq_network_tx_ref`.
+- Each lane is enabled only by its own configuration and otherwise fails closed with a reason. Error messages never include secret values.
+- Execution flags come from `ENABLE_TESTNET_EXECUTION` and `ENABLE_AUTONOMOUS_EXECUTION` (default off). They are read per call from the config snapshot; `options.flags` can supply a live reader.
+- The return type is `AuraWeb3Service`, which is assignable to the shared `Web3Service`.
+- `createLiveWeb3Service(params)` is the lower-level builder used by tests and scripts.
+
+| # | Method | Inputs | Output | Prerequisites | Errors | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | `getQuote(request)` | `TradeRequest`. Sepolia: native ETH → USDC, `USER_SIGNED`. Hedera: HBAR → SAUCE, `AGENT_AUTONOMOUS` | `SwapQuote` (LIVE, 30 s TTL), already stored in `quotes` | Sepolia: `UNISWAP_API_KEY`. Hedera: `HEDERA_AGENT_ACCOUNT_ID`, different from the payer | `UniswapQuoteError` / `QuoteError` (`UNSUPPORTED`, `UNAVAILABLE`, `NO_LIQUIDITY`, `INCONSISTENT`); `QuoteStoreError("CONFLICT")`; `ServiceUnavailableError` | Both provider quotes LIVE (read-only); service routing and quote store UNIT (the store has not been written live yet) |
+| 2 | `commitPrediction(prediction)` | `SignedPrediction` (LIVE, ENS-signed) | `CommitmentReceipt` | HCS: `HEDERA_ACCOUNT_ID`, `HEDERA_PRIVATE_KEY`, `HEDERA_TOPIC_ID` | `CommitmentError` (`INVALID_PREDICTION`, `NON_LIVE`, `DEADLINE_PASSED`, `CONFLICT`, `PENDING`, `LATE_COMMIT`); `ServiceUnavailableError` | UNIT. Needs a real ENS-signed forecast (P2) |
+| 3 | `recordDecision(decision)` | `PolicyDecision` with `provenance: "LIVE"` | `AuditReceipt` (VERIFIED on the mirror) for event `decision-finalized:<investigationId>` | HCS config | `ZodError`; `ServiceUnavailableError` (non-LIVE or no HCS); `AuditPendingError` (submitted, mirror not indexed yet: reconcile later, never resubmit) | UNIT. First real event is INT-01 |
+| 4 | `prepareUserSwap(intent, { sessionAddress })` | `ApprovedTradeIntent` (Sepolia, `USER_SIGNED`) and the signed-in session wallet | `[UnsignedTransaction]` to the Universal Router, stored once per intent. A repeat returns the same transaction | `UNISWAP_API_KEY`; `ENABLE_TESTNET_EXECUTION=true`; stored quote by `quoteId`; VERIFIED `DECISION_FINALIZED` event by `auditProofRef`; session wallet equals `actor` | `UniswapPrepareError` (`BLOCKED` with `violations`, `UNAVAILABLE`, `UNSAFE_TRANSACTION`); `ServiceUnavailableError`; conflicting-prepared-swap `Error` | UNIT. The builder and decoder underneath are LIVE (Uniswap smoke swap) |
+| 5 | `executeAgentSwap(intent)` | `ApprovedTradeIntent` (Hedera, `AGENT_AUTONOMOUS`, actor = trading account) | `ExecutionReceipt`: `CONFIRMED`, `REVERTED`, `FAILED` or `UNKNOWN`. A repeat for the same intent only reconciles | `HEDERA_AGENT_ACCOUNT_ID` and `HEDERA_AGENT_PRIVATE_KEY` (ECDSA, separate from the payer); both flags true; kill switch off; valid limits; stored SaucerSwap quote; VERIFIED decision event; budget room | `AgentExecutionError` (`BLOCKED` with `violations`, `BUDGET_EXCEEDED`); mirror lookup or expiry `Error` before reservation; `ServiceUnavailableError` | UNIT on the guarded path. Builder, signer, budget store and reconciler are LIVE (operator smoke, race test) |
+| 6 | `verifyTransaction(network, txId, intentId)` | Sepolia: tx hash. Hedera: SDK transaction ID | `ExecutionReceipt` | Sepolia: `SEPOLIA_RPC_URL` and a prepared swap stored for the intent. Hedera: a stored reservation with that transaction ID | `ServiceUnavailableError` (no lane, no stored record, or ID mismatch); `Error` for a malformed hash | Sepolia verifier LIVE (smoke); Hedera reconciler LIVE (smoke); service routing UNIT |
+| 7 | `revealPrediction(predictionId)` | Prediction ID | `VerificationResult` | HCS config; stored commitment; deadline passed | `CommitmentError` (`NOT_FOUND`, `REVEAL_TOO_EARLY`, `NOT_COMMITTED`, `PENDING`); `ServiceUnavailableError` | UNIT |
+| 8 | `recordEvaluation(result)` | `EvaluationResult` with `provenance: "LIVE"` | `AuditReceipt` for `outcome-evaluated:<id>` or `expired-unrevealed:<id>` | HCS config | As for `recordDecision` | UNIT |
+
+**Shared-contract dependencies that need WY's approval.** FY has not changed any of these files: `src/shared/**`, `src/lib/**`, `docs/interfaces.md`.
+
+1. **`prepareUserSwap` session parameter (contract note 5).** The shared `Web3Service.prepareUserSwap(intent)` has no session wallet, so the guard cannot bind the swap to the signed-in user. FY added an optional second parameter, `{ sessionAddress }`, on `AuraWeb3Service`. It stays assignable to `Web3Service`, and without it preparation is BLOCKED. Decision needed: adopt `prepareUserSwap(intent, { sessionAddress })` in `src/shared/interfaces.ts` and `docs/interfaces.md`, or have routes depend on `AuraWeb3Service`.
+2. **`executions` collection shared by four record kinds.** The kinds are `SAUCERSWAP_RESERVATION_V1`, `AGENT_DAILY_BUDGET_V1` (synthetic `budget:<account>:<day>` IDs), `UNISWAP_PREPARED_V1`, and any future P1 execution state. All of them fit the existing unique indexes. Decision needed: accept this, or provide dedicated collections.
+3. **Approved-intent storage (contract note 6).** `executeAgentSwap` and `prepareUserSwap` trust the intent object their caller passes, and the guard then binds it to the stored quote and the VERIFIED decision event. Decision needed: whether P1 stores intents server-side and passes them by ID, so a route can never forward client-built intents.
+4. **Prepared-calldata persistence (contract note 7).** Resolved inside Web3 with `uniswap/prepared-store.ts`. Needs only acknowledgement.
+5. **Readiness flag mismatch.** `getIntegrationReadiness().saucerswap` requires `SAUCERSWAP_API_KEY`. The SaucerSwap lane uses no API key: it reads the mirror and the router contract directly. Decision needed: drop that requirement in `src/lib/config.ts` (WY's file).
+6. **Factory wiring.** One line in `src/lib/services.ts`, shown above.
+
+Next steps:
+
+1. WY: wire the initializer and decide items 1–3 and 5.
+2. P1: create the first real `DECISION_FINALIZED` event (INT-01).
+3. FY: with explicit approval, run one guarded `executeAgentSwap` from that real decision for WEB-05 acceptance, and one MetaMask-signed `prepareUserSwap` swap for WEB-03.

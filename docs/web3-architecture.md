@@ -1,6 +1,6 @@
 # AURA Web3 / Hedera architecture and verification status
 
-Owner: FY (Web3 / Hedera, branch `fy`). Status as of 2026-12-06 (commit `b2c0763`).
+Owner: FY (Web3 / Hedera, branch `fy`). Status as of 2026-12-06 (commit `7088ce3`; updated after the autonomous-lane session).
 
 This page shows how the Web3 components connect, and which parts are proven on a live testnet, which are only unit-tested, and which are not built yet. Evidence and test commands are in `FEEDBACK.md` and `docs/web3-handover.md`. This is a status map, not a release sign-off. The full MVP remains NO-GO until every mandatory lane is verified live through the app.
 
@@ -27,11 +27,11 @@ flowchart LR
   API["API routes: quote, audit, execution<br/>⛔ not built"]:::missing
   WF["P1 workflows + AI policy<br/>(WY; not FY scope)"]:::missing
   FACT["src/lib/services.ts factory (WY)<br/>⛔ still uses unconfiguredWeb3Service"]:::missing
-  SVC["Web3Service adapter<br/>src/modules/web3/service.ts<br/>🧪 UNIT"]:::unit
+  SVC["Web3Service: all 8 methods wired<br/>createConfiguredWeb3Service(config)<br/>🧪 UNIT"]:::unit
 
   subgraph LANES["FY modules: src/modules/web3"]
     HCS["HCS audit + commitment lane<br/>✅ topic live · 🧪 app layer"]:::unit
-    SAU["SaucerSwap autonomous lane<br/>✅ quote live · 🧪 build/receipt · ⛔ executor"]:::unit
+    SAU["SaucerSwap autonomous lane<br/>✅ quote · sign · receipt · budget live (smoke)<br/>🧪 guarded executor"]:::live
     UNI["Uniswap user-signed lane<br/>✅ quote/decode/swap/receipt live (smoke)"]:::live
     QS["Quote store<br/>🧪 UNIT"]:::unit
   end
@@ -54,7 +54,7 @@ flowchart LR
   UNI --> SEP
 ```
 
-**Key point:** every Web3 lane exists as a tested module, but the application does not call any of them yet. The factory in `src/lib/services.ts` (owned by WY) still returns `unconfiguredWeb3Service`. No API route or UI imports `src/modules/web3`. Connecting them is the main remaining integration step (section 6).
+**Key point:** all eight `Web3Service` methods are now implemented and reachable through one synchronous initializer, `createConfiguredWeb3Service(config)` in `src/modules/web3/service.ts`. The application still does not call it: the factory in `src/lib/services.ts` (owned by WY) returns `unconfiguredWeb3Service`, and no API route or UI imports `src/modules/web3`. The one-line wiring and the contract decisions WY must approve are in `docs/web3-handover.md` ("Web3Service function reference").
 
 ## 2. HCS audit and prediction-commitment lane (WEB-01 / WEB-02)
 
@@ -117,26 +117,32 @@ flowchart TB
   classDef missing fill:#eeeeee,stroke:#888888,stroke-dasharray:5 4,color:#444444
   classDef ext fill:#e3ecfa,stroke:#3b5b92,color:#1d2f52
 
+  LIM["agent-limits.ts<br/>AURA_AGENT_* env, testnet ceilings<br/>✅ LIVE (smoke used them)"]:::live
   CFG["saucerswap/config.ts<br/>verified Testnet allowlist<br/>✅ LIVE checked on mirror"]:::live
   QUOTE["saucerswap/quote.ts<br/>router vs reserve cross-check<br/>✅ LIVE read-only quote"]:::live
+  AUD["decision-audit.ts<br/>VERIFIED HCS decision lookup<br/>🧪 UNIT"]:::unit
   GUARD["guard.ts<br/>flags, kill switch, caps,<br/>quote + audit binding<br/>🧪 UNIT"]:::unit
-  BUDGET["Daily budget reservation<br/>⛔ deferred by FY"]:::missing
-  BUILD["saucerswap/build.ts<br/>unsigned ContractExecute<br/>🧪 UNIT · gas not set"]:::unit
+  BUILD["saucerswap/build.ts<br/>ContractExecute, gas + max fee,<br/>1 attempt, fixed tx ID<br/>✅ LIVE (smoke)"]:::live
+  BUDGET["saucerswap/budget-store.ts<br/>atomic fee-inclusive UTC-day budget<br/>✅ LIVE race test (temp collection)"]:::live
   RES["saucerswap/reservation-store.ts<br/>executions<br/>✅ LIVE recovery test"]:::live
-  EXEC["Executor: sign + submit + reconcile<br/>(executeAgentSwap)<br/>⛔ not built"]:::missing
-  RCPT["saucerswap/receipt.ts<br/>mirror receipt reconciliation<br/>🧪 UNIT"]:::unit
+  EXEC["saucerswap/execute.ts<br/>guard → budget → reserve → sign once → reconcile<br/>🧪 UNIT (guarded path)"]:::unit
+  SIGN["SDK signer<br/>✅ LIVE (smoke)"]:::live
+  RCPT["saucerswap/receipt.ts<br/>mirror receipt reconciliation<br/>✅ LIVE (smoke) CONFIRMED"]:::live
 
   TRADER["Trading account 0.0.11755482<br/>✅ separate, ECDSA, SAUCE associated"]:::live
   ROUTER["SaucerSwap V1 router 0.0.19264<br/>pair 0.0.2656382"]:::ext
   MN["Testnet mirror node"]:::ext
 
   CFG --> QUOTE --> GUARD
-  BUDGET -.-> EXEC
-  GUARD --> BUILD --> EXEC
+  AUD --> GUARD
+  LIM --> GUARD
+  GUARD --> EXEC
+  EXEC --> BUILD
+  EXEC --> BUDGET
   EXEC --> RES
-  EXEC -.-> ROUTER
-  TRADER -.-> EXEC
-  RES --> RCPT --> MN
+  EXEC --> SIGN --> ROUTER
+  TRADER -.-> SIGN
+  EXEC --> RCPT --> MN
   QUOTE --> MN
 ```
 
@@ -146,11 +152,13 @@ flowchart TB
 | Read-only quote | ✅ LIVE | 1 HBAR → 55,689,035 raw SAUCE; pair `0.0.2656382` |
 | Trading account `0.0.11755482` | ✅ LIVE | Separate from the audit payer; key matches; SAUCE associated |
 | Reservation store | ✅ LIVE | Opt-in MongoDB test: concurrent claim, recovery after reconnect, conflict rejection |
-| Autonomous guard | 🧪 UNIT | 5 HBAR / 100 bps caps, allowlists, quote and audit binding |
-| Unsigned swap builder | 🧪 UNIT | **Known gap:** no gas limit or max transaction fee is set on the `ContractExecuteTransaction`. Both are needed before any live submission |
-| Receipt reconciliation | 🧪 UNIT | Not yet run against an AURA-executed swap |
-| Executor (`executeAgentSwap`) | ⛔ MISSING | Sign, submit, persist reference, reconcile unknown outcomes: not built |
-| Daily budget (20 HBAR / UTC day) | ⛔ MISSING | Deferred by FY. Required by the plan before autonomous execution is enabled |
+| Configurable limits (`agent-limits.ts`) | ✅ LIVE | Defaults 5 HBAR swap / 20 HBAR day / 100 bps / 300k gas / 2 HBAR fee; env overrides capped by testnet ceilings. The smoke swap ran with the local testing values (10 HBAR / 100 HBAR / 400k gas / 5 HBAR fee) |
+| Autonomous guard | 🧪 UNIT | Caps from the configured limits, kill switch, allowlists, quote and VERIFIED-audit binding |
+| Swap builder (gas, max fee, 1 attempt) | ✅ LIVE (operator smoke) | Gas limit 400,000, used 143,879; fee charged 0.2446 HBAR (cap 5 HBAR) |
+| SDK signer | ✅ LIVE (operator smoke) | Tx `0.0.11755482@1796531318.172794718`, consensus `1796531323.143863136`, SUCCESS |
+| Receipt reconciliation | ✅ LIVE (operator smoke) | CONFIRMED; 1 HBAR in, 55,175,906 raw SAUCE out (minOut 54,624,146); matched by an independent mirror balance read |
+| Daily budget store | ✅ LIVE | Opt-in race test on the real MongoDB deployment (temporary collection, two clients): 12 concurrent 5-HBAR claims against 20 HBAR, exactly 4 won |
+| Executor (`executeAgentSwap`) | 🧪 UNIT | Full guarded path tested with fakes. Not run live: it needs a real VERIFIED `DECISION_FINALIZED` event, which only P1's pipeline can create (a test decision would be fake audit evidence) |
 
 FY made two manual SaucerSwap swaps in the SaucerSwap web app, from the audit account and from the trading account. They are wallet swaps outside AURA and are **not** evidence for this lane.
 
@@ -172,7 +180,7 @@ flowchart TB
   PREP["prepare.ts: prepareUniswapSwap<br/>guard + builder<br/>🧪 UNIT"]:::unit
   MM["MetaMask signing in browser<br/>⛔ not built"]:::missing
   URC["uniswap/receipt.ts<br/>canonical block, 2 confirmations,<br/>net USDC ≥ minOut<br/>✅ LIVE (smoke)"]:::live
-  STORE2["Intent + prepared-calldata storage<br/>⛔ contract notes 5–7"]:::missing
+  STORE2["uniswap/lane.ts + prepared-store.ts<br/>prepare once per intent, verify vs stored calldata<br/>🧪 UNIT"]:::unit
 
   API2["Uniswap Trading API"]:::ext
   SEPOLIA["Sepolia: Universal Router<br/>0x7E4f…43f3"]:::ext
@@ -195,10 +203,10 @@ flowchart TB
 | Strict decoder + deadline tightening | ✅ LIVE | Accepted the real v3 route; Trading API deadline shortened to 5 minutes |
 | Checked builder | ✅ LIVE | Exercised by the prepare simulation and by the operator smoke swap |
 | Real swap + receipt verifier | ✅ LIVE (operator smoke) | Tx `0xf1f1a838367ada6248ff08a721287caef7b7bb38b2fb9abbaaf4c2a4f1b5fbe0`, block 12279882, 46.760284 USDC received, verifier CONFIRMED and matched by an independent RPC read |
-| User-lane guard + `prepareUniswapSwap` | 🧪 UNIT | Needs a real audited decision, a stored intent and the signed-in session wallet |
+| User-lane guard + `prepareUniswapSwap` + user lane | 🧪 UNIT | `prepareUserSwap(intent, { sessionAddress })` and Sepolia `verifyTransaction` are wired. Needs a real audited decision and the signed-in session wallet |
 | Quote store | 🧪 UNIT | Fake-collection tests; not yet written to the live database |
 | MetaMask signing through the app | ⛔ MISSING | UI and route not built |
-| Intent and prepared-calldata storage, session binding | ⛔ MISSING | Shared-contract decisions for WY (FEEDBACK notes 5–7) |
+| Prepared-calldata storage (`executions`, kind `UNISWAP_PREPARED_V1`) | 🧪 UNIT | Built. Session binding is an optional second parameter that WY must approve and pass from the route (contract note 5) |
 
 **Important limit:** the live swap was an **operator smoke test** that FY approved directly, signed with FY's dev key, and run outside the app. It was **not** authorized by an AURA policy decision with an HCS audit record. It proves the provider integration and the verification code, not the AURA authorization path. **WEB-03 acceptance is still open.**
 
@@ -225,26 +233,28 @@ sequenceDiagram
   Note over R,H: P1 workflow: agents → policy decision ⛔
   R->>W: recordDecision(decision)
   W->>H: publish DECISION_FINALIZED, verify on mirror
-  R->>W: prepareUserSwap(intent, session) ⛔ notes 5–7
+  R->>W: prepareUserSwap(intent, { sessionAddress }) (session param needs WY approval)
   W->>Q: load quote + provider quote
   W->>T: /swap, then strict decode + deadline tightening
+  W->>Q: store prepared transaction once per intent (executions)
   W-->>U: UnsignedTransaction
   U->>S: sign and broadcast in MetaMask ⛔ UI
-  R->>W: verifyTransaction(sepolia, txHash, intentId) ⛔ wiring
-  W->>S: receipt, canonical block, net output check
+  R->>W: verifyTransaction(sepolia, txHash, intentId)
+  W->>S: receipt, canonical block, calldata = stored, net output check
   W-->>U: ExecutionReceipt (CONFIRMED / REVERTED / UNKNOWN)
 ```
+
+The autonomous flow is the same up to the decision. Then `executeAgentSwap(intent)` runs the guard (flags, kill switch, limits, stored quote, VERIFIED decision event), reserves the fee-inclusive daily budget atomically, stores the reservation with its pre-chosen transaction ID, signs and submits once from the trading account, and reconciles on the mirror. A repeat call for the same intent only reconciles.
 
 ## 6. What is not verified yet, and who unblocks it
 
 | Gap | Blocks | Owner |
 | --- | --- | --- |
-| Web3Service not in the app factory; no quote, audit or execution routes; no UI | Every lane in the running app | WY (factory, routes), FY (route handlers once contracts agreed) |
-| Contract notes 5–7: session wallet for `prepareUserSwap`, intent storage, prepared-calldata persistence | Uniswap prepare and verify through the app | WY + affected owners |
+| `createConfiguredWeb3Service` not yet passed to the app factory; no quote, audit or execution routes; no UI | Every lane in the running app | WY (one-line factory wiring, routes), FY (route handlers once contracts agreed) |
+| Contract approvals: `prepareUserSwap` session parameter, `executions` collection shared by four record kinds, approved-intent storage | Uniswap prepare through the app; autonomous lane through the app | WY + affected owners |
 | No real policy decision or HCS DECISION_FINALIZED event | Both guards; WEB-03 and WEB-05 acceptance | P1 (INT-01) |
 | No ENS-signed forecast | Live WEB-02 commit/reveal | P2 |
-| SaucerSwap executor not built; builder lacks gas and fee limits | Live autonomous swap | FY |
-| Daily budget reservation deferred | Enabling autonomous execution | FY (deferred) |
+| Guarded autonomous swap through `executeAgentSwap` | WEB-05 acceptance | Needs P1's first real decision event; then FY runs it with explicit approval |
 | App HCS publisher, audit, prediction and quote stores never run live | Live audit trail | FY, at INT-01 |
 | MetaMask signing flow | WEB-03 acceptance | WY / FY UI |
 | `next build` / `next dev` not run (they rewrite the frozen `AGENTS.md`) | Deployment evidence | Team baseline decision |
@@ -252,11 +262,12 @@ sequenceDiagram
 ## 7. Safety properties already in place
 
 - **Testnet only.** Hedera Testnet (296) and Ethereum Sepolia (11155111) are fixed in code; no mainnet IDs exist.
-- **Separate keys.** The HCS audit payer `0.0.11749638` is separate from the autonomous trading account `0.0.11755482`; the factory rejects equal IDs. User swaps are signed by the user's wallet, never by a server key in the app path.
+- **Separate keys.** The HCS audit payer `0.0.11749638` is separate from the autonomous trading account `0.0.11755482`; the initializer keeps the trading lanes closed if the IDs are equal. User swaps are signed by the user's wallet, never by a server key in the app path.
 - **Fail closed.** Guards report every violated rule, and missing evidence is a violation. Receipt checks return UNKNOWN rather than success when evidence is incomplete.
 - **No duplicate paid actions.** HCS and swap attempts record their transaction ID before signing. Uncertain outcomes are reconciled by ID, never resubmitted.
+- **Bounded autonomous spend.** Per-swap, daily (fee-inclusive, atomic per UTC day, never released), slippage, gas and fee caps come from `AURA_AGENT_*` with hard testnet ceilings; invalid values close the lane. Both execution flags and the kill switch are read on every call.
 - **Strict decoding.** Router calldata must re-encode byte for byte. Only reviewed command shapes are accepted, and the deadline is never extended.
-- **No fake evidence.** Test inputs live under `tests/` and are labelled. No smoke HCS event was published, and the operator smoke swap is recorded as such.
+- **No fake evidence.** Test inputs live under `tests/` and are labelled. No smoke HCS event was published. Both operator smoke swaps (Uniswap and SaucerSwap) bypass the guard and are recorded as smoke tests, not WEB-03/WEB-05 acceptance.
 - **Secrets.** Keys, the RPC URL and the API key stay in the ignored `.env.local`, and errors never echo them. Execution flags default to off.
 
 ## 8. Re-running the live checks
@@ -272,3 +283,5 @@ Run these from the repository root with Node 22. All are opt-in and skipped in C
 | Uniswap prepare + simulation | `AURA_LIVE=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/live/uniswap-prepare-simulation.live.test.ts` | Free, no signing |
 | MongoDB reservation recovery | `AURA_MONGO_RESERVATION_TEST=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/live/mongodb-reservation.live.test.ts` | Creates and removes a temporary collection |
 | Uniswap operator smoke swap | See `tests/live/uniswap-swap.live.test.ts` | **Spends testnet ETH.** Needs explicit approval; the existing journal blocks a repeat |
+| MongoDB daily budget race | `AURA_MONGO_BUDGET_TEST=1 node --env-file=.env.local node_modules/vitest/vitest.mjs run tests/live/mongodb-budget.live.test.ts` | Creates and removes a temporary collection |
+| SaucerSwap autonomous operator smoke swap | See `tests/live/saucerswap-swap.live.test.ts` | **Spends 1 HBAR + fee from the trading account.** Needs explicit approval; the journal `.env.saucerswap-smoke/attempt.json` blocks a repeat |

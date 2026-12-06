@@ -34,6 +34,16 @@ describe("parallel graph and analysis policy", () => {
     for (const role of ["market", "security", "liquidity"]) expect(events.findIndex(event => event.stage === role && event.status !== "RUNNING")).toBeLessThan(redteamStart);
     expect(events.at(-1)).toEqual({ stage: "policy", status: "SUCCEEDED" });
   });
+  it("awaits the specialist commitment boundary before red-team and isolates identity reducers", async () => {
+    let joined = false;
+    await runInvestigation("TEST", "0.0.123", 296, { now: () => now, loadObservations: async () => observations,
+      afterSpecialists: async state => { expect(state.marketReport).toBeTruthy(); expect(state.securityReport).toBeTruthy(); expect(state.liquidityReport).toBeTruthy(); joined = true; },
+      nodes: { redteam: async () => { expect(joined).toBe(true); return { redteamReport: report("redteam") }; } },
+    });
+    const failure = { status: "FAILED" as const, reason: "test-only missing signer" };
+    expect(mergeUpdates({ reportIdentities: { market: failure } }, { reportIdentities: { security: failure } }).reportIdentities).toEqual({ market: failure, security: failure });
+    expect(() => mergeUpdates({ reportIdentities: { market: failure } }, { reportIdentities: { market: failure } })).toThrow("Duplicate report identity");
+  });
   it("screens native HTS controls without demanding EVM source, while retaining unknown authority risk", async () => {
     const state = completeState(10);
     state.observations = { market: observations.market, liquidity: observations.liquidity,

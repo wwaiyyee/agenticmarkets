@@ -81,6 +81,7 @@ export async function analyzeStoredTrade(record: TradeAnalysisRecord, deps: Deps
     now,
     onProgress: progress,
     liquidityIdentity: { service: services.ens, parentName: config.ENS_PARENT_NAME },
+    reportIdentity: { service: services.ens, parentName: config.ENS_PARENT_NAME },
     loadObservations: async (query, signal) => {
       let facts = {};
       await report("sources", "RUNNING", "Reading network-bound market, security and liquidity providers.");

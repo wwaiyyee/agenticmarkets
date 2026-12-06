@@ -21,6 +21,7 @@ const Report = z.object({ status: z.enum(["AVAILABLE", "PARTIAL", "UNAVAILABLE"]
   method: z.string().optional(), role: z.string().optional(), timestamp: z.string().optional(), confidence: z.number().min(0).max(100).optional(),
   evidence: z.array(z.object({ value: z.union([z.string(), z.number()]), source: z.string(), observedAt: z.string(), blockRef: z.string().optional(), payloadDigest: z.string().optional() })) });
 export const AnalysisResultSchema = z.object({
+  reportIdentities: z.partialRecord(z.enum(["market", "security", "liquidity", "redteam", "simulation", "decision"]), LiquidityIdentitySchema).optional(),
   liquidityIdentity: LiquidityIdentitySchema.optional(),
   proposal: ProposalResultSchema.optional(),
   instrument: z.object({ name: z.string(), tokenId: z.string(), network: z.string(), note: z.string() }).optional(),

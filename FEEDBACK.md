@@ -989,3 +989,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: no prerequisite stops this P1 slice; user approval/continuation and the single-page view follow as separate atomic changes. No on-chain or paid model call performed.
 - Contract change: none to shared service interfaces/schemas; additive private progress/status fields.
 - Next task: immutable owner-bound approve/decline action and simple persisted workflow UI.
+
+### 2026-12-06 — Person 1 — AI-01/ENS-06 specialist join and per-agent attribution
+- Status: IN_REVIEW.
+- Delivered / files: LangGraph now has an awaited merge/commit boundary between the parallel specialists and Red-team. Added P1 shared-interface report signing for all six roles, with exact report/source/quote binding, role-specific ENS identities and signature verification. Distinct per-role identity updates merge without overwriting; duplicate identity writes reject. Missing signers preserve honest analytical findings while withholding execution attribution.
+- Tests run and results: PASS 24 focused graph/persisted-analysis tests, strict typecheck/full lint and diff whitespace; existing ENS/Liquidity integration tests also passed before runtime hookup. No live signer/provider mutation.
+- Evidence / PR / sanitized references: join-order and independent identity-reducer regressions plus actual test-key liquidity signature/modified-report checks in persisted analysis tests.
+- Blocker / owner / next action: none for P1 integration implementation; actual configured per-agent signing availability remains runtime evidence. ENS/Web3 internals and shared interfaces unchanged.
+- Contract change: additive P1-private reportIdentities projection and injectable post-specialist boundary only.
+- Next task: durable user review/continuation, forecast/evaluation adapters and simple workflow page.

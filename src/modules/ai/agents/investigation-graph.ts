@@ -14,6 +14,7 @@ import { AnalysisRequestSchema, validateObservations, type AnalysisRequest } fro
 import { InternalReportSchema, unavailable } from "./report";
 import { evaluatePolicy, type PolicyDecision } from "../policy";
 import type { ProgressReporter } from "@/lib/investigation-progress";
+import { signAgentReport, type ReportIdentityDependencies } from "../report-identity";
 
 type Role = AgentReport["role"];
 type Node = (state: InvestigationState, signal: AbortSignal) => Promise<Partial<InvestigationState>>;
@@ -29,6 +30,9 @@ export interface InvestigationDependencies {
   /** Opaque server-owned ID binds report signatures to the persisted trade request. */
   investigationId?: string;
   onProgress?: ProgressReporter;
+  reportIdentity?: ReportIdentityDependencies;
+  /** Forecast signing/commitment joins all three specialists before adversarial review. */
+  afterSpecialists?: (state: InvestigationState) => Promise<void>;
 }
 export interface InvestigationResult extends InvestigationState { policy: PolicyDecision; completedStages: string[] }
 
@@ -44,8 +48,13 @@ export async function bounded<T>(operation: (signal: AbortSignal) => Promise<T>,
 
 /** Each specialist owns distinct output keys. Parallel writes cannot silently overwrite. */
 export function mergeUpdates(left: Partial<InvestigationState>, right: Partial<InvestigationState>): Partial<InvestigationState> {
-  for (const key of Object.keys(right)) if (key in left) throw new Error(`Duplicate specialist output: ${key}`);
-  return { ...left, ...right };
+  for (const key of Object.keys(right)) if (key in left && key !== "reportIdentities") throw new Error(`Duplicate specialist output: ${key}`);
+  const identities = { ...left.reportIdentities };
+  for (const [role, identity] of Object.entries(right.reportIdentities ?? {})) {
+    if (role in identities) throw new Error(`Duplicate report identity: ${role}`);
+    identities[role as Role] = identity;
+  }
+  return { ...left, ...right, ...(Object.keys(identities).length ? { reportIdentities: identities } : {}) };
 }
 const GraphState = Annotation.Root({
   input: Annotation<InvestigationState>(),
@@ -88,7 +97,17 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
       if (report.role !== role) throw new Error("Specialist role mismatch");
       for (const field of Object.keys(output)) if (field !== "errors" && !ownedOutputs[role].includes(field)) throw new Error("Specialist wrote unowned state");
       const { errors = [], ...updates } = output;
-      if (role === "liquidity" && deps.liquidityIdentity) {
+      if (deps.reportIdentity) {
+        try {
+          const signedReport = await bounded(() => signAgentReport(state, report, investigationId, deps.reportIdentity!), timeout);
+          updates.reportIdentities = { [role]: { status: "VERIFIED", signedReport } };
+          if (role === "liquidity") updates.liquidityIdentity = { status: "VERIFIED", signedReport };
+        } catch {
+          updates.reportIdentities = { [role]: { status: "FAILED", reason: "Matching ENS signer or verifiable source-backed report is unavailable." } };
+          errors.push(`${role}: identity verification unavailable; findings retained for review only`);
+        }
+      }
+      if (role === "liquidity" && deps.liquidityIdentity && !deps.reportIdentity) {
         try {
           const signedReport = await bounded(() => signAndVerifyLiquidity(state, report, investigationId, deps.liquidityIdentity!), timeout);
           updates.liquidityIdentity = { status: "VERIFIED", signedReport };
@@ -118,13 +137,17 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
   return new StateGraph(GraphState)
     .addNode("market", tracked("market")).addNode("security", tracked("security")).addNode("liquidity", tracked("liquidity"))
     .addNode("redteam", tracked("redteam")).addNode("simulation", tracked("simulation")).addNode("decision", tracked("decision"))
+    .addNode("merge_commit", async graph => {
+      await deps.afterSpecialists?.({ ...graph.input, ...graph.updates, errors: graph.errors });
+      return {};
+    })
     .addNode("evaluate_policy", async graph => {
       const policy = evaluatePolicy({ ...graph.input, ...graph.updates, errors: graph.errors }, (deps.now ?? Date.now)());
       await deps.onProgress?.("policy", { status: "SUCCEEDED", updatedAt: policy.timestamp, detail: `Policy evaluated: ${policy.analysisRecommendation}.` });
       return { policy, completedStages: ["policy"] };
     })
     .addEdge(START, "market").addEdge(START, "security").addEdge(START, "liquidity")
-    .addEdge(["market", "security", "liquidity"], "redteam")
+    .addEdge(["market", "security", "liquidity"], "merge_commit").addEdge("merge_commit", "redteam")
     .addEdge("redteam", "simulation").addEdge("simulation", "decision").addEdge("decision", "evaluate_policy").addEdge("evaluate_policy", END)
     .compile();
 }

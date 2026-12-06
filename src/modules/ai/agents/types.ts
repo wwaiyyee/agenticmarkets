@@ -9,6 +9,7 @@ import type { StressSummary } from '../simulation/engine';
 import type { ObservationSet } from '../evidence';
 import type { TechnicalSignal } from '../analysis/indicators';
 import type { LiquidityIdentityResult } from '../liquidity-identity';
+import type { ReportIdentity } from '../report-identity';
 
 /**
  * Shared state passed between agents in the LangGraph workflow
@@ -38,6 +39,7 @@ export interface InvestigationState {
   volume24h?: number;
   liquidityReport?: AgentReport;
   liquidityIdentity?: LiquidityIdentityResult;
+  reportIdentities?: Partial<Record<AgentReport["role"], ReportIdentity>>;
   
   // Red-team analysis
   redteamReport?: AgentReport;

@@ -9,7 +9,7 @@ Reviewed 2026-12-06 on `wy`, Person 1 integration scope. This is a mutable worki
 - [ ] R03 / AI-06 IN_REVIEW (engine; live verifier integration pending): repair evaluation against existing SignedPrediction/VerificationResult contracts; withhold scores until commitment, original-payload signature and historical identity are verified. Evidence: tamper, missing historical proof and non-live failures.
 - [ ] R04 / AI-06 IN_REVIEW (pure scoring/aggregation; storage/UI pending): exact Brier result serialization; deduplicated identity-scoped aggregation; coverage denominator includes every committed forecast; empty samples have no invented score. Evidence: vectors, replay, pending and empty-sample tests.
 - [ ] R05 / AI-05 IN_PROGRESS (dispatch/schema repaired; durable trigger/live recovery pending): repair Workflow dispatch and validated schedule storage; recover admission uncertainty without duplicate runs. Evidence: concurrent scheduling, changed terms, restart and dispatch-retry tests.
-- [ ] R06 / BASE-01: lint, strict typecheck, unit/contracts, production build and reproducible npm install. Preserve unrelated staged changes.
+- [ ] R06 / BASE-01 IN_REVIEW (clean install/lint/typecheck/648 tests/build PASS; baseline separately blocked): lint, strict typecheck, unit/contracts, production build and reproducible npm install. Preserve unrelated staged changes.
 - [ ] R07 / team BLOCKED: resolve frozen IMPLEMENTATION.md ownership differences against kickoff outside implementation workflow. Do not edit baselines or bypass check.
 
 ## 1. Presentation and wallet (P1; UI-01/02/03, F-01)

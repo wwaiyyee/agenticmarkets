@@ -1341,3 +1341,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: exact 21st package sources remain account-gated/HTTP 403; disclosed original local equivalents based on public demos. Team owns baseline conflict; user reviews desktop/phone layout with existing authenticated investigation.
 - Contract change: none; APIs, module boundaries, schemas, authorization and private forecast boundary unchanged.
 - Next task: user acceptance of centered connected navbar and fully expanded graph/timeline, then next selected component.
+
+### 2026-12-06 — Person 1 — UI-01 compact navbar and neutral status card
+- Status: IN_REVIEW.
+- Delivered / files: globals.css; connected wallet controls share a non-wrapping grid row, reduced button sizes/padding/avatar, single-row tablet navbar and compact brand/wallet row on phones (nav links stay on their centered second row). Equal desktop side tracks retained. Live status card removes state-colored top border, phase/pulse/expiry accents; state wording stays intact and progress/primary action remain pink.
+- Tests run and results: PASS lint, strict typecheck, 24 focused shell/wallet/run-view tests, whitespace. Browser visual acceptance pending.
+- Evidence / PR / sanitized references: CSS presentation only, no provider/auth/action mutation.
+- Blocker / owner / next action: blueprint registry returned 403; public preview inspected for the next graph change. No frozen-file mutation.
+- Contract change: none.
+- Next task: selected sticky detail panel left, blueprint-style read-only workflow graph right.

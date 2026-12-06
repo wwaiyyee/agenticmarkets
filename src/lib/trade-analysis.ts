@@ -20,6 +20,9 @@ import type { ProgressReporter } from "./investigation-progress";
 import { commitMarketForecast, investigationForecastDeps, marketSigningKey, type ForecastOutcome } from "./forecast-commitment";
 import type { InvestigationState } from "@/modules/ai/agents/types";
 
+/** Optional paid service (WEB-07) is not enabled; when it is, the fee-benefit comparison must PASS again. */
+const SERVICE_FEE_CHARGED = false;
+
 type Deps = {
   origin?: () => string | undefined;
   session?: (request: Request) => Promise<{ address: string } | null>;
@@ -125,9 +128,10 @@ export async function analyzeStoredTrade(record: TradeAnalysisRecord, deps: Deps
     analysis: AnalysisResultSchema.parse({ ...analysis, chartHistory: analysis.priceHistory ?? [],
       instrument: { name: input.tokenSymbol, tokenId: input.tokenOut, network: input.network === "hedera-testnet" ? "Hedera Testnet" : "Ethereum Sepolia",
         note: "Requested destination label; token identifier and provider evidence are authoritative. Native-input quote preview only. No swap or service payment was submitted." } }),
-    trade: { investigationId: id, request, roster, quoteResult, economicDecision: "FAIL", executionAuthorized: false,
-      economicReasons: ["A matched standard/optimized comparison and complete measured per-run operating costs are not recorded.",
-        "All required risk evidence must pass before economic eligibility; a quote and an ENS signature alone do not establish user benefit."] },
+    trade: { investigationId: id, request, roster, quoteResult, economicDecision: SERVICE_FEE_CHARGED ? "FAIL" : "NOT_APPLICABLE", executionAuthorized: false,
+      economicReasons: SERVICE_FEE_CHARGED
+        ? ["A matched standard/optimized comparison and complete measured per-run operating costs are not recorded."]
+        : ["No AURA service fee is charged, so there is no fee for the route to beat. Risk policy, signed reports, the committed forecast, quote binding and the transaction guard still decide execution."] },
   });
   return result;
 }

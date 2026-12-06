@@ -38,7 +38,7 @@ export async function runApprovalGraph(record: TradeAnalysisRecord, deps: Approv
       if (!review.authorizeExecution) reasons.push("The owner approved review only; no swap was requested.");
       if (!deps.executionEnabled || record.network === "hedera-testnet" && !deps.autonomousEnabled) reasons.push("The configured testnet execution lane is disabled.");
       if (analysis.policy.analysisRecommendation !== "LOW_RISK") reasons.push(...(analysis.policy.reasons?.length ? analysis.policy.reasons : ["Deterministic policy requires review or rejection."]));
-      if (trade.economicDecision !== "PASS") reasons.push(...trade.economicReasons);
+      if (trade.economicDecision !== "PASS" && trade.economicDecision !== "NOT_APPLICABLE") reasons.push(...trade.economicReasons);
       if (!analysis.stressResults?.validation?.decisionReady) reasons.push("Required stress evidence or measured limits did not pass.");
       const roles = ["market", "security", "liquidity", "redteam", "simulation", "decision"] as const;
       if (trade.roster.length !== 6 || new Set(trade.roster.map(agent => agent.role)).size !== 6 || new Set(trade.roster.map(agent => agent.signingAddress.toLowerCase())).size !== 6) reasons.push("Six distinct role-isolated ENS identities are required.");

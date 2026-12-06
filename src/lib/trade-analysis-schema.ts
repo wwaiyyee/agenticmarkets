@@ -28,7 +28,8 @@ export const TradeAnalysisMetaSchema = z.object({
   investigationId: z.string().regex(/^[a-f0-9]{64}$/), request: TradeRequestSchema,
   roster: z.array(AgentIdentitySchema),
   quoteResult: TradeQuoteResultSchema,
-  economicDecision: z.enum(["PASS", "FAIL", "UNAVAILABLE"]), economicReasons: z.array(z.string()), executionAuthorized: z.literal(false),
+  // NOT_APPLICABLE: no AURA service fee is charged, so there is no fee for the route to beat (WEB-07 payments are off).
+  economicDecision: z.enum(["PASS", "FAIL", "UNAVAILABLE", "NOT_APPLICABLE"]), economicReasons: z.array(z.string()), executionAuthorized: z.literal(false),
 });
 export const StoredTradeResultSchema = z.object({ analysis: AnalysisResultSchema, trade: TradeAnalysisMetaSchema, telemetry: InvestigationTelemetrySchema.optional() });
 export const TradeAnalysisStatusSchema = z.object({

@@ -55,3 +55,21 @@ it("does not execute on pending/failed audit publication and rejects changed rev
   record.review!.resultDigest = "b".repeat(64);
   await expect(runApprovalGraph(record, deps)).rejects.toThrow("binding mismatch");
 });
+it("treats economics as not applicable only when no fee is charged; FAIL and UNAVAILABLE still block", async () => {
+  const { record, deps, execute } = setup();
+  record.result!.trade.economicDecision = "NOT_APPLICABLE";
+  record.result!.trade.economicReasons = ["No AURA service fee is charged."];
+  record.review!.resultDigest = sha256Hex(canonicalizeJson(record.result));
+  expect((await runApprovalGraph(record, deps)).decision?.decision).toBe("APPROVE");
+  for (const decision of ["FAIL", "UNAVAILABLE"] as const) {
+    const blocked = setup();
+    blocked.record.result!.trade.economicDecision = decision;
+    blocked.record.result!.trade.economicReasons = ["Fee benefit not shown."];
+    blocked.record.review!.resultDigest = sha256Hex(canonicalizeJson(blocked.record.result));
+    const result = await runApprovalGraph(blocked.record, blocked.deps);
+    expect(result.status).toBe("INELIGIBLE");
+    expect(result.reasons).toContain("Fee benefit not shown.");
+    expect(blocked.execute).not.toHaveBeenCalled();
+  }
+  expect(execute).toHaveBeenCalledOnce();
+});

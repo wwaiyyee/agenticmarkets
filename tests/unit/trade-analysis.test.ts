@@ -101,7 +101,7 @@ describe("persisted authenticated Web3 → six agents → ENS workflow", () => {
     expect(result.result?.analysis.completedStages).toHaveLength(7);
     expect(result.result?.analysis.liquidityReport.reasoning).toContain("42 bps");
     expect(result.result?.trade.quoteResult.status).toBe("AVAILABLE");
-    expect(result.result?.trade.economicDecision).toBe("FAIL");
+    expect(result.result?.trade.economicDecision).toBe("NOT_APPLICABLE");
     expect(result.result?.trade.executionAuthorized).toBe(false);
     expect(h.saveQuote).toHaveBeenCalledWith(h.quote);
     const proof = result.result!.analysis.liquidityIdentity;

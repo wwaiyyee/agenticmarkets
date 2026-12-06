@@ -1,8 +1,18 @@
 import { createHistoryHandler } from "@/lib/history";
 import { createTradeAnalysisHandlers } from "@/lib/trade-analysis";
-import { dispatchTradeAnalysis } from "@/lib/trade-analysis-dispatch";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const GET = createHistoryHandler();
-export const POST = createTradeAnalysisHandlers({ dispatch: dispatchTradeAnalysis }).POST;
+
+// Workflow dispatch is optional; inline execution is the fallback.
+let dispatch: ((id: string) => Promise<void>) | undefined;
+try {
+  // Dynamic import allows graceful degradation when workflow package is unavailable.
+  const { dispatchTradeAnalysis } = await import("@/lib/trade-analysis-dispatch");
+  dispatch = dispatchTradeAnalysis;
+} catch {
+  // Workflow API not available; investigations run inline.
+}
+
+export const POST = createTradeAnalysisHandlers({ dispatch }).POST;

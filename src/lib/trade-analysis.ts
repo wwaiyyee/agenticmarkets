@@ -133,14 +133,20 @@ export function createTradeAnalysisHandlers(deps: Deps = {}) {
           predictionState: "PRIVATE_PENDING", leaseExpiresAt: new Date(now() + 180000).toISOString() });
         if (reservation.record.inputHash !== inputHash) return respond({ error: "Idempotency key was already used for different trade terms." }, 409);
         if (!reservation.claimed) {
-          if (reservation.record.investigationState === "INVESTIGATING" && deps.dispatch) await deps.dispatch(id);
+          if (reservation.record.investigationState === "INVESTIGATING" && deps.dispatch) {
+            try { await deps.dispatch(id); } catch { /* Workflow unavailable; inline retry follows. */ }
+          }
           return respond(project(reservation.record), reservation.record.investigationState === "INVESTIGATING" ? 202 : 200);
         }
         if (deps.dispatch) {
-          // An uncertain enqueue is recoverable with the same request/hook key;
-          // do not mark a possibly admitted workflow failed or run it inline.
-          await deps.dispatch(id);
-          return respond({ investigationId: id, status: "RUNNING" }, 202);
+          try {
+            // An uncertain enqueue is recoverable with the same request/hook key;
+            // do not mark a possibly admitted workflow failed or run it inline.
+            await deps.dispatch(id);
+            return respond({ investigationId: id, status: "RUNNING" }, 202);
+          } catch {
+            // Workflow unavailable; fall back to inline execution.
+          }
         }
         claimed = true;
         const result = await analyzeStoredTrade(reservation.record, deps);

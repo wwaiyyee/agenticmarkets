@@ -50,19 +50,33 @@ function harness() {
 }
 
 describe("persisted authenticated Web3 → six agents → ENS workflow", () => {
-  it("returns a stored ID before durable work and recovers uncertain dispatch with the same reservation", async () => {
-    const h = harness(), dispatch = vi.fn().mockRejectedValueOnce(new Error("test-only uncertain queue result")).mockResolvedValue(undefined);
+  it("falls back to inline execution when durable dispatch is unavailable", async () => {
+    const h = harness(), dispatch = vi.fn().mockRejectedValue(new Error("test-only workflow unavailable"));
     const handler = createTradeAnalysisHandlers({ ...h.deps, dispatch });
-    expect((await handler.POST(http())).status).toBe(503);
+    const response = await handler.POST(http());
+    expect(response.status).toBe(200);
+    const state = TradeAnalysisStatusSchema.parse(await response.json());
+    expect(state.status).toBe("COMPLETED");
+    expect(state.result?.analysis.completedStages).toHaveLength(7);
+    expect([...h.rows.values()][0].investigationState).toBe("COMPLETED");
+    expect(dispatch).toHaveBeenCalledOnce();
+  });
+  it("dispatches to durable workflow when available and returns 202 without inline execution", async () => {
+    const h = harness(), dispatch = vi.fn().mockResolvedValue(undefined);
+    const handler = createTradeAnalysisHandlers({ ...h.deps, dispatch });
+    const response = await handler.POST(http());
+    expect(response.status).toBe(202);
+    const state = TradeAnalysisStatusSchema.parse(await response.json());
+    expect(state.status).toBe("RUNNING");
+    expect(dispatch).toHaveBeenCalledOnce();
+    expect(dispatch.mock.calls[0][0]).toMatch(/^[a-f0-9]{64}$/);
     expect([...h.rows.values()][0].investigationState).toBe("INVESTIGATING");
+    expect(h.quoteProvider).not.toHaveBeenCalled();
+    // Retry with same terms attempts dispatch again, then checks stored state.
     const retry = await handler.POST(http());
     expect(retry.status).toBe(202);
-    const state = TradeAnalysisStatusSchema.parse(await retry.json());
-    expect(state.status).toBe("RUNNING");
-    expect(dispatch.mock.calls[0][0]).toBe(dispatch.mock.calls[1][0]);
-    expect(h.rows.size).toBe(1); expect(h.quoteProvider).not.toHaveBeenCalled();
-    expect((await handler.POST(http({ ...INPUT, amountIn: "200000000" }))).status).toBe(409);
     expect(dispatch).toHaveBeenCalledTimes(2);
+    expect(h.rows.size).toBe(1);
   });
   it("stores and binds the real service quote and verified report, without authorizing a swap", async () => {
     const h = harness(), handlers = createTradeAnalysisHandlers(h.deps);

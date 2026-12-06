@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useAccount } from "wagmi";
 import Link from "next/link";
+import { LiveGraphVisualizer, type LiveAgentMessage, type LiveChallenge, type LiveGraphEvent } from "@/components/LiveGraphVisualizer";
 
 interface InvestigationStatus {
   investigationId: string;
@@ -25,6 +26,11 @@ interface InvestigationStatus {
   };
   completedStages: string[];
   errors: string[];
+  agentMessages?: LiveAgentMessage[];
+  redTeamChallenges?: LiveChallenge[];
+  events?: LiveGraphEvent[];
+  reinvestigationRound?: number;
+  finalReport?: { reportHash: string; markdownSummary: string };
   userApprovedAt?: string;
   userRejectedAt?: string;
 }
@@ -39,9 +45,6 @@ export default function WorkflowPage() {
   const [status, setStatus] = useState<InvestigationStatus | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
-  const [consentToAudit, setConsentToAudit] = useState(false);
-  const [consentToExecution, setConsentToExecution] = useState(false);
 
   // Poll for status updates
   useEffect(() => {
@@ -116,10 +119,7 @@ export default function WorkflowPage() {
       const res = await fetch(`/api/investigations/${investigationId}/approve`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          consentToAudit,
-          consentToExecution,
-        }),
+        body: JSON.stringify({}),
       });
       
       if (!res.ok) {
@@ -269,6 +269,19 @@ export default function WorkflowPage() {
               })}
             </div>
             
+            <div className="mt-4">
+              <LiveGraphVisualizer
+                investigationState={status.state}
+                completedStages={status.completedStages}
+                reports={status.reports}
+                events={status.events ?? []}
+                agentMessages={status.agentMessages ?? []}
+                redTeamChallenges={status.redTeamChallenges ?? []}
+                reinvestigationRound={status.reinvestigationRound ?? 0}
+                finalReportHash={status.finalReport?.reportHash}
+              />
+            </div>
+
             {status.errors.length > 0 && (
               <div className="mt-4 bg-red-50 border border-red-200 rounded p-3">
                 <div className="font-medium text-red-800 mb-1">Errors:</div>
@@ -315,34 +328,16 @@ export default function WorkflowPage() {
             <div className="bg-white rounded-lg border p-6">
               <h2 className="text-xl font-semibold mb-4">4. Review and Approve</h2>
               
-              <div className="space-y-3 mb-4">
-                <label className="flex items-center">
-                  <input
-                    type="checkbox"
-                    checked={consentToAudit}
-                    onChange={(e) => setConsentToAudit(e.target.checked)}
-                    className="mr-2"
-                  />
-                  <span className="text-sm">I consent to recording this decision on Hedera Consensus Service (HCS)</span>
-                </label>
-                
-                <label className="flex items-center">
-                  <input
-                    type="checkbox"
-                    checked={consentToExecution}
-                    onChange={(e) => setConsentToExecution(e.target.checked)}
-                    className="mr-2"
-                  />
-                  <span className="text-sm">I consent to execution if policy approves (requires transaction guards)</span>
-                </label>
-              </div>
+              <p className="text-sm text-gray-600 mb-4">
+                Acknowledge that you have reviewed the reports. Web3 execution remains blocked until verified forecast and HCS proofs, a current quote and a server-authorized intent are available.
+              </p>
               
               <button
                 onClick={handleApprove}
-                disabled={loading || !consentToAudit}
+                disabled={loading}
                 className="w-full bg-green-600 text-white rounded px-4 py-2 font-medium hover:bg-green-700 disabled:opacity-50"
               >
-                {loading ? "Approving..." : "Approve Investigation"}
+                {loading ? "Approving..." : "Acknowledge Review"}
               </button>
               
               {error && (
@@ -355,7 +350,7 @@ export default function WorkflowPage() {
           
           {status.userApprovedAt && (
             <div className="bg-green-50 border border-green-200 rounded p-4">
-              <div className="font-semibold text-green-800">✓ Investigation Approved</div>
+              <div className="font-semibold text-green-800">Review Acknowledged</div>
               <div className="text-sm text-green-700">Approved at: {new Date(status.userApprovedAt).toLocaleString()}</div>
             </div>
           )}

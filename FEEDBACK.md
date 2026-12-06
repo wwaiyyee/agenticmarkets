@@ -1029,3 +1029,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: HCS signing/commitment/evaluation source integration remains BLOCKED as above; no paid operation was performed. WAITING is review-only, never execution authorization.
 - Contract change: no shared service contracts; additive P1 callback and status projection.
 - Next task: detailed persisted graph view and durable dispatch; execution remains independently guarded.
+
+### 2026-12-06 — Person 1 — UI-01 review authorization correction
+- Status: IN_REVIEW.
+- Delivered / files: adopted approval draft; acknowledgment cannot convert REVIEW into execution permission or automatically submit a paid HCS event. Added origin, rate and body-size checks; removed request-body logging and corrected workflow-page copy.
+- Tests run and results: PASS 2 route regressions (review stays ineligible; cross-origin rejected), full lint/typecheck PASS before test addition; commit hook rechecks.
+- Evidence / PR / sanitized references: no HCS invocation during review test. No live mutation.
+- Blocker / owner / next action: existing typed approval/intent workflow remains the integration path; legacy investigation acknowledgment cannot substitute for it.
+- Contract change: none to shared services; legacy canExecute now correctly false.
+- Next task: persisted graph view and durable worker dispatch.

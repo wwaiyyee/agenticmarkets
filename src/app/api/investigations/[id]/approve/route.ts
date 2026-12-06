@@ -10,16 +10,14 @@ import { z } from "zod";
 import { createAuthHandlers } from "@/lib/auth";
 import { COLLECTIONS, getCollection } from "@/lib/mongodb";
 import { createInvestigationStore } from "@/lib/investigation-store";
-import { createServiceRegistry } from "@/lib/services";
-import { calculateReportHash, transformPolicyForAudit } from "@/lib/policy-transform";
+import { loadServerConfig } from "@/lib/config";
+import { mongoRateLimiter } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const ApproveRequestSchema = z.object({
   notes: z.string().max(500).optional(),
-  consentToAudit: z.boolean(),
-  consentToExecution: z.boolean(),
 });
 
 export async function POST(
@@ -28,6 +26,8 @@ export async function POST(
 ) {
   const params = await context.params;
   try {
+    const origin = loadServerConfig().APP_ORIGIN;
+    if (!origin || request.headers.get("origin") !== origin) return NextResponse.json({ error: "Origin mismatch" }, { status: 403 });
     // Check authentication
     const auth = createAuthHandlers();
     const session = await auth.getSessionFromRequest(request);
@@ -37,8 +37,11 @@ export async function POST(
     
     const investigationId = params.id;
     
-    // Parse request
-    const body = await request.json();
+    if (!(await mongoRateLimiter.consume(`investigation-review:${session.address.toLowerCase()}`, 5, 60000, new Date())).allowed) return NextResponse.json({ error: "Review rate limit reached" }, { status: 429 });
+    const text = await request.text();
+    if (text.length > 2048) return NextResponse.json({ error: "Request too large" }, { status: 413 });
+    let body: unknown;
+    try { body = JSON.parse(text); } catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
     const parsed = ApproveRequestSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid request", details: parsed.error.format() }, { status: 400 });
@@ -65,59 +68,20 @@ export async function POST(
       return NextResponse.json({ error: "Cannot approve a rejected investigation" }, { status: 400 });
     }
     
-    // Check required consents
-    if (!parsed.data.consentToAudit) {
-      return NextResponse.json({ error: "Must consent to HCS audit recording" }, { status: 400 });
-    }
-    
     // Approve investigation
     await store.approve(investigationId, session.address, parsed.data.notes);
-    
-    // Record decision to HCS audit trail (if configured)
-    let auditReceipt = null;
-    let auditError = null;
-    try {
-      const services = createServiceRegistry();
-      
-      // Transform AI policy decision to shared schema format
-      const reportHash = calculateReportHash(record);
-      const sharedPolicy = transformPolicyForAudit(
-        record.policy,
-        investigationId,
-        reportHash
-        // quoteId can be added when quote integration is complete
-      );
-      
-      // Record to HCS (throws ServiceUnavailableError if not configured)
-      auditReceipt = await services.web3.recordDecision(sharedPolicy);
-    } catch (error) {
-      auditError = error instanceof Error ? error.message : String(error);
-      console.warn("HCS recordDecision skipped:", auditError);
-      // Continue - approval is logged locally, HCS recording is optional for MVP
-    }
-    
-    // If execution consent given and policy is REVIEW (not REJECT), can proceed to guards
-    // (This would integrate with WEB-05 execution guards)
-    const canExecute = parsed.data.consentToExecution && record.policy.decision === "REVIEW";
     
     return NextResponse.json({
       investigationId,
       approved: true,
-      canExecute,
-      auditReceipt: auditReceipt ? {
-        topicId: auditReceipt.topicId,
-        sequenceNumber: auditReceipt.sequenceNumber,
-        state: auditReceipt.state,
-      } : null,
-      auditError,
-      message: canExecute 
-        ? "Investigation approved. REVIEW policy allows execution with guards validation."
-        : "Investigation approved. Execution blocked by REJECT policy or no consent.",
-    });
-    
+      canExecute: false,
+      auditReceipt: null,
+      message: "Review acknowledged. Verified forecast, HCS decision proof and a server-authorized trade intent are still required for Web3 execution.",
+    }, { headers: { "Cache-Control": "private, no-store" } });
+
   } catch (error) {
     const errorMsg = error instanceof Error ? error.message : String(error);
-    console.error("Approve investigation error:", error);
+
     return NextResponse.json(
       { error: errorMsg.includes("already approved") ? errorMsg : "Failed to approve investigation" },
       { status: error instanceof Error && errorMsg.includes("already approved") ? 409 : 500 }

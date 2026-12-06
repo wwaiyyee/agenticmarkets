@@ -1,22 +1,10 @@
 "use client";
-import { EconomicPanel, ProposalResultSchema } from "./EconomicPanel";
+import { EconomicPanel } from "./EconomicPanel";
 import { useState } from "react";
-import { z } from "zod";
+import type { AnalysisResult } from "@/lib/analysis-result-schema";
+export { AnalysisResultSchema, type AnalysisResult } from "@/lib/analysis-result-schema";
 import { agentRoles } from "@/lib/agentRoles";
-import { LiquidityIdentityProof, LiquidityIdentitySchema } from "./LiquidityIdentityProof";
-const Report = z.object({ status: z.enum(["AVAILABLE", "PARTIAL", "UNAVAILABLE"]), recommendation: z.string(), riskScore: z.number().finite().optional(), reasoning: z.string(), evidence: z.array(z.object({ value: z.union([z.string(), z.number()]), source: z.string(), observedAt: z.string() })) });
-export const AnalysisResultSchema = z.object({
-  liquidityIdentity: LiquidityIdentitySchema.optional(),
-  proposal: ProposalResultSchema.optional(),
-  instrument: z.object({ name: z.string(), tokenId: z.string(), network: z.string(), note: z.string() }).optional(),
-  providerFacts: z.unknown().optional(), currentPrice: z.number().finite().optional(), poolLiquidity: z.number().finite().optional(), volume24h: z.number().finite().optional(),
-  chartHistory: z.array(z.object({ timestamp: z.number(), price: z.number().finite().positive() })).optional(),
-  completedStages: z.array(z.string()), errors: z.array(z.string()),
-  marketReport: Report, securityReport: Report, liquidityReport: Report, redteamReport: Report, simulationReport: Report, decisionReport: Report,
-  policy: z.object({ decision: z.string(), executionEligible: z.literal(false), executionBlockers: z.array(z.string()) }),
-  stressResults: z.object({ total: z.number(), passed: z.number(), failed: z.number(), unavailable: z.number(), validation: z.object({ passed: z.number(), failed: z.number(), missingEvidence: z.number(), scenarioBreaches: z.number(), decisionReady: z.boolean() }).optional(), results: z.array(z.object({ validationStatus: z.enum(["PASS", "FAIL"]).optional(), failureKind: z.enum(["MISSING_EVIDENCE", "SCENARIO_LIMIT"]).optional(), id: z.string(), question: z.string(), category: z.string().optional(), status: z.string(), reason: z.string(), metrics: z.record(z.string(), z.string()).optional() })) }),
-});
-export type AnalysisResult = z.infer<typeof AnalysisResultSchema>;
+import { LiquidityIdentityProof } from "./LiquidityIdentityProof";
 const money = (v: number | undefined) => v === undefined ? "Not measured" : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: v < 1 ? 6 : 2 }).format(v);
 const date = (v: number) => new Date(v).toISOString().slice(5, 16).replace("T", " ");
 function PriceChart({ samples }: { samples: { timestamp: number; price: number }[] }) {

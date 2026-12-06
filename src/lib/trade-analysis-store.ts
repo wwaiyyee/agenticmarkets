@@ -1,0 +1,67 @@
+import "server-only";
+import { MongoServerError, type Collection, type Document } from "mongodb";
+import { z } from "zod";
+import { InvestigationSummarySchema } from "./history-schema";
+import { StoredTradeResultSchema, TradeAnalysisInputSchema, type StoredTradeResult } from "./trade-analysis-schema";
+import { TradeRequestSchema } from "@/shared/schemas";
+
+export const TradeAnalysisRecordSchema = InvestigationSummarySchema.extend({
+  kind: z.literal("READ_ONLY_TRADE_ANALYSIS_V1"), inputHash: z.string().regex(/^[a-f0-9]{64}$/),
+  userAddress: z.string().regex(/^0x[0-9a-f]{40}$/), request: TradeRequestSchema, input: TradeAnalysisInputSchema,
+  leaseExpiresAt: z.string().datetime(), result: StoredTradeResultSchema.optional(), error: z.string().optional(),
+});
+export type TradeAnalysisRecord = z.infer<typeof TradeAnalysisRecordSchema>;
+export interface TradeAnalysisStore {
+  claim(record: TradeAnalysisRecord): Promise<{ claimed: boolean; record: TradeAnalysisRecord }>;
+  get(id: string, owner: string): Promise<TradeAnalysisRecord | null>;
+  complete(id: string, owner: string, result: StoredTradeResult): Promise<void>;
+  fail(id: string, owner: string): Promise<void>;
+}
+
+/** Uses the existing unique investigationId and owner/history indexes; no transaction signing. */
+export function createTradeAnalysisStore(collection: Collection<Document>, clock = Date.now): TradeAnalysisStore {
+  const kind = "READ_ONLY_TRADE_ANALYSIS_V1";
+  const writeConcern = { w: "majority" as const, j: true };
+  async function get(id: string, owner: string) {
+    const filter = { kind, investigationId: id, userAddress: owner.toLowerCase() };
+    const row = await collection.findOne(filter, { readConcern: { level: "majority" }, readPreference: "primary" });
+    if (!row) return null;
+    const record = TradeAnalysisRecordSchema.parse(row);
+    if (record.investigationState === "INVESTIGATING" && Date.parse(record.leaseExpiresAt) <= clock()) {
+      await collection.updateOne({ ...filter, investigationState: "INVESTIGATING", leaseExpiresAt: record.leaseExpiresAt },
+        { $set: { investigationState: "ERROR", error: "Read-only analysis was interrupted. Start a new investigation; no trade was submitted." } }, { writeConcern });
+      const latest = await collection.findOne(filter);
+      return latest ? TradeAnalysisRecordSchema.parse(latest) : null;
+    }
+    return record;
+  }
+  return {
+    get,
+    async claim(value) {
+      const record = TradeAnalysisRecordSchema.parse(value);
+      try {
+        const saved = await collection.insertOne(record, { writeConcern });
+        if (!saved.acknowledged) throw new Error("Analysis storage unavailable");
+        return { claimed: true, record };
+      } catch (error) {
+        if (!(error instanceof MongoServerError && error.code === 11000)) throw error;
+        const existing = await get(record.investigationId, record.userAddress);
+        if (!existing) throw new Error("Analysis reservation unavailable");
+        return { claimed: false, record: existing };
+      }
+    },
+    async complete(id, owner, result) {
+      // MongoDB encodes explicit undefined object fields as null by default.
+      // Persist the same JSON projection returned by the HTTP boundary.
+      const validated = StoredTradeResultSchema.parse(JSON.parse(JSON.stringify(StoredTradeResultSchema.parse(result))));
+      if (validated.trade.investigationId !== id || validated.trade.request.investigationId !== id || validated.trade.request.userAddress.toLowerCase() !== owner.toLowerCase()) throw new Error("Analysis result binding mismatch");
+      const saved = await collection.updateOne({ kind, investigationId: id, userAddress: owner.toLowerCase(), investigationState: "INVESTIGATING" },
+        { $set: { investigationState: "COMPLETED", result: validated } }, { writeConcern });
+      if (saved.modifiedCount !== 1) throw new Error("Analysis completion was not stored");
+    },
+    async fail(id, owner) {
+      await collection.updateOne({ kind, investigationId: id, userAddress: owner.toLowerCase(), investigationState: "INVESTIGATING" },
+        { $set: { investigationState: "ERROR", error: "Analysis failed. No transaction was submitted; retry with a new investigation." } }, { writeConcern });
+    },
+  };
+}

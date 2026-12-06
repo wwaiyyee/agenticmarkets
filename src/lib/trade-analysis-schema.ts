@@ -1,0 +1,36 @@
+import { z } from "zod";
+import { AnalysisResultSchema } from "./analysis-result-schema";
+import { AgentIdentitySchema, NetworkSchema, SwapQuoteSchema, TradeRequestSchema } from "@/shared/schemas";
+
+// Native-input, read-only request. Ownership, IDs, quotes and authorization are server-owned.
+export const TradeAnalysisInputSchema = z.object({
+  network: NetworkSchema,
+  tokenOut: z.string().min(1).max(80),
+  tokenSymbol: z.string().trim().min(1).max(32),
+  amountIn: z.string().regex(/^[1-9]\d{0,77}$/),
+  slippageBps: z.number().int().min(1).max(5000),
+}).strict().superRefine((input, ctx) => {
+  const valid = input.network === "hedera-testnet" ? /^(0\.0\.[1-9]\d*|0x[0-9a-fA-F]{40})$/.test(input.tokenOut)
+    : /^0x[0-9a-fA-F]{40}$/.test(input.tokenOut) && !/^0x0{40}$/i.test(input.tokenOut);
+  if (!valid) ctx.addIssue({ code: "custom", path: ["tokenOut"], message: "Destination identifier does not match the selected testnet" });
+  if (/^[1-9]\d{0,77}$/.test(input.amountIn) && BigInt(input.amountIn) >= (1n << 256n)) ctx.addIssue({ code: "custom", path: ["amountIn"], message: "Amount exceeds token encoding limits" });
+});
+export type TradeAnalysisInput = z.infer<typeof TradeAnalysisInputSchema>;
+
+export const TradeQuoteResultSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("AVAILABLE"), quote: SwapQuoteSchema }),
+  z.object({ status: z.literal("UNAVAILABLE"), code: z.enum(["UNSUPPORTED", "UNAVAILABLE", "NO_LIQUIDITY", "INCONSISTENT", "INVALID_QUOTE"]), reason: z.string() }),
+]);
+export const TradeAnalysisMetaSchema = z.object({
+  investigationId: z.string().regex(/^[a-f0-9]{64}$/), request: TradeRequestSchema,
+  roster: z.array(AgentIdentitySchema),
+  quoteResult: TradeQuoteResultSchema,
+  economicDecision: z.literal("FAIL"), economicReasons: z.array(z.string()), executionAuthorized: z.literal(false),
+});
+export const StoredTradeResultSchema = z.object({ analysis: AnalysisResultSchema, trade: TradeAnalysisMetaSchema });
+export const TradeAnalysisStatusSchema = z.object({
+  investigationId: z.string().regex(/^[a-f0-9]{64}$/), status: z.enum(["RUNNING", "COMPLETED", "ERROR"]),
+  result: StoredTradeResultSchema.optional(), error: z.string().optional(),
+});
+export type StoredTradeResult = z.infer<typeof StoredTradeResultSchema>;
+export type TradeAnalysisMeta = z.infer<typeof TradeAnalysisMetaSchema>;

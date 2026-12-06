@@ -14,7 +14,7 @@ const quote: SwapQuote = { quoteId: "test-quote", provenance: "LIVE", network: "
 
 describe("trusted trade quote to specialist evidence", () => {
   it("rejects wrong actor, token, amount, expired quotes and digest tampering", () => {
-    for (const patch of [{ actor: "0.0.3" }, { tokenOut: "0.0.999" }, { amountIn: "100000001" }, { expiresAt: request.createdAt }]) {
+    for (const patch of [{ actor: "0.0.3" }, { tokenOut: "0.0.999" }, { amountIn: "100000001" }, { minOut: "989999" }, { expiresAt: request.createdAt }]) {
       expect(() => bindTradeQuote({ ...quote, ...patch }, request, "0.0.2", ANALYSIS_NOW)).toThrow();
     }
     const source = bindTradeQuote(quote, request, "0.0.2", ANALYSIS_NOW);

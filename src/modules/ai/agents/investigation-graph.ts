@@ -25,6 +25,8 @@ export interface InvestigationDependencies {
   liquidityIdentity?: LiquidityIdentityDependencies;
   timeoutMs?: number;
   now?: () => number;
+  /** Opaque server-owned ID binds report signatures to the persisted trade request. */
+  investigationId?: string;
 }
 export interface InvestigationResult extends InvestigationState { policy: PolicyDecision; completedStages: string[] }
 
@@ -60,7 +62,7 @@ const ownedOutputs: Record<Role, string[]> = {
 };
 
 export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
-  const investigationId = randomUUID();
+  const investigationId = deps.investigationId ?? randomUUID();
   const timeout = deps.timeoutMs ?? 10_000;
   if (!Number.isInteger(timeout) || timeout < 1 || timeout > 30_000) throw new Error("Invalid analysis timeout");
   const node = (role: Role) => async (graph: typeof GraphState.State) => {

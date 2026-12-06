@@ -1,11 +1,7 @@
 "use client";
 import { z } from "zod";
-import { SignedReportSchema } from "@/shared/schemas";
-
-export const LiquidityIdentitySchema = z.discriminatedUnion("status", [
-  z.object({ status: z.literal("VERIFIED"), signedReport: SignedReportSchema }),
-  z.object({ status: z.literal("FAILED"), reason: z.string() }),
-]);
+import { LiquidityIdentitySchema } from "@/lib/analysis-result-schema";
+export { LiquidityIdentitySchema } from "@/lib/analysis-result-schema";
 
 export function LiquidityIdentityProof({ proof }: { proof?: z.infer<typeof LiquidityIdentitySchema> }) {
   if (!proof) return <section className="analysis-findings" aria-label="Liquidity identity verification"><h3>Liquidity attribution: unsigned</h3><p>This analysis has no signed agent report. Use the signed-in investigation to request ENS verification.</p></section>;

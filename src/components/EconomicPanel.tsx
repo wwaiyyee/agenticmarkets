@@ -1,15 +1,8 @@
 "use client";
 import { z } from "zod";
+import { ProposalResultSchema } from "@/lib/analysis-result-schema";
+export { ProposalResultSchema } from "@/lib/analysis-result-schema";
 import { formatUnits } from "viem";
-export const ProposalResultSchema = z.object({
-  comparisonId: z.string(), checkedAt: z.string(), scope: z.string(), diagnostics: z.array(z.string()), sourceLinks: z.array(z.string()),
-  token: z.object({ tokenId: z.string(), symbol: z.string(), name: z.string(), decimals: z.number() }).nullable(),
-  pools: z.array(z.object({ contractId: z.string(), hbarReserveTinybar: z.string().regex(/^\d+$/), usdcReserveRaw: z.string().regex(/^\d+$/), inputExceedsHbarReserve: z.boolean() })),
-  economicAssessment: z.object({ decision: z.enum(["PASS", "FAIL"]), executionEligible: z.literal(false),
-    proposal: z.object({ amountInTinybar: z.string().regex(/^\d+$/), serviceFeeTinybar: z.string().regex(/^\d+$/), tokenOut: z.string() }),
-    checks: z.array(z.object({ id: z.string(), status: z.enum(["PASS", "FAIL"]), reason: z.string(), failureKind: z.string().optional() })),
-  }),
-});
 export function EconomicPanel({ proposal }: { proposal: z.infer<typeof ProposalResultSchema> }) {
   const gate = proposal.economicAssessment;
   const names: Record<string, string> = { "incremental-user-benefit": "User surplus: AI improvement > 5 HBAR", "service-margin": "Service margin: operating cost < 5 HBAR", "red-team": "Red-team risk assessment", "scenario-simulation": "Complete scenario risk assessment" };

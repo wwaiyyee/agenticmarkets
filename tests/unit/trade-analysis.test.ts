@@ -178,6 +178,13 @@ describe("persisted authenticated Web3 → six agents → ENS workflow", () => {
     expect(result.result.trade.quoteResult).toMatchObject({ status: "UNAVAILABLE", code: "INVALID_QUOTE" });
     expect(JSON.stringify(result)).not.toContain("secret-canary");
   });
+  it("keeps the measured LLM usage on the stored result, without internal budget fields", async () => {
+    const h = harness();
+    const usageMetrics = { llmConfigured: true, model: "gpt-4o-mini", llmCalls: 3, promptTokens: 2400, completionTokens: 600, totalTokens: 3000, estimatedCostUsd: 0.00072, budgetExhausted: false };
+    const handler = createTradeAnalysisHandlers({ ...h.deps, run: async (...args) => ({ ...await runInvestigation(...args), usageMetrics }) });
+    const result = await (await handler.POST(http())).json();
+    expect(result.result.analysis.usageMetrics).toEqual({ model: "gpt-4o-mini", llmCalls: 3, promptTokens: 2400, completionTokens: 600, totalTokens: 3000, estimatedCostUsd: 0.00072 });
+  });
   it("stops before quote calls when request persistence fails", async () => {
     const h = harness(); h.collection.insertOne.mockRejectedValue(new Error("private database URI"));
     const response = await createTradeAnalysisHandlers(h.deps).POST(http());

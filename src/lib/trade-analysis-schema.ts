@@ -33,7 +33,8 @@ export const TradeAnalysisMetaSchema = z.object({
 });
 export const StoredTradeResultSchema = z.object({ analysis: AnalysisResultSchema, trade: TradeAnalysisMetaSchema, telemetry: InvestigationTelemetrySchema.optional() });
 /** Network fees AURA paid for this run's verified HCS records (forecast and decision). */
-export const RunCostsSchema = z.object({ hcsMessages: z.number().int().nonnegative(), hcsFeeTinybars: z.string().regex(/^\d+$/) });
+// feeRevenueTinybars: AURA fees the user paid for this run, from verified on-chain payments.
+export const RunCostsSchema = z.object({ hcsMessages: z.number().int().nonnegative(), hcsFeeTinybars: z.string().regex(/^\d+$/), feeRevenueTinybars: z.string().regex(/^\d+$/).optional() });
 export type RunCosts = z.infer<typeof RunCostsSchema>;
 export const TradeAnalysisStatusSchema = z.object({
   investigationId: z.string().regex(/^[a-f0-9]{64}$/), status: z.enum(["RUNNING", "COMPLETED", "ERROR"]),

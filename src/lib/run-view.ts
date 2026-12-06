@@ -212,15 +212,23 @@ export function deriveEconomics(state: State): Economics | undefined {
   const usage = analysis.usageMetrics, costs = state.runCosts, receipt = state.continuation?.receipt;
   const swapFee = receipt && receipt.network === "hedera-testnet" && receipt.feeUnit === "tinybar" && receipt.feeAmount && /^\d+$/.test(receipt.feeAmount) ? BigInt(receipt.feeAmount) : 0n;
   const hcsFee = costs ? BigInt(costs.hcsFeeTinybars) : 0n, hbar = hcsFee + swapFee;
-  const rows: Fact[] = [{ label: "Price", value: `${analysisPriceLabel}${SERVICE_FEE_COLLECTED ? "" : " (not collected on testnet)"}` }];
+  const revenue = costs?.feeRevenueTinybars ? BigInt(costs.feeRevenueTinybars) : 0n;
+  const rows: Fact[] = [revenue > 0n
+    ? { label: "Fees collected", value: `${formatAmount(revenue.toString(), "HBAR", 4)} · paid from your wallet, verified on Hedera` }
+    : { label: "Price", value: `${analysisPriceLabel}${SERVICE_FEE_COLLECTED ? "" : " (not collected on testnet)"}` }];
   // The agents run on AURA's own server (statistical forecaster and rule-based analysts); a paid model API is optional.
   rows.push(usage && usage.llmCalls > 0
     ? { label: "AI cost", value: `${usd(usage.estimatedCostUsd)} · ${usage.llmCalls} model API call${usage.llmCalls === 1 ? "" : "s"}, ${usage.totalTokens.toLocaleString("en-US")} tokens` }
     : { label: "AI cost", value: usage ? "$0.00 · agents run on AURA's own server, no paid model API" : "not measured for this run" });
   rows.push({ label: "Hedera records", value: costs ? `${formatAmount(costs.hcsFeeTinybars, "HBAR", 4) ?? "0 HBAR"} · ${costs.hcsMessages} message${costs.hcsMessages === 1 ? "" : "s"}` : "not available" });
   if (swapFee > 0n) rows.push({ label: "Swap network fee", value: `${formatAmount(swapFee.toString(), "HBAR", 4)} · paid by the AURA agent account` });
-  const gross = Number(ANALYSIS_PRICE_USD) - (usage?.estimatedCostUsd ?? 0);
-  const margin = `${usd(gross)}${hbar > 0n ? ` − ${formatAmount(hbar.toString(), "HBAR", 4)}` : ""}`;
+  const aiUsd = usage?.estimatedCostUsd ?? 0;
+  if (revenue > 0n) {
+    const net = revenue - hbar, sign = net < 0n ? "−" : "+";
+    const margin = `${sign}${formatAmount((net < 0n ? -net : net).toString(), "HBAR", 4)}${aiUsd > 0 ? ` − ${usd(aiUsd)}` : ""}`;
+    return { rows, margin, note: "Measured from this run: fees from verified wallet payments, costs from fees Hedera charged." };
+  }
+  const margin = `${usd(Number(ANALYSIS_PRICE_USD) - aiUsd)}${hbar > 0n ? ` − ${formatAmount(hbar.toString(), "HBAR", 4)}` : ""}`;
   return { rows, margin, note: SERVICE_FEE_COLLECTED ? "Measured from this run." : "Measured from this run; the price is shown but not collected on testnet." };
 }
 

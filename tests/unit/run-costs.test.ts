@@ -26,3 +26,9 @@ it("reports zero records when nothing was verified, and ignores malformed fees",
   expect(await loadRunCosts(id, sources(undefined, []).sources)).toEqual({ hcsMessages: 0, hcsFeeTinybars: "0" });
   expect(await loadRunCosts(id, sources(undefined, [{ chargedFeeTinybars: "abc" }, {}]).sources)).toEqual({ hcsMessages: 0, hcsFeeTinybars: "0" });
 });
+
+it("adds the AURA fees paid for this run from verified fee payments", async () => {
+  const { sources: s } = sources(undefined, []);
+  const feePayments = async () => ({ find: () => ({ toArray: async () => [{ tinybars: "100000000" }, { tinybars: "300000" }, { tinybars: "bad" }] }) }) as unknown as Collection<Document>;
+  expect(await loadRunCosts(id, { ...s, feePayments })).toEqual({ hcsMessages: 0, hcsFeeTinybars: "0", feeRevenueTinybars: "100300000" });
+});

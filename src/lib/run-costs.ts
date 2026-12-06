@@ -3,10 +3,11 @@ import type { Collection, Document } from "mongodb";
 import { COLLECTIONS, getCollection } from "./mongodb";
 import { RunCostsSchema, type RunCosts } from "./trade-analysis-schema";
 
-type Sources = { investigations: () => Promise<Collection<Document>>; auditEvents: () => Promise<Collection<Document>> };
+type Sources = { investigations: () => Promise<Collection<Document>>; auditEvents: () => Promise<Collection<Document>>; feePayments?: () => Promise<Collection<Document>> };
 const defaultSources: Sources = {
   investigations: () => getCollection(COLLECTIONS.investigations),
   auditEvents: () => getCollection(COLLECTIONS.auditEvents),
+  feePayments: () => getCollection(COLLECTIONS.feePayments),
 };
 
 /**
@@ -20,5 +21,7 @@ export async function loadRunCosts(investigationId: string, sources: Sources = d
   const eventIds = [`decision-finalized:${investigationId}`, ...(typeof forecastEvent === "string" ? [forecastEvent] : [])];
   const events = await (await sources.auditEvents()).find({ eventId: { $in: eventIds }, state: "VERIFIED" }, { projection: { chargedFeeTinybars: 1 } }).toArray();
   const fees = events.map(event => event.chargedFeeTinybars).filter((fee): fee is number | string => /^\d+$/.test(String(fee)));
-  return RunCostsSchema.parse({ hcsMessages: fees.length, hcsFeeTinybars: fees.reduce((sum, fee) => sum + BigInt(fee), 0n).toString() });
+  const paid = sources.feePayments ? await (await sources.feePayments()).find({ investigationId }, { projection: { tinybars: 1 } }).toArray() : [];
+  const revenue = paid.map(payment => String(payment.tinybars)).filter(value => /^\d+$/.test(value)).reduce((sum, value) => sum + BigInt(value), 0n);
+  return RunCostsSchema.parse({ hcsMessages: fees.length, hcsFeeTinybars: fees.reduce((sum, fee) => sum + BigInt(fee), 0n).toString(), ...(revenue > 0n ? { feeRevenueTinybars: revenue.toString() } : {}) });
 }

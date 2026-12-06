@@ -231,3 +231,13 @@ it("pays the 0.3% swap fee from the wallet before approving, reuses it on retry,
   await screen.findByText(/expires in under 20 seconds/);
   expect(payFee).not.toHaveBeenCalled();
 });
+
+it("shows fees actually collected and the margin in HBAR when the user paid", () => {
+  const state = completed({
+    runCosts: { hcsMessages: 2, hcsFeeTinybars: "1494112", feeRevenueTinybars: "100300000" },
+    continuation: { status: "CONFIRMED", updatedAt: at, reasons: [], receipt: { status: "CONFIRMED", network: "hedera-testnet", transactionRef: "0.0.1@1.1", feeAmount: "24459430", feeUnit: "tinybar", verified: true } },
+  } as unknown as Partial<State>);
+  const economics = deriveEconomics(state)!;
+  expect(economics.rows[0]).toEqual({ label: "Fees collected", value: "1.003 HBAR · paid from your wallet, verified on Hedera" });
+  expect(economics.margin).toBe("+0.7434 HBAR");
+});

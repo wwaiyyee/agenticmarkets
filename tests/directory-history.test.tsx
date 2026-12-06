@@ -13,17 +13,17 @@ afterEach(() => {
   vi.mocked(readEnsRoster).mockReset();
 });
 
-it("shows planned roles with unavailable identities and scores", async () => {
+it("shows six specialist cards with unavailable identities", async () => {
   vi.mocked(readEnsRoster).mockResolvedValue([]);
   render(await AgentsPage());
-  const table = screen.getByRole("table");
-  expect(within(table).getAllByRole("row")).toHaveLength(7);
-  expect(within(table).getAllByText("Unavailable")).toHaveLength(12);
-  expect(screen.getByText("Live ENS roster unavailable.")).toBeTruthy();
-  expect(within(table).queryByText(/verified/i)).toBeNull();
+  const roster = screen.getByRole("list", { name: "Trade specialists" });
+  expect(within(roster).getAllByRole("listitem")).toHaveLength(6);
+  expect(within(roster).getAllByText("Identity unavailable")).toHaveLength(6);
+  expect(screen.getByText("Agent identities could not be loaded.")).toBeTruthy();
+  expect(within(roster).queryByText(/verification details/i)).toBeNull();
 });
 
-it("shows a resolved identity and leaves other roles and scores unavailable", async () => {
+it("shows resolved names with signing metadata collapsed and leaves unresolved roles unavailable", async () => {
   vi.mocked(readEnsRoster).mockResolvedValue([{
     ensName: "liquidity.aura-demo.eth",
     role: "liquidity",
@@ -37,12 +37,17 @@ it("shows a resolved identity and leaves other roles and scores unavailable", as
     provenance: "LIVE",
   }]);
   render(await AgentsPage());
-  const table = screen.getByRole("table");
-  expect(screen.getByText("1 / 6 live identities")).toBeTruthy();
-  expect(within(table).getByText("liquidity.aura-demo.eth")).toBeTruthy();
-  expect(within(table).getByText("0x1111111111111111111111111111111111111111")).toBeTruthy();
-  expect(within(table).getByText("Sepolia block 42")).toBeTruthy();
-  expect(within(table).getAllByText("Unavailable")).toHaveLength(11);
+  expect(screen.getByText("1 / 6 live ENS identities")).toBeTruthy();
+  const roster = screen.getByRole("list", { name: "Trade specialists" });
+  expect(within(roster).getAllByText("Identity unavailable")).toHaveLength(5);
+  const card = within(roster).getByRole("heading", { name: "Liquidity" }).closest("li")!;
+  expect(within(card).getByText("liquidity.aura-demo.eth")).toBeTruthy();
+  const details = within(card).getByText("Verification details").closest("details");
+  expect(details?.open).toBe(false);
+  expect(within(details!).getByText("0x1111111111111111111111111111111111111111")).toBeTruthy();
+  expect(within(details!).getByText("uniswap-quote-review")).toBeTruthy();
+  expect(within(details!).getByText("1.0.0")).toBeTruthy();
+  expect(within(details!).getByText("42")).toBeTruthy();
 });
 
 it("gates private history on signed login rather than fabricating an empty result", () => {

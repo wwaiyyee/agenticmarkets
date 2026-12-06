@@ -94,6 +94,15 @@ describe("unsigned SaucerSwap call", () => {
     const args = decodeAbiParameters(parseAbiParameters("uint256,address[],address,uint256"), slice(data, 4));
     expect(args).toEqual([55132144n, [15058, 1183558].map(n => getAddress("0x" + n.toString(16).padStart(40, "0"))), alias, BigInt(Date.parse(quote.expiresAt) / 1000)]);
   });
+  it("sets the configured gas limit, maximum fee and a single non-regenerating attempt", async () => {
+    const tx = await buildSaucerSwap(intent, ctx, mirror([association]), () => NOW);
+    expect(tx.gas?.toString()).toBe(String(AGENT_LANE_LIMITS.gasLimit));
+    expect(tx.maxTransactionFee?.toTinybars().toString()).toBe(AGENT_LANE_LIMITS.maxTxFeeTinybars.toString());
+    expect(tx.regenerateTransactionId).toBe(false);
+    const larger = await buildSaucerSwap(intent, { ...ctx, limits: { ...AGENT_LANE_LIMITS, gasLimit: 600_000, maxTxFeeTinybars: 500_000_000n } }, mirror([association]), () => NOW);
+    expect(larger.gas?.toString()).toBe("600000");
+    expect(larger.maxTransactionFee?.toTinybars().toString()).toBe("500000000");
+  });
   it.each([[], [{ ...association, token_id: "0.0.999" }], [{ ...association, freeze_status: "FROZEN" }]])("requires a usable association", async (...entries) => {
     await expect(buildSaucerSwap(intent, ctx, mirror(entries), () => NOW)).rejects.toThrow();
   });

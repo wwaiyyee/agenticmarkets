@@ -4,7 +4,7 @@ import { UnsignedTransactionSchema } from "@/shared/schemas";
 import type { UnsignedTransaction } from "@/shared/types";
 import { UNISWAP_SEPOLIA } from "./config";
 import { checkUserIntent, type UserGuardContext } from "./guard";
-import { checkUniversalRouterSwap } from "./router-actions";
+import { checkUniversalRouterSwap, tightenRouterDeadline } from "./router-actions";
 
 export class UniswapPrepareError extends Error {
   readonly code: "BLOCKED" | "UNAVAILABLE" | "UNSAFE_TRANSACTION";
@@ -30,7 +30,8 @@ export type PrepareUniswapOptions = { apiKey: string; fetchFn?: typeof fetch };
 /**
  * Build the single unsigned Universal Router transaction for an approved user-signed intent.
  * The guard runs first; the provider transaction is then decoded and must match the intent
- * exactly. The deadline never outlives the intent. Nothing is signed or broadcast here.
+ * exactly. The deadline is shortened to the intent expiry when the provider sets a later one.
+ * Nothing is signed or broadcast here; the user reviews and signs the returned transaction.
  */
 export async function prepareUniswapSwap(input: unknown, ctx: UserGuardContext, options: PrepareUniswapOptions): Promise<UnsignedTransaction[]> {
   const checked = checkUserIntent(input, ctx);
@@ -62,8 +63,10 @@ export async function prepareUniswapSwap(input: unknown, ctx: UserGuardContext, 
   const parsed = SwapResponseSchema.safeParse(body);
   if (!parsed.success) throw new UniswapPrepareError("UNSAFE_TRANSACTION", ["Provider swap response is malformed."]);
   const tx = parsed.data.swap;
+  // The provider applies its own default deadline; shorten it to the intent expiry, never extend.
+  const calldata = tightenRouterDeadline(tx.data, deadline);
 
-  const check = checkUniversalRouterSwap({ ...tx, value: tx.value.toString() }, {
+  const check = checkUniversalRouterSwap({ ...tx, data: calldata, value: tx.value.toString() }, {
     from: intent.actor, recipient: intent.recipient, tokenOut: intent.tokenOut, amountIn: BigInt(intent.amountIn),
     minOut: BigInt(intent.minOut), latestDeadline: deadline, nowSeconds: BigInt(Math.floor(ctx.now / 1000)),
   });
@@ -71,7 +74,7 @@ export async function prepareUniswapSwap(input: unknown, ctx: UserGuardContext, 
 
   return [UnsignedTransactionSchema.parse({
     intentId: intent.intentId, network: intent.network, chainId: UNISWAP_SEPOLIA.chainId, actionType: "SWAP",
-    target: UNISWAP_SEPOLIA.universalRouter, calldata: tx.data, value: tx.value.toString(), from: intent.actor,
+    target: UNISWAP_SEPOLIA.universalRouter, calldata, value: tx.value.toString(), from: intent.actor,
     deadline: check.deadline.toString(),
   })];
 }

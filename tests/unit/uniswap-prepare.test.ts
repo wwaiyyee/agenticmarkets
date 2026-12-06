@@ -5,7 +5,7 @@ import type { UserGuardContext } from "@/modules/web3/uniswap/guard";
 import { prepareUniswapSwap } from "@/modules/web3/uniswap/prepare";
 import { uniswapRouteDigest, type UniswapProviderQuote } from "@/modules/web3/uniswap/quote";
 import { fixtureLiveApprovedIntent } from "../fixtures/contracts";
-import { CAPTURED_SEPOLIA_SWAP as C } from "../fixtures/uniswap-sepolia";
+import { CAPTURED_SEPOLIA_SWAP as C, CAPTURED_SEPOLIA_V3_SWAP } from "../fixtures/uniswap-sepolia";
 
 const ETH = "0x0000000000000000000000000000000000000000";
 const USDC = C.tokenOut;
@@ -80,8 +80,19 @@ describe("Uniswap user swap preparation", () => {
     await expect(prepareUniswapSwap(intent, ctx, { apiKey: "k", fetchFn: api(swap) })).rejects.toMatchObject({ code: "UNSAFE_TRANSACTION" });
   });
 
-  it("refuses a transaction whose deadline outlives a shorter intent", async () => {
+  it("shortens a provider deadline that outlives the intent instead of extending approval", async () => {
     const shorter = { ...intent, expiresAt: new Date((Number(C.deadline) - 60) * 1000).toISOString() };
-    await expect(prepareUniswapSwap(shorter, ctx, { apiKey: "k", fetchFn: api() })).rejects.toMatchObject({ code: "UNSAFE_TRANSACTION" });
+    const [tx] = await prepareUniswapSwap(shorter, ctx, { apiKey: "k", fetchFn: api() });
+    expect(tx.deadline).toBe((C.deadline - 60n).toString());
+    expect(tx.calldata).not.toBe(C.data);
+  });
+
+  it("prepares the real v3-route provider transaction", async () => {
+    const V = CAPTURED_SEPOLIA_V3_SWAP;
+    const v3Intent = { ...intent, minOut: V.minOut.toString(), expiresAt: new Date(Number(V.deadline - 1200n) * 1000).toISOString() };
+    const v3Quote = { ...quote, minOut: V.minOut.toString(), routeDigest: uniswapRouteDigest({ ...core, minOut: V.minOut.toString() }, providerQuote) };
+    const [tx] = await prepareUniswapSwap({ ...v3Intent, quoteDigest: v3Quote.routeDigest }, { ...ctx, quote: v3Quote },
+      { apiKey: "k", fetchFn: api({ data: V.data }) });
+    expect(tx).toMatchObject({ target: V.to, value: V.value, deadline: (V.deadline - 1200n).toString() });
   });
 });

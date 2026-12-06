@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { encodeAbiParameters, encodeFunctionData, parseAbi, parseAbiParameters, type Hex } from "viem";
-import { checkUniversalRouterSwap, type ExpectedUniswapSwap, type RouterTransaction } from "@/modules/web3/uniswap/router-actions";
-import { CAPTURED_SEPOLIA_SWAP } from "../fixtures/uniswap-sepolia";
+import { checkUniversalRouterSwap, tightenRouterDeadline, type ExpectedUniswapSwap, type RouterTransaction } from "@/modules/web3/uniswap/router-actions";
+import { CAPTURED_SEPOLIA_SWAP, CAPTURED_SEPOLIA_V3_SWAP } from "../fixtures/uniswap-sepolia";
 
 const ROUTER = "0x7E4f6c5e954Da5c61B3423D81E2277431Ac043f3";
 const ETH = "0x0000000000000000000000000000000000000000";
@@ -51,7 +51,7 @@ describe("Universal Router swap decoding", () => {
     const c = CAPTURED_SEPOLIA_SWAP;
     const result = checkUniversalRouterSwap({ to: c.to, from: c.from, value: c.value, chainId: c.chainId, data: c.data },
       { from: c.from, recipient: c.from, tokenOut: c.tokenOut, amountIn: AMOUNT, minOut: c.minOut, latestDeadline: c.deadline, nowSeconds: c.deadline - 600n });
-    expect(result).toEqual({ ok: true, deadline: c.deadline, amountOutMinimum: c.minOut });
+    expect(result).toEqual({ ok: true, route: "V4", deadline: c.deadline, amountOutMinimum: c.minOut });
   });
 
   it("accepts the reviewed shape with and without the ETH refund sweep", () => {
@@ -111,5 +111,83 @@ describe("Universal Router swap decoding", () => {
     const tampered = (head + shifted.toString(16).padStart(64, "0") +
       (BigInt("0x" + words[1]) + 32n).toString(16).padStart(64, "0") + words[2] + "0".repeat(64) + words.slice(3).join("")) as Hex;
     expect(checkUniversalRouterSwap(tx({ data: tampered }), expected)).toMatchObject({ ok: false });
+  });
+});
+
+const WETH = "0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14";
+type V3Parts = { wrap: [Hex, bigint]; recipient: Hex; amountIn: bigint; amountOutMin: bigint; path: Hex; payerIsUser: boolean; minHop: bigint[]; commands: Hex; deadline: bigint };
+const v3Base: V3Parts = {
+  wrap: ["0x0000000000000000000000000000000000000002", AMOUNT], recipient: USER, amountIn: AMOUNT, amountOutMin: MIN,
+  path: `0x${WETH.slice(2)}000bb8${USDC.slice(2)}` as Hex, payerIsUser: false, minHop: [], commands: "0x0b00", deadline: DEADLINE,
+};
+function v3calldata(patch: Partial<V3Parts> = {}): Hex {
+  const p = { ...v3Base, ...patch };
+  const inputs: Hex[] = [
+    encodeAbiParameters(parseAbiParameters("address, uint256"), p.wrap),
+    encodeAbiParameters(parseAbiParameters("address, uint256, uint256, bytes, bool, uint256[]"), [p.recipient, p.amountIn, p.amountOutMin, p.path, p.payerIsUser, p.minHop]),
+  ];
+  return encodeFunctionData({ abi, functionName: "execute", args: [p.commands, inputs, p.deadline] });
+}
+
+describe("Universal Router v3 route", () => {
+  it("accepts the real v3 calldata captured on Sepolia", () => {
+    const c = CAPTURED_SEPOLIA_V3_SWAP;
+    const result = checkUniversalRouterSwap({ to: c.to, from: c.from, value: c.value, chainId: c.chainId, data: c.data },
+      { from: c.from, recipient: c.from, tokenOut: c.tokenOut, amountIn: AMOUNT, minOut: c.minOut, latestDeadline: c.deadline, nowSeconds: c.deadline - 600n });
+    expect(result).toEqual({ ok: true, route: "V3", deadline: c.deadline, amountOutMinimum: c.minOut });
+  });
+
+  it("accepts every standard fee tier", () => {
+    for (const fee of ["000064", "0001f4", "000bb8", "002710"]) {
+      expect(checkUniversalRouterSwap(tx({ data: v3calldata({ path: `0x${WETH.slice(2)}${fee}${USDC.slice(2)}` as Hex }) }), expected)).toMatchObject({ ok: true, route: "V3" });
+    }
+  });
+
+  it.each([
+    ["wrap to someone else", { wrap: [OTHER, AMOUNT] }],
+    ["wrap partial amount", { wrap: ["0x0000000000000000000000000000000000000002", AMOUNT - 1n] }],
+    ["output to someone else", { recipient: OTHER }],
+    ["swap amount differs", { amountIn: AMOUNT - 1n }],
+    ["looser minimum", { amountOutMin: MIN - 1n }],
+    ["pull user tokens", { payerIsUser: true }],
+    ["per-hop limits", { minHop: [1n] }],
+    ["path not from WETH", { path: `0x${OTHER.slice(2)}000bb8${USDC.slice(2)}` }],
+    ["wrong output token", { path: `0x${WETH.slice(2)}000bb8${OTHER.slice(2)}` }],
+    ["non-standard fee", { path: `0x${WETH.slice(2)}000bb9${USDC.slice(2)}` }],
+    ["two hops", { path: `0x${WETH.slice(2)}000bb8${OTHER.slice(2)}000bb8${USDC.slice(2)}` }],
+    ["reversed command order", { commands: "0x000b" }],
+    ["v3 plus sweep", { commands: "0x0b0004" }],
+  ] as [string, Partial<V3Parts>][])("rejects %s", (_label, parts) => {
+    expect(checkUniversalRouterSwap(tx({ data: v3calldata(parts) }), expected)).toMatchObject({ ok: false });
+  });
+});
+
+describe("router deadline tightening", () => {
+  it("shortens a later provider deadline and keeps the provider tag", () => {
+    const data = calldata({ deadline: DEADLINE + 1200n }) + SUFFIX;
+    const tightened = tightenRouterDeadline(data, DEADLINE);
+    expect(tightened.endsWith(SUFFIX)).toBe(true);
+    expect(checkUniversalRouterSwap(tx({ data: tightened }), expected)).toMatchObject({ ok: true, deadline: DEADLINE });
+    expect(tightened).toBe(calldata() + SUFFIX);
+  });
+
+  it("never extends an earlier deadline", () => {
+    const data = calldata({ deadline: DEADLINE - 60n });
+    expect(tightenRouterDeadline(data, DEADLINE)).toBe(data);
+  });
+
+  it("leaves undecodable or non-canonical data unchanged so the check fails", () => {
+    expect(tightenRouterDeadline("0x1234", DEADLINE)).toBe("0x1234");
+    const tampered = calldata({ deadline: DEADLINE + 1200n }) + "00";
+    expect(tightenRouterDeadline(tampered, DEADLINE)).toBe(tampered);
+    expect(checkUniversalRouterSwap(tx({ data: tampered }), expected)).toMatchObject({ ok: false });
+  });
+
+  it("tightens the real provider calldata to an earlier approval", () => {
+    const c = CAPTURED_SEPOLIA_V3_SWAP;
+    const tightened = tightenRouterDeadline(c.data, c.deadline - 1500n);
+    expect(checkUniversalRouterSwap({ to: c.to, from: c.from, value: c.value, chainId: c.chainId, data: tightened },
+      { from: c.from, recipient: c.from, tokenOut: c.tokenOut, amountIn: AMOUNT, minOut: c.minOut, latestDeadline: c.deadline - 1500n, nowSeconds: c.deadline - 1800n }))
+      .toMatchObject({ ok: true, route: "V3", deadline: c.deadline - 1500n });
   });
 });

@@ -52,11 +52,9 @@ I've built the complete investigation workflow from user submission through 6 AI
 
 | Page | Purpose | Status |
 |------|---------|--------|
-| `/workflow` | Complete investigation UI | ✅ Complete |
-| `/demo` | Public analysis preview | ✅ Complete |
+| `/` | Complete investigation workflow | ✅ Complete |
 | `/history` | User investigation history | ✅ Complete |
 | `/agents` | Agent roster (ENS) | ⚠️ Needs Wendy |
-| `/` | Trade draft workspace | ✅ Complete |
 
 ### **AI Module** (`src/modules/ai/`)
 
@@ -554,7 +552,7 @@ npm run dev
 
 ### **2. Test Investigation Workflow**
 
-**URL:** http://localhost:3000/workflow
+**URL:** http://localhost:3000/
 
 **Steps:**
 1. Connect wallet (Hedera Testnet)
@@ -575,7 +573,7 @@ npm run dev
 
 ### **3. Test ENS Integration**
 
-**URL:** http://localhost:3000/demo
+**URL:** http://localhost:3000/ (no ID parameter, shows submit form with ENS integration)
 
 **Prerequisites:**
 ```bash

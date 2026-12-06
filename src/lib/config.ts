@@ -129,10 +129,10 @@ export function getIntegrationReadiness(config: ServerConfig): IntegrationReadin
     auth: Boolean(config.MONGODB_URI && config.AUTH_SECRET && config.APP_ORIGIN),
     ai: Boolean(config.OPENAI_API_KEY && config.OPENAI_MODEL),
     ens: Boolean(config.SEPOLIA_RPC_URL && config.ENS_PARENT_NAME && config.ENS_AGENT_KEYS_JSON),
-    uniswap: Boolean(config.UNISWAP_API_KEY && config.SEPOLIA_RPC_URL),
-    hederaHcs: Boolean(config.HEDERA_ACCOUNT_ID && config.HEDERA_PRIVATE_KEY && config.HEDERA_TOPIC_ID),
+    uniswap: Boolean(config.MONGODB_URI && config.UNISWAP_API_KEY && config.SEPOLIA_RPC_URL),
+    hederaHcs: Boolean(config.MONGODB_URI && config.HEDERA_ACCOUNT_ID && config.HEDERA_PRIVATE_KEY && config.HEDERA_TOPIC_ID),
     saucerswap: Boolean(
-      config.HEDERA_AGENT_ACCOUNT_ID && config.HEDERA_AGENT_PRIVATE_KEY && config.SAUCERSWAP_API_KEY,
+      config.MONGODB_URI && config.HEDERA_AGENT_ACCOUNT_ID && config.HEDERA_AGENT_ACCOUNT_ID !== config.HEDERA_ACCOUNT_ID,
     ),
     testnetExecutionEnabled: config.ENABLE_TESTNET_EXECUTION,
     autonomousExecutionEnabled: config.ENABLE_AUTONOMOUS_EXECUTION,

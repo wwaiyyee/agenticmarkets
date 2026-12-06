@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET as getHealth } from "@/app/api/health/route";
 import { ServiceUnavailableError } from "@/lib/errors";
-import { createServiceRegistry, unconfiguredENSService } from "@/lib/services";
+import { createServiceRegistry, unconfiguredENSService, unconfiguredWeb3Service } from "@/lib/services";
 import {
   fixtureAgentIdentity,
   fixtureAgentReport,
@@ -18,6 +18,16 @@ import {
 
 describe("BASE-01 service factory and health endpoint", () => {
   afterEach(() => vi.unstubAllEnvs());
+  it("wires the real independent Web3 lanes while preserving overrides and quote-only readiness", async () => {
+    const env = { MONGODB_URI: "mongodb://localhost/test", HEDERA_ACCOUNT_ID: "0.0.1", HEDERA_AGENT_ACCOUNT_ID: "0.0.2" };
+    const registry = createServiceRegistry({ env });
+    expect(registry.web3).not.toBe(unconfiguredWeb3Service);
+    expect(registry.readiness.saucerswap).toBe(true);
+    expect(registry.readiness.autonomousExecutionEnabled).toBe(false);
+    expect(createServiceRegistry({ env, web3: unconfiguredWeb3Service }).web3).toBe(unconfiguredWeb3Service);
+    expect(createServiceRegistry({ env: { ...env, HEDERA_AGENT_ACCOUNT_ID: "0.0.1" } }).readiness.saucerswap).toBe(false);
+    await expect(createServiceRegistry({ env: {} }).web3.getQuote(fixtureHederaTradeRequest)).rejects.toThrow(ServiceUnavailableError);
+  });
   it("constructs the merged ENS adapter for configured reads and preserves dependency overrides", async () => {
     const env = { ENS_PARENT_NAME: "aura-test.eth", SEPOLIA_RPC_URL: "https://rpc.example.test" };
     const registry = createServiceRegistry({ env });

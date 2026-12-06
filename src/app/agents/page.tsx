@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Icon } from "@/components/Icon";
 import { agentRoles } from "@/lib/agentRoles";
 import { readEnsRoster } from "@/modules/ens/readRoster";
+import { loadAgentReputation, reputationLabel, type AgentReputation } from "@/lib/agent-reputation";
 
 export const metadata: Metadata = { title: "Agents | AURA" };
 
@@ -10,6 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function AgentsPage() {
   const identities = await readEnsRoster();
   const identityByRole = new Map<string, (typeof identities)[number]>(identities.map(identity => [identity.role, identity]));
+  const reputationByRole = new Map<string, AgentReputation>(await Promise.all(identities.map(async identity => [identity.role, await loadAgentReputation(identity)] as const)));
   return (
     <>
       <div className="breadcrumb">Workspace <span>/</span> Agents</div>
@@ -34,7 +36,7 @@ export default async function AgentsPage() {
                     <div>Sepolia block {identity.resolvedAtBlock}</div>
                   </div>
                 ) : <span className="unavailable-value">Unavailable</span>}</td>
-                <td><span className="unavailable-value">Unavailable</span></td>
+                <td>{(() => { const reputation = reputationByRole.get(role.id); return reputation?.status === "AVAILABLE" ? reputationLabel(reputation) : <span className="unavailable-value">Unavailable</span>; })()}</td>
               </tr>
             );
           })}

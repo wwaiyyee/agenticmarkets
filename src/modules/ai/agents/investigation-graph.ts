@@ -143,7 +143,7 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
             const observation = state.observations.market;
             if (prediction.sourcePayloadDigest !== observation.payloadDigest || prediction.source !== observation.source || prediction.baselinePriceUsd !== observation.priceUsd) throw new Error("Prediction source mismatch");
             update.learnedPrediction = prediction;
-            update.marketReport = { ...update.marketReport, reasoning: update.marketReport.reasoning + ` Learned range probability: ${prediction.probabilityBps}/10000, model ${prediction.modelId}@${prediction.modelVersion}. Unsigned and uncommitted; not execution evidence.` };
+            update.marketReport = { ...update.marketReport, reasoning: update.marketReport.reasoning + ` Forecast range probability: ${prediction.probabilityBps}/10000, model ${prediction.modelId}@${prediction.modelVersion}. Signing and HCS commitment are reported by the forecast commitment stage; a forecast is never execution evidence.` };
           } catch { update.errors = [...(update.errors ?? []), "Pretrained inference unavailable; technical baseline retained"]; }
         }
         return update;
@@ -423,15 +423,13 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
         events,
       };
     })
-    .addNode("human_review", async graph => {
-      const state = assembleState(graph);
-      const detail = "Unresolved evidence requires human review; simulation and decision synthesis were skipped.";
+    .addNode("human_review", async () => {
+      // Simulation and decision still run so the owner sees all six reports and the stress test.
+      // The open challenge keeps policy at REVIEW and stops the decision agent approving.
+      const detail = "Unresolved red-team challenge flagged for human review. Simulation and decision still run; policy cannot be LOW_RISK while it is open.";
       await deps.onProgress?.("human_review", { status: "PARTIAL", updatedAt: nowIso(), detail });
       const event = await emitEvent({ type: "HUMAN_REVIEW_REQUIRED", nodeId: "human_review", summary: detail });
-      return { updates: {
-        simulationReport: unavailable("simulation", detail, state),
-        decisionReport: unavailable("decision", detail, state),
-      }, errors: [detail], completedStages: ["human_review"], events: [event] };
+      return { errors: [detail], completedStages: ["human_review"], events: [event] };
     })
     .addNode("simulation", tracked("simulation")).addNode("decision", tracked("decision"))
     .addNode("evaluate_policy", async graph => {
@@ -473,7 +471,7 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
       simulation: "simulation",
     })
     .addEdge("targeted_reinvestigation", "redteam")
-    .addEdge("human_review", "evaluate_policy")
+    .addEdge("human_review", "simulation")
     .addEdge("simulation", "decision").addEdge("decision", "evaluate_policy").addEdge("evaluate_policy", "record_final_decision").addEdge("record_final_decision", "return_report").addEdge("return_report", END)
     .compile();
 }

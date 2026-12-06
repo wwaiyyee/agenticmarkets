@@ -25,7 +25,11 @@ describe("collaborative multi-agent graph, economics, and reporting", () => {
     const result = await runInvestigation("TEST", "0.0.123", 296, { now: () => now, enableReinvestigation: false });
     expect(result.reinvestigationRound).toBe(0);
     expect(result.completedStages).toContain("human_review");
-    expect(result.completedStages).not.toContain("simulation");
+    // Simulation and decision still run, but an open challenge keeps policy at REVIEW and blocks APPROVE.
+    expect(result.completedStages).toContain("simulation");
+    expect(result.policy.analysisRecommendation).not.toBe("LOW_RISK");
+    expect(result.policy.reasons.join(" ")).toContain("Unresolved red-team challenge");
+    expect(result.decisionReport?.recommendation).not.toBe("APPROVE");
     expect(result.policy.executionEligible).toBe(false);
   });
 
@@ -132,8 +136,8 @@ describe("collaborative multi-agent graph, economics, and reporting", () => {
     expect(events).toContain("REPORT_REVISED");
     expect(events).toContain("HUMAN_REVIEW_REQUIRED");
     expect(result.completedStages).toContain("human_review");
-    expect(result.completedStages).not.toContain("simulation");
-    expect(result.simulationReport?.status).toBe("UNAVAILABLE");
+    expect(result.completedStages).toContain("simulation");
+    expect(result.decisionReport?.recommendation).not.toBe("APPROVE");
     expect(["REVIEW", "REJECT"]).toContain(result.policy.decision);
     expect(marketVersions[0].evidenceIds.length).toBeGreaterThan(0);
   });

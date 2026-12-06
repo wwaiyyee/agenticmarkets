@@ -6,6 +6,10 @@ import { AgentRoleSchema } from "@/shared/schemas";
 import type { AgentIdentity, AgentRole } from "@/shared/types";
 
 vi.mock("@/modules/ens/readRoster", () => ({ readEnsRoster: vi.fn() }));
+// Reputation is loaded per resolved identity; storage is out of scope for this route test.
+vi.mock("@/lib/agent-reputation", () => ({ loadAgentReputation: vi.fn(async () => ({ status: "AVAILABLE", committed: 0, evaluated: 0, pending: 0, invalid: 0, unavailable: 0, unrevealed: 0, averageBrierScore: null, coverage: 0 })) }));
+const reputation = { status: "AVAILABLE", committed: 0, evaluated: 0, pending: 0, invalid: 0, unavailable: 0, unrevealed: 0, averageBrierScore: null, coverage: 0 };
+const noReputation = { status: "UNAVAILABLE" };
 afterEach(() => vi.mocked(readEnsRoster).mockReset());
 
 function identityFor(role: AgentRole): AgentIdentity {
@@ -33,7 +37,7 @@ it("returns six resolved identities and prevents response caching", async () => 
   expect(response.headers.get("Cache-Control")).toBe("no-store");
   expect(await response.json()).toEqual({
     status: "RESOLVED",
-    agents: identities.map(identity => ({ role: identity.role, status: "RESOLVED", identity })),
+    agents: identities.map(identity => ({ role: identity.role, status: "RESOLVED", identity, reputation })),
   });
 });
 
@@ -47,8 +51,8 @@ it("returns partial data and explicitly marks each unresolved role unavailable",
   expect(await response.json()).toEqual({
     status: "PARTIAL",
     agents: AgentRoleSchema.options.map(role => role === identity.role
-      ? { role, status: "RESOLVED", identity }
-      : { role, status: "UNAVAILABLE", identity: null }),
+      ? { role, status: "RESOLVED", identity, reputation }
+      : { role, status: "UNAVAILABLE", identity: null, reputation: noReputation }),
   });
 });
 
@@ -61,7 +65,7 @@ it("returns HTTP 503 and no fabricated identities when the complete roster is un
   expect(response.headers.get("Cache-Control")).toBe("no-store");
   expect(await response.json()).toEqual({
     status: "UNAVAILABLE",
-    agents: AgentRoleSchema.options.map(role => ({ role, status: "UNAVAILABLE", identity: null })),
+    agents: AgentRoleSchema.options.map(role => ({ role, status: "UNAVAILABLE", identity: null, reputation: noReputation })),
   });
 });
 
@@ -77,7 +81,7 @@ it("omits extra provider fields and rejects fixture and non-Sepolia identities",
   const response = await GET();
   const result = await response.json();
 
-  expect(result.agents[0]).toEqual({ role: "market", status: "RESOLVED", identity: publicIdentity });
-  expect(result.agents[1]).toEqual({ role: "security", status: "UNAVAILABLE", identity: null });
-  expect(result.agents[2]).toEqual({ role: "liquidity", status: "UNAVAILABLE", identity: null });
+  expect(result.agents[0]).toEqual({ role: "market", status: "RESOLVED", identity: publicIdentity, reputation });
+  expect(result.agents[1]).toEqual({ role: "security", status: "UNAVAILABLE", identity: null, reputation: noReputation });
+  expect(result.agents[2]).toEqual({ role: "liquidity", status: "UNAVAILABLE", identity: null, reputation: noReputation });
 });

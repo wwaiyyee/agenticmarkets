@@ -20,7 +20,13 @@ export const LiquidityIdentitySchema = z.discriminatedUnion("status", [
 const Report = z.object({ status: z.enum(["AVAILABLE", "PARTIAL", "UNAVAILABLE"]), recommendation: z.string(), riskScore: z.number().finite().min(0).max(100).optional(), reasoning: z.string(),
   method: z.string().optional(), role: z.string().optional(), timestamp: z.string().optional(), confidence: z.number().min(0).max(100).optional(),
   evidence: z.array(z.object({ value: z.union([z.string(), z.number()]), source: z.string(), observedAt: z.string(), blockRef: z.string().optional(), payloadDigest: z.string().optional() })) });
+/** LLM usage measured during the run (token counts from the provider; cost estimated at the model's list price). */
+export const UsageMetricsResultSchema = z.object({
+  model: z.string(), llmCalls: z.number().int().nonnegative(), promptTokens: z.number().int().nonnegative(),
+  completionTokens: z.number().int().nonnegative(), totalTokens: z.number().int().nonnegative(), estimatedCostUsd: z.number().finite().nonnegative(),
+});
 export const AnalysisResultSchema = z.object({
+  usageMetrics: UsageMetricsResultSchema.optional(),
   reportIdentities: z.partialRecord(z.enum(["market", "security", "liquidity", "redteam", "simulation", "decision"]), LiquidityIdentitySchema).optional(),
   liquidityIdentity: LiquidityIdentitySchema.optional(),
   proposal: ProposalResultSchema.optional(),

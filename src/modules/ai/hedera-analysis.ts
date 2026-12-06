@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { canonicalizeJson, sha256Hex } from "@/shared/canonical";
 import { validateObservations, type AnalysisRequest, type ObservationSet } from "./evidence";
+import { SAUCERSWAP_CANDLE_SOURCE } from "./reputation/saucerswap-price-observer";
 
 const number = z.coerce.number().finite().nonnegative();
 const Candle = z.object({ tokenId: z.string(), closeUsd: number, volumeUsd: number, liquidityUsd: number, timestampSeconds: z.number().int() });
@@ -40,7 +41,7 @@ export async function loadHederaAnalysis(request: AnalysisRequest, signal: Abort
   const hourly = candles.filter(c => c.timestampSeconds <= end).slice(-24);
   const fullDay = hourly.length === 24 && hourly.every((c, i) => i === 0 || c.timestampSeconds - hourly[i - 1].timestampSeconds === 3600);
   const volume = hourly.reduce((sum, c) => sum + c.volumeUsd, 0);
-  const source = latest ? { chainId: 296 as const, tokenAddress: id, source: "SaucerSwap Testnet candles", observedAt: new Date(latest.timestampSeconds * 1000).toISOString(),
+  const source = latest ? { chainId: 296 as const, tokenAddress: id, source: SAUCERSWAP_CANDLE_SOURCE, observedAt: new Date(latest.timestampSeconds * 1000).toISOString(),
     blockRef: `provider-candle:${latest.timestampSeconds}`, payloadDigest: sha256Hex(canonicalizeJson({ candles, latest, history })) } : undefined;
   const observations: Record<string, unknown> = {
     ...(latest && source && history.length >= 50 ? { market: { ...source, priceUsd: latest.closeUsd, history: history.map(c => ({ timestamp: c.timestampSeconds * 1000, price: c.closeUsd })), ...(fullDay ? { volume24hUsd: volume } : {}) } } : {}),

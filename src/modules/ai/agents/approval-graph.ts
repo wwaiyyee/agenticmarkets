@@ -17,10 +17,20 @@ export interface ApprovalDependencies {
   route: (network: TradeAnalysisRecord["network"]) => string;
   executionEnabled: boolean;
   autonomousEnabled: boolean;
+  /** Testnet demo only (ENABLE_DEMO_REVIEW_OVERRIDE): a REVIEW verdict and unready stress evidence do not block. */
+  demoReviewOverride?: boolean;
   save: (state: Continuation) => Promise<void>;
   progress: ProgressReporter;
   now?: () => number;
+  /** Waits between HCS decision re-checks; injectable for tests. */
+  sleep?: (ms: number) => Promise<void>;
 }
+
+/** Re-checks of a submitted decision while the mirror indexes it. Repeating publish never re-sends a live attempt. */
+const AUDIT_CHECKS = 4, AUDIT_RECHECK_MS = 5_000;
+
+export const DEMO_OVERRIDE_NOTE = "TESTNET DEMO OVERRIDE: the owner executed although deterministic policy said REVIEW.";
+export const DEMO_OVERRIDE_VERSION_SUFFIX = "+testnet-demo-override";
 
 /** Human consent resumes a deterministic graph. The LLM never receives a signing tool. */
 export async function runApprovalGraph(record: TradeAnalysisRecord, deps: ApprovalDependencies): Promise<Continuation> {
@@ -37,9 +47,13 @@ export async function runApprovalGraph(record: TradeAnalysisRecord, deps: Approv
       if (review.decision === "DECLINE") reasons.push("Owner declined this decision.");
       if (!review.authorizeExecution) reasons.push("The owner approved review only; no swap was requested.");
       if (!deps.executionEnabled || record.network === "hedera-testnet" && !deps.autonomousEnabled) reasons.push("The configured testnet execution lane is disabled.");
-      if (analysis.policy.analysisRecommendation !== "LOW_RISK") reasons.push(...(analysis.policy.reasons?.length ? analysis.policy.reasons : ["Deterministic policy requires review or rejection."]));
-      if (trade.economicDecision !== "PASS") reasons.push(...trade.economicReasons);
-      if (!analysis.stressResults?.validation?.decisionReady) reasons.push("Required stress evidence or measured limits did not pass.");
+      // REVIEW (never REJECT) means no critical violation was found. Only then may the testnet demo
+      // override set aside the risk verdict; every identity, proof, quote, consent and guard check stays.
+      const override = deps.demoReviewOverride === true && analysis.policy.analysisRecommendation === "REVIEW" && review.decision === "APPROVE";
+      const overridden: string[] = [];
+      if (analysis.policy.analysisRecommendation !== "LOW_RISK") (override ? overridden : reasons).push(...(analysis.policy.reasons?.length ? analysis.policy.reasons : ["Deterministic policy requires review or rejection."]));
+      if (trade.economicDecision !== "PASS" && trade.economicDecision !== "NOT_APPLICABLE") reasons.push(...trade.economicReasons);
+      if (!analysis.stressResults?.validation?.decisionReady) (override ? overridden : reasons).push("Required stress evidence or measured limits did not pass.");
       const roles = ["market", "security", "liquidity", "redteam", "simulation", "decision"] as const;
       if (trade.roster.length !== 6 || new Set(trade.roster.map(agent => agent.role)).size !== 6 || new Set(trade.roster.map(agent => agent.signingAddress.toLowerCase())).size !== 6) reasons.push("Six distinct role-isolated ENS identities are required.");
       for (const role of roles) {
@@ -63,12 +77,15 @@ export async function runApprovalGraph(record: TradeAnalysisRecord, deps: Approv
       if (trade.quoteResult.status !== "AVAILABLE") reasons.push("No verified execution quote is available.");
       else if (Date.parse(trade.quoteResult.quote.expiresAt) <= now()) reasons.push("The reviewed quote has expired; run a fresh investigation before approving its replacement terms.");
       const reportHash = review.resultDigest;
+      const overrideApplied = overridden.length > 0 && reasons.length === 0;
+      const notes = overridden.length ? [`${DEMO_OVERRIDE_NOTE}${overrideApplied ? "" : " Not applied: other checks failed."}`, ...overridden.map(reason => `Overridden: ${reason}`)] : [];
       const decision = record.continuation?.decision ?? PolicyDecisionSchema.parse({ investigationId: record.investigationId, reportHash,
-        policyVersion: analysis.policy.policyVersion ?? "analysis-policy/2.3.0", decision: analysis.policy.analysisRecommendation === "REJECT" || review.decision === "DECLINE" ? "REJECT" : reasons.length ? "REVIEW" : "APPROVE",
-        weightedRiskScore: analysis.policy.score === undefined ? null : Math.round(analysis.policy.score), reasons: [...new Set(reasons)],
+        policyVersion: `${analysis.policy.policyVersion ?? "analysis-policy/2.3.0"}${overrideApplied ? DEMO_OVERRIDE_VERSION_SUFFIX : ""}`,
+        decision: analysis.policy.analysisRecommendation === "REJECT" || review.decision === "DECLINE" ? "REJECT" : reasons.length || (overridden.length && !overrideApplied) ? "REVIEW" : "APPROVE",
+        weightedRiskScore: analysis.policy.score === undefined ? null : Math.round(analysis.policy.score), reasons: [...new Set([...reasons, ...notes])],
         ...(trade.quoteResult.status === "AVAILABLE" ? { quoteId: trade.quoteResult.quote.quoteId, approvedMaxAmountIn: trade.request.amountIn, approvedMinOut: trade.quoteResult.quote.minOut, approvedSlippageBps: trade.request.slippageBps } : {}),
         createdAt: iso(), provenance: "LIVE" });
-      return { decision, reasons: [...new Set(reasons)], outcome: await persist({ ...record.continuation, status: "RUNNING", updatedAt: iso(), reasons: [...new Set(reasons)], decision }) };
+      return { decision, reasons: [...new Set(reasons)], outcome: await persist({ ...record.continuation, status: "RUNNING", updatedAt: iso(), reasons: [...new Set([...reasons, ...notes])], decision }) };
     })
     .addNode("audit", async state => {
       if (!review.authorizeAudit) {
@@ -77,7 +94,12 @@ export async function runApprovalGraph(record: TradeAnalysisRecord, deps: Approv
       }
       await deps.progress("audit", { status: "RUNNING", updatedAt: iso(), detail: "Publishing the exact final policy decision through the HCS outbox." });
       try {
-        const receipt = state.outcome.auditReceipt ?? await deps.web3.recordDecision(state.decision);
+        const sleep = deps.sleep ?? (ms => new Promise<void>(resolve => setTimeout(resolve, ms)));
+        let receipt = state.outcome.auditReceipt;
+        for (let check = 1; !receipt; check++) {
+          try { receipt = await deps.web3.recordDecision(state.decision); }
+          catch (error) { if (check >= AUDIT_CHECKS) throw error; await sleep(AUDIT_RECHECK_MS); }
+        }
         if (receipt.provenance !== "LIVE" || receipt.state !== "VERIFIED" || receipt.eventType !== "DECISION_FINALIZED" || receipt.eventId !== `decision-finalized:${record.investigationId}`) throw new Error("Unverified decision receipt");
         await deps.progress("audit", { status: "SUCCEEDED", updatedAt: iso(), detail: `Decision verified on topic ${receipt.topicId}, sequence ${receipt.sequenceNumber}.` });
         return { outcome: await persist({ ...state.outcome, auditReceipt: receipt, updatedAt: iso() }) };
@@ -97,7 +119,7 @@ export async function runApprovalGraph(record: TradeAnalysisRecord, deps: Approv
       if (state.decision.decision !== "APPROVE") reasons.push("Deterministic policy did not approve execution.");
       if (reasons.length) {
         await deps.progress("execution", { status: "WAITING", updatedAt: iso(), detail: "Execution withheld by measured policy, proof, consent or quote checks. Read the exact reasons below." });
-        return { outcome: await persist({ ...state.outcome, status: "INELIGIBLE", updatedAt: iso(), reasons: [...new Set(reasons)] }) };
+        return { outcome: await persist({ ...state.outcome, status: "INELIGIBLE", updatedAt: iso(), reasons: [...new Set([...reasons, ...state.decision.reasons])] }) };
       }
       const quoteResult = result.trade.quoteResult;
       if (quoteResult.status !== "AVAILABLE" || !state.outcome.auditReceipt) throw new Error("Execution prerequisites unavailable");

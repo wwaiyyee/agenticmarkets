@@ -34,7 +34,7 @@ describe("pretrained inference boundary", () => {
     expect(result.learnedPrediction).toBeUndefined();
     const learned = await runInvestigation(state.tokenSymbol, state.tokenAddress, 296, { now: () => ANALYSIS_NOW, loadObservations: async () => state.observations, marketPredictor: adapter() });
     expect(learned.learnedPrediction?.probabilityBps).toBe(7000);
-    expect(learned.marketReport?.reasoning).toContain("Unsigned and uncommitted");
+    expect(learned.marketReport?.reasoning).toContain("reported by the forecast commitment stage");
     const failed = await runInvestigation(state.tokenSymbol, state.tokenAddress, 296, { now: () => ANALYSIS_NOW,
       loadObservations: async () => state.observations, marketPredictor: adapter({ probability: 5 }) });
     expect(failed.errors).toContain("Pretrained inference unavailable; technical baseline retained");

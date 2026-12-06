@@ -28,9 +28,13 @@ export const TradeAnalysisMetaSchema = z.object({
   investigationId: z.string().regex(/^[a-f0-9]{64}$/), request: TradeRequestSchema,
   roster: z.array(AgentIdentitySchema),
   quoteResult: TradeQuoteResultSchema,
-  economicDecision: z.enum(["PASS", "FAIL", "UNAVAILABLE"]), economicReasons: z.array(z.string()), executionAuthorized: z.literal(false),
+  // NOT_APPLICABLE: no AURA service fee is charged, so there is no fee for the route to beat (WEB-07 payments are off).
+  economicDecision: z.enum(["PASS", "FAIL", "UNAVAILABLE", "NOT_APPLICABLE"]), economicReasons: z.array(z.string()), executionAuthorized: z.literal(false),
 });
 export const StoredTradeResultSchema = z.object({ analysis: AnalysisResultSchema, trade: TradeAnalysisMetaSchema, telemetry: InvestigationTelemetrySchema.optional() });
+/** Network fees AURA paid for this run's verified HCS records (forecast and decision). */
+export const RunCostsSchema = z.object({ hcsMessages: z.number().int().nonnegative(), hcsFeeTinybars: z.string().regex(/^\d+$/) });
+export type RunCosts = z.infer<typeof RunCostsSchema>;
 export const TradeAnalysisStatusSchema = z.object({
   investigationId: z.string().regex(/^[a-f0-9]{64}$/), status: z.enum(["RUNNING", "COMPLETED", "ERROR"]),
   result: StoredTradeResultSchema.optional(), error: z.string().optional(),
@@ -39,6 +43,7 @@ export const TradeAnalysisStatusSchema = z.object({
   resultDigest: z.string().regex(/^[a-f0-9]{64}$/).optional(),
   review: UserReviewSchema.optional(),
   continuation: ContinuationSchema.optional(),
+  runCosts: RunCostsSchema.optional(),
 });
 export type StoredTradeResult = z.infer<typeof StoredTradeResultSchema>;
 export type TradeAnalysisMeta = z.infer<typeof TradeAnalysisMetaSchema>;

@@ -25,6 +25,8 @@ export type ForecastCommitmentDeps = {
   saveReceipt(predictionId: string, receipt: CommitmentReceipt, scheduleId?: string): Promise<void>;
   verifyCommitment(signed: SignedPrediction, receipt: CommitmentReceipt): Promise<boolean>;
   schedule(signed: SignedPrediction, receipt: CommitmentReceipt): Promise<string>;
+  /** Writes `progress.evaluation` once evaluation is scheduled. Never includes forecast contents. */
+  reportEvaluation?: (progress: ForecastOutcome) => Promise<void>;
   now?: () => number;
   /** Time HCS consensus needs before the observation window opens. */
   consensusMarginMs?: number;
@@ -101,6 +103,7 @@ export async function commitMarketForecast(state: InvestigationState, deps: Fore
     }
     const scheduleId = await deps.schedule(signed, receipt);
     await deps.saveReceipt(predictionId, receipt, scheduleId);
+    await deps.reportEvaluation?.({ status: "WAITING", detail: `Evaluation scheduled for after ${signed.prediction.observationEnd}. Forecast contents stay private until reveal.` }).catch(() => undefined);
     return { status: "SUCCEEDED", detail: `Forecast committed on HCS topic ${receipt.topicId}, sequence ${receipt.sequenceNumber}; evaluation scheduled.` };
   } catch {
     return waiting("Forecast commitment could not finish. Any saved forecast is reused on retry; no execution depends on this step.");

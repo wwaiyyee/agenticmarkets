@@ -10,6 +10,7 @@ describe("BASE-01 server config and MongoDB setup", () => {
     expect(config.PREDICTION_WINDOW_SECONDS).toBe(1800);
     expect(config.ENABLE_TESTNET_EXECUTION).toBe(false);
     expect(config.ENABLE_AUTONOMOUS_EXECUTION).toBe(false);
+    expect(config.ENABLE_DEMO_REVIEW_OVERRIDE).toBe(false);
 
     const readiness = getIntegrationReadiness(config);
     expect(readiness).toEqual({
@@ -38,6 +39,8 @@ describe("BASE-01 server config and MongoDB setup", () => {
     expect(() => loadServerConfig({ NODE_ENV: "production", APP_ORIGIN: "http://example.com" })).toThrow(ConfigError);
     expect(() => loadServerConfig({ PREDICTION_WINDOW_SECONDS: "9".repeat(400) })).toThrow(ConfigError);
     expect(() => loadServerConfig({ ENABLE_AUTONOMOUS_EXECUTION: "true" })).toThrow(ConfigError);
+    expect(() => loadServerConfig({ ENABLE_DEMO_REVIEW_OVERRIDE: "true" })).toThrow(ConfigError);
+    expect(loadServerConfig({ ENABLE_TESTNET_EXECUTION: "true", ENABLE_DEMO_REVIEW_OVERRIDE: "true" }).ENABLE_DEMO_REVIEW_OVERRIDE).toBe(true);
     try {
       loadServerConfig({ ENABLE_TESTNET_EXECUTION: "sensitive-value" });
     } catch (error) {

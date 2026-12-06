@@ -53,6 +53,12 @@ export type SaucerSwapQuoteOptions = {
   ttlSeconds?: number;
 };
 
+
+/**
+ * Long enough for the ~20 s analysis, owner review and the HCS decision receipt. The guard re-checks
+ * quote and intent expiry right before signing, and minOut plus the on-chain deadline bound price movement.
+ */
+export const SAUCERSWAP_QUOTE_TTL_SECONDS = 180;
 /**
  * HBAR -> allowlisted token quote on SaucerSwap V1 (Hedera Testnet). The router result is
  * cross-checked against the pair's reserves; any disagreement fails closed. A quote is a
@@ -128,7 +134,7 @@ export async function quoteSaucerSwap(input: TradeRequest, options: SaucerSwapQu
     feeAmount: feeTinybars.toString(),
     feeUnit: "tinybar (0.30% SaucerSwap V1 LP fee; network fee excluded)",
     createdAt: new Date(createdAt).toISOString(),
-    expiresAt: new Date(createdAt + (options.ttlSeconds ?? 30) * 1000).toISOString(),
+    expiresAt: new Date(createdAt + (options.ttlSeconds ?? SAUCERSWAP_QUOTE_TTL_SECONDS) * 1000).toISOString(),
     routeDigest: sha256Hex(canonicalizeJson(route)),
   };
 }

@@ -7,7 +7,8 @@ import { createServiceRegistry } from "./services";
 import { COLLECTIONS, getCollection } from "./mongodb";
 import { mongoRateLimiter } from "./rate-limit";
 import { createTradeAnalysisStore, type TradeAnalysisRecord, type TradeAnalysisStore } from "./trade-analysis-store";
-import { StoredTradeResultSchema, TradeAnalysisInputSchema, TradeAnalysisStatusSchema, type TradeAnalysisMeta } from "./trade-analysis-schema";
+import { StoredTradeResultSchema, TradeAnalysisInputSchema, TradeAnalysisStatusSchema, type RunCosts, type TradeAnalysisMeta } from "./trade-analysis-schema";
+import { loadRunCosts } from "./run-costs";
 import { AnalysisResultSchema } from "./analysis-result-schema";
 import { EvmAddressSchema, TradeRequestSchema } from "@/shared/schemas";
 import { canonicalizeJson, sha256Hex } from "@/shared/canonical";
@@ -19,6 +20,11 @@ import { InvestigationTelemetrySchema, type InvestigationTelemetry } from "./inv
 import type { ProgressReporter } from "./investigation-progress";
 import { commitMarketForecast, investigationForecastDeps, marketSigningKey, type ForecastOutcome } from "./forecast-commitment";
 import type { InvestigationState } from "@/modules/ai/agents/types";
+import type { MarketPredictor } from "@/modules/ai/models/pretrained-market";
+import { createVolatilityBaselinePredictor } from "@/modules/ai/models/volatility-baseline";
+
+/** Optional paid service (WEB-07) is not enabled; when it is, the fee-benefit comparison must PASS again. */
+const SERVICE_FEE_CHARGED = false;
 
 type Deps = {
   origin?: () => string | undefined;
@@ -26,10 +32,14 @@ type Deps = {
   limit?: (address: string) => Promise<boolean>;
   store?: () => Promise<TradeAnalysisStore>;
   services?: () => Pick<ReturnType<typeof createServiceRegistry>, "web3" | "ens">;
-  config?: () => Pick<ReturnType<typeof loadServerConfig>, "HEDERA_AGENT_ACCOUNT_ID" | "ENS_PARENT_NAME"> & Partial<Pick<ReturnType<typeof loadServerConfig>, "ENS_AGENT_KEYS_JSON">>;
+  config?: () => Pick<ReturnType<typeof loadServerConfig>, "HEDERA_AGENT_ACCOUNT_ID" | "ENS_PARENT_NAME"> & Partial<Pick<ReturnType<typeof loadServerConfig>, "ENS_AGENT_KEYS_JSON" | "PREDICTION_WINDOW_SECONDS">>;
   /** Forecast sign → private persist → HCS commit → verify → schedule. Defaults to the MongoDB-backed market forecast. */
   afterSpecialists?: (state: InvestigationState) => Promise<ForecastOutcome | void>;
+  /** Market forecaster. Defaults to the deterministic volatility baseline over PREDICTION_WINDOW_SECONDS; null disables forecasting. */
+  marketPredictor?: MarketPredictor | null;
   loadObservations?: typeof loadLiveObservations;
+  /** Verified HCS fees for a run; defaults to the audit-event store. A failure only omits the costs. */
+  runCosts?: (investigationId: string) => Promise<RunCosts>;
   run?: typeof runInvestigation;
   now?: () => number;
   dispatch?: (investigationId: string) => Promise<void>;
@@ -48,11 +58,11 @@ function quoteFailure(error: unknown): Extract<TradeAnalysisMeta["quoteResult"],
   const code = typeof raw === "string" && Object.hasOwn(reasons, raw) ? raw as keyof typeof reasons : "UNAVAILABLE";
   return { status: "UNAVAILABLE", code, reason: reasons[code] };
 }
-function project(record: TradeAnalysisRecord) {
+function project(record: TradeAnalysisRecord, runCosts?: RunCosts) {
   return TradeAnalysisStatusSchema.parse({ investigationId: record.investigationId,
     status: record.investigationState === "COMPLETED" ? "COMPLETED" : record.investigationState === "ERROR" ? "ERROR" : "RUNNING",
     ...(record.result ? { result: record.result, resultDigest: sha256Hex(canonicalizeJson(record.result)) } : {}), ...(record.error ? { error: record.error } : {}),
-    ...(record.progress ? { progress: record.progress } : {}), ...(record.telemetry ? { telemetry: record.telemetry } : {}), ...(record.review ? { review: record.review } : {}), ...(record.continuation ? { continuation: record.continuation } : {}) });
+    ...(record.progress ? { progress: record.progress } : {}), ...(record.telemetry ? { telemetry: record.telemetry } : {}), ...(record.review ? { review: record.review } : {}), ...(record.continuation ? { continuation: record.continuation } : {}), ...(runCosts ? { runCosts } : {}) });
 }
 
 /** Internal read-only worker. Its caller owns session authorization and durable request reservation. */
@@ -100,9 +110,11 @@ export async function analyzeStoredTrade(record: TradeAnalysisRecord, deps: Deps
     },
     liquidityIdentity: { service: services.ens, parentName: config.ENS_PARENT_NAME },
     reportIdentity: { service: services.ens, parentName: config.ENS_PARENT_NAME },
+    ...(deps.marketPredictor === null ? {} : { marketPredictor: deps.marketPredictor ?? createVolatilityBaselinePredictor({ horizonSeconds: config.PREDICTION_WINDOW_SECONDS ?? 1800, now }) }),
     afterSpecialists: deps.afterSpecialists ?? (state => commitMarketForecast(state, {
       ...investigationForecastDeps(id, owner), investigationId: id, network: input.network, now,
       marketSigningKey: marketSigningKey(config.ENS_AGENT_KEYS_JSON), web3: services.web3,
+      reportEvaluation: async outcome => report("evaluation", outcome.status, outcome.detail),
     })),
     loadObservations: async (query, signal) => {
       let facts = {};
@@ -124,9 +136,10 @@ export async function analyzeStoredTrade(record: TradeAnalysisRecord, deps: Deps
     analysis: AnalysisResultSchema.parse({ ...analysis, chartHistory: analysis.priceHistory ?? [],
       instrument: { name: input.tokenSymbol, tokenId: input.tokenOut, network: input.network === "hedera-testnet" ? "Hedera Testnet" : "Ethereum Sepolia",
         note: "Requested destination label; token identifier and provider evidence are authoritative. Native-input quote preview only. No swap or service payment was submitted." } }),
-    trade: { investigationId: id, request, roster, quoteResult, economicDecision: "FAIL", executionAuthorized: false,
-      economicReasons: ["A matched standard/optimized comparison and complete measured per-run operating costs are not recorded.",
-        "All required risk evidence must pass before economic eligibility; a quote and an ENS signature alone do not establish user benefit."] },
+    trade: { investigationId: id, request, roster, quoteResult, economicDecision: SERVICE_FEE_CHARGED ? "FAIL" : "NOT_APPLICABLE", executionAuthorized: false,
+      economicReasons: SERVICE_FEE_CHARGED
+        ? ["A matched standard/optimized comparison and complete measured per-run operating costs are not recorded."]
+        : ["No AURA service fee is charged, so there is no fee for the route to beat. Risk policy, signed reports, the committed forecast, quote binding and the transaction guard still decide execution."] },
   });
   return result;
 }
@@ -209,7 +222,9 @@ export function createTradeAnalysisHandlers(deps: Deps = {}) {
         if (!/^[a-f0-9]{64}$/.test(id)) return respond({ error: "Invalid investigation ID." }, 400);
         const owner = EvmAddressSchema.parse(signedIn.address).toLowerCase();
         const record = await (await getStore()).get(id, owner);
-        return record ? respond(project(record)) : respond({ error: "Investigation not found." }, 404);
+        if (!record) return respond({ error: "Investigation not found." }, 404);
+        const runCosts = record.investigationState === "COMPLETED" ? await (deps.runCosts ?? loadRunCosts)(id).catch(() => undefined) : undefined;
+        return respond(project(record, runCosts));
       } catch { return respond({ error: "Investigation unavailable." }, 503); }
     },
   };

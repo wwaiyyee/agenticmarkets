@@ -5,10 +5,16 @@ export async function evaluatePredictionWorkflow(scheduleId: string): Promise<vo
   "use workflow";
   const schedule = await loadEvaluationSchedule(scheduleId);
   if (schedule.status === "COMPLETED" || schedule.status === "BLOCKED") return;
-  const delay = Date.parse(schedule.observationEnd) - Date.now();
+  // The closing five-minute candle is published after the window ends; wait for it before observing.
+  const delay = Date.parse(schedule.observationEnd) + CANDLE_SETTLE_MS - Date.now();
   if (delay > 0) await sleep(delay);
-  await performPredictionEvaluation(scheduleId);
+  for (let attempt = 1; attempt <= EVALUATION_ATTEMPTS; attempt++) {
+    if (await performPredictionEvaluation(scheduleId, attempt === EVALUATION_ATTEMPTS) === "DONE") return;
+    await sleep(RETRY_DELAY_MS);
+  }
 }
+
+const CANDLE_SETTLE_MS = 6 * 60_000, RETRY_DELAY_MS = 5 * 60_000, EVALUATION_ATTEMPTS = 4;
 
 async function loadEvaluationSchedule(scheduleId: string) {
   "use step";
@@ -25,12 +31,21 @@ async function loadEvaluationSchedule(scheduleId: string) {
 }
 
 /** No unconfigured source or incomplete signature proof may create a terminal evaluation. */
-async function performPredictionEvaluation(scheduleId: string): Promise<void> {
+async function performPredictionEvaluation(scheduleId: string, final: boolean): Promise<"DONE" | "RETRY"> {
   "use step";
   const { COLLECTIONS, getCollection } = await import("@/lib/mongodb");
-  const collection = await getCollection(COLLECTIONS.evaluationSchedules);
-  // Q01/E04 remain owner-approved external prerequisites. Keep an explicit recoverable blocked
-  // schedule instead of fabricating an observer, changing a forecast to INVALID, or anchoring a score.
-  await collection.updateOne({ scheduleId, status: { $ne: "COMPLETED" } }, { $set: { status: "BLOCKED", blockedReason: "Historical outcome adapter and original forecast signature integration require acceptance" } });
+  const { createServiceRegistry } = await import("@/lib/services");
+  const { loadServerConfig } = await import("@/lib/config");
+  const { createSaucerSwapPriceObserver } = await import("@/modules/ai/reputation/saucerswap-price-observer");
+  const { recordBlockedEvaluation } = await import("./steps/schedule-evaluation");
+  const { runScheduledEvaluation } = await import("./steps/run-evaluation");
+  const services = createServiceRegistry();
+  return runScheduledEvaluation(scheduleId, {
+    schedules: () => getCollection(COLLECTIONS.evaluationSchedules), investigations: () => getCollection(COLLECTIONS.investigations),
+    evaluations: () => getCollection(COLLECTIONS.evaluations),
+    web3Service: services.web3, ensService: services.ens,
+    priceObserver: createSaucerSwapPriceObserver({ apiKey: loadServerConfig().SAUCERSWAP_API_KEY }),
+    block: (id, reason) => recordBlockedEvaluation(id, reason),
+  }, final);
 }
 performPredictionEvaluation.maxRetries = 0;

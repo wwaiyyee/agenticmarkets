@@ -1122,7 +1122,7 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Next task: owner-reviewed F-05/original forecast proof integration, verified immutable HCS commitment + independent evaluation dispatch, final decision anchoring and live end-to-end acceptance. Push the reviewed implementation/evidence commits to assigned wy; no main push or deployment.
 
 ### 2026-12-06 — Person 3 (FY, Web3) — WEB-06 + cross-module integration fixes (branch `fy-integration-fixes`)
-- Status: IN_REVIEW. Cross-module changes made at the user's request for WY review in a PR; WY must approve before merge (AGENTS.md ownership). Nothing marked DONE.
+- Status: IN_REVIEW. Cross-module changes made at the user's request; FY (user) decided no separate WY review gate and hands these pieces over to WY to own (see `docs/web3-handover.md`, "Handover to WY"). Nothing marked DONE; acceptance evidence still needs human review.
 - Delivered / files:
   - `2403f5d` UI review panel (`src/components/ReviewPanel.tsx`): saved result digest + explicit HCS-audit and execution consent → `POST /api/investigations/[id]/review`; shows stored review, continuation status, HCS receipt and reasons; result views poll while QUEUED/RUNNING. Fixes "UI never calls the review route" (item 5).
   - `68fd4b2` `POST /api/investigations/[id]/execution` (`src/lib/user-swap-verification.ts`): owner-only verification of the MetaMask tx for a PREPARED Sepolia intent via `Web3Service.verifyTransaction`; stores only verified CONFIRMED or REVERTED-of-the-prepared-tx; pending/unrelated hashes change nothing (WEB-06).
@@ -1134,7 +1134,131 @@ Copy the following template for each update. Keep entries grouped by task; coord
   - Forecast commitment produces nothing live until an approved market model supplies `learnedPrediction` (WY README: none installed) and `ENS_AGENT_KEYS_JSON.market` matches `market.wendy123.eth` (Wendy).
   - Pair/source naming in the forecast (`<tokenAddress>/USD`, model `source`, `CLOSE_AT_OR_BEFORE_END`, tolerance 0) is a proposal; WY/team must agree it together with the outcome observer.
   - Item 6 (evaluator): not changed. `performPredictionEvaluation` still records BLOCKED because no approved historical price observer exists; needs the team's source/pair/candle decision first.
-  - Item 7: economics still hard-coded FAIL (`trade-analysis.ts:119`) and approval requires six verified signatures while only three are produced (`investigation-graph.ts:223` vs `approval-graph.ts:43–60`). Left for WY/team decision; until resolved the decision cannot become APPROVE, so no swap is prepared.
+  - Item 7: economics still hard-coded FAIL (`trade-analysis.ts:119`). Approval also requires six verified report signatures. Correction: the code already signs all six (red-team, simulation and decision sign inline; only the three specialists defer to `sign_reports`), so an earlier "only three are produced" note was wrong. The real gap is configuration: all six keys in `ENS_AGENT_KEYS_JSON` matching the ENS records (Wendy). Until economics and keys are resolved, the decision cannot become APPROVE, so no swap is prepared.
   - Item 8: frozen baseline unchanged (team decision).
 - Contract change: none to `src/shared`. Additive: new route, new lib modules, optional `afterSpecialists` return value (backward compatible).
-- Next task: WY review/merge; agree forecast pair/source + observer; resolve six-vs-three signatures and economics; then live acceptance (one forecast → HCS receipt → schedule; one MetaMask Sepolia swap) with explicit authorization.
+- Next task: WY review/merge; agree forecast pair/source + observer; configure all six agent keys and decide the economics gate; then live acceptance (one forecast → HCS receipt → schedule; one MetaMask Sepolia swap) with explicit authorization.
+
+### 2026-12-06 — Person 3 (FY, Web3) — follow-up: evaluation progress + AI-06 reputation (branch `fy`)
+- Status: IN_REVIEW. Handed over to WY together with the earlier pieces (`docs/web3-handover.md`, "Handover to WY").
+- Delivered / files:
+  - `aa64918` docs correction: all six reports are already signed in code (red-team, simulation, decision sign inline). The real gap is configuring all six keys in `ENS_AGENT_KEYS_JSON` to match ENS.
+  - `e2617c0` `progress.evaluation` is written when an evaluation is scheduled (WAITING, with the observation end) and when a due evaluation is blocked (`recordBlockedEvaluation` in `src/workflows/steps/schedule-evaluation.ts`). The committed forecast is never changed.
+  - `cf4783d` AI-06: `GET /api/agents` and `/agents` show each resolved identity's committed/evaluated/pending/invalid/unavailable/unrevealed counts, mean Brier and coverage (`src/lib/agent-reputation.ts`, reusing `aggregateAgentReputation`). No forecast contents are returned. Storage failure shows "Unavailable"; no forecasts shows "No committed forecasts yet".
+- Tests run and results: PASS full suite 701 passed / 7 skipped (opt-in live), 81 files; PASS `eslint src tests`; PASS strict typecheck; PASS `npm run build` at `cf4783d` (`/agents` and `/api/agents` listed). NOT RUN: browser check, live data (no committed forecasts exist yet).
+- Evidence / PR / sanitized references: unit tests only; no on-chain, HCS or database writes performed.
+- Blocker / owner / next action: unchanged from the entry above. The economics gate (`trade-analysis.ts:119`, hard-coded FAIL) needs a team decision; six agent keys (Wendy); approved forecast model and historical price observer (WY/team); frozen baseline (team).
+- Contract change: additive `reputation` field on each `/api/agents` agent entry; no `src/shared` change.
+- Next task: team decision on the economics gate; then live acceptance with explicit authorization.
+
+### 2026-12-06 — Person 3 (FY, Web3) — full-flow unblock: economics, forecaster, scorer (branch `fy`)
+- Status: IN_REVIEW. FY (user) asked to continue WY's handed-over items. These touch WY's AI/workflow area and need team acknowledgement, especially the forecaster label and the economics rule.
+- Delivered / files:
+  - `2edba78` economics recorded as `NOT_APPLICABLE` while no AURA service fee is charged (`SERVICE_FEE_CHARGED = false` in `src/lib/trade-analysis.ts`); approval accepts PASS or NOT_APPLICABLE; FAIL/UNAVAILABLE still block (test added).
+  - `19916ec` `src/modules/ai/models/volatility-baseline.ts`: deterministic statistical baseline forecaster (`aura-volatility-baseline@1.0.0`, realised volatility, driftless log-normal, ±2% band, window opens 180 s after prediction). Not a trained model.
+  - `b65708c` trade analyses use it by default (window `PREDICTION_WINDOW_SECONDS`); injected predictor wins; `null` disables.
+  - `a4b5d5e` `src/modules/ai/reputation/saucerswap-price-observer.ts`: outcome = close of the last whole 5-minute SaucerSwap Testnet candle ending at or before the window end; shared source constant with `hedera-analysis.ts`.
+  - `0ae4e07` `src/workflows/steps/run-evaluation.ts` + `evaluate-prediction.ts`: reveal → verify → historical ENS + original signature → observe → one immutable Brier result → `progress.evaluation`; retries 4×5 min, then BLOCKED; INVALID recorded, never scored.
+  - `docs/demo-full-flow.md`: demo runbook and lane limits.
+- Tests run and results: PASS full suite 711 passed / 7 skipped (opt-in live), 84 files; PASS `eslint src tests`; PASS strict typecheck; PASS `npm run build` (4 workflows, 24 steps). NOT RUN: live end-to-end (forecast HCS commit, reveal, agent swap, scoring), browser check.
+- Evidence / PR / sanitized references:
+  - `.env.local` `ENS_AGENT_KEYS_JSON` collapsed to one line (it previously loaded as `{`); all six derived addresses match `market|security|liquidity|redteam|simulation|decision.wendy123.eth` at the finalized Sepolia block (read-only).
+  - Read-only SaucerSwap Testnet check for SAUCE `0.0.1183558`: 72 hourly candles, live 5-minute latest price, 1-hour FIVEMIN range query HTTP 200 (12 rows); 3-day FIVEMIN range returns HTTP 400 (only used as a fallback in `hedera-analysis.ts`).
+- Blocker / owner / next action:
+  - Sepolia lane has no market or liquidity observations (`loadLiveObservations` returns security only), so it cannot produce a forecast or APPROVE. Full flow is Hedera-only until a Sepolia provider is added (WY/team).
+  - Evaluation results are not yet anchored on HCS (outbox event for evaluations not wired).
+  - Team to confirm the baseline forecaster as the approved demo forecaster and the NOT_APPLICABLE economics rule.
+  - Live demo run needs explicit authorization (HCS messages, agent swap) and execution flags turned on only for the demo.
+- Contract change: additive `NOT_APPLICABLE` value in `TradeAnalysisMetaSchema.economicDecision`; no `src/shared` change.
+- Next task: authorized live rehearsal on Hedera with `PREDICTION_WINDOW_SECONDS=600`.
+
+### 2026-12-06 — Person 3 (FY, Web3) — demo: six agents always run, 120 s quotes, testnet REVIEW override (branch `fy`)
+- Status: IN_REVIEW. **Conflict with AGENTS.md section 1** ("only deterministic policy plus server-side authorization, verified live audit proof and transaction guard can allow AURA to execute"): FY explicitly asked to demo a guarded swap after live runs showed policy REVIEW for HBAR → SAUCE. The override is off by default and testnet-only; the team must confirm or remove it before release.
+- Delivered / files:
+  - `896aef5` simulation and decision always run after human review; open red-team challenges are a policy reason (never LOW_RISK) and stop the decision agent approving (`investigation-graph.ts`, `policy.ts`, `decision-agent.ts`).
+  - `8aa4a19` SaucerSwap quote lifetime 120 s (`SAUCERSWAP_QUOTE_TTL_SECONDS`); live runs left about 11 s to approve. Guard expiry checks unchanged.
+  - `727f9bb` `ENABLE_DEMO_REVIEW_OVERRIDE` (requires `ENABLE_TESTNET_EXECUTION`): REVIEW only, never REJECT; sets aside only the risk verdict and stress readiness; HCS decision `policyVersion` gets `+testnet-demo-override` and an explicit note; INELIGIBLE results keep the note.
+  - `b5a91d3` stale "unsigned/uncommitted" wording fixed.
+- Tests run and results: PASS full suite 712 passed / 7 skipped (opt-in live); PASS `eslint src tests`; PASS strict typecheck. NOT RUN: live override swap.
+- Evidence / sanitized references: live runs `6545db82…48eb` (forecast HCS seq 3, decision seq 4, INELIGIBLE: flags off, quote expired, policy REVIEW) and `45675614…be56e` (forecast HCS seq 6). Agent `0.0.11755482` balance read-only: 47.36 HBAR, SAUCE associated; caps 10 HBAR/swap, 100 HBAR/day, 300 bps, kill switch off.
+- Blocker / owner / next action: team decision on keeping the override; Sepolia market/liquidity provider still missing; evaluation results not anchored on HCS.
+- Contract change: none to `src/shared`; new server env flag.
+- Next task: FY runs the demo with the settings in `docs/demo-full-flow.md`, then turns the flags off.
+
+### 2026-12-06 — Person 3 (FY, Web3) — first live end-to-end guarded swap (testnet demo override)
+- Status: IN_REVIEW (live evidence; override still needs team decision, see entry above).
+- Delivered / files: `6a706c7` bounded HCS decision re-checks (4 × 5 s) and 180 s SaucerSwap quotes, after run `94b07683…05c0` became INELIGIBLE although its decision reached consensus (topic seq 10, SUCCESS) 8.6 s after submission.
+- Tests run and results: PASS full suite 713 passed / 7 skipped; PASS lint; PASS typecheck. Live run below performed by FY in the UI with explicit consent.
+- Evidence / sanitized references (investigation `ca59a029…77a7`, Hedera Testnet, HBAR → SAUCE, 1 HBAR, 1% slippage):
+  - 6/6 ENS identities; six reports; forecast committed HCS topic `0.0.11750180` seq 11; policy REVIEW (weighted risk 38; simulation and decision agents REJECT); owner approved with audit + execution consent at 13:25:17 UTC.
+  - Decision `APPROVE`, policy `analysis-policy/2.3.0+testnet-demo-override`, anchored HCS seq 12 (`0.0.11749638@1796563513.343952300`, VERIFIED).
+  - Agent swap `0.0.11755482@1796563524.988800074`, consensus `1796563531.326401095`, SUCCESS, fee 0.2475 HBAR; agent received 54,936,826 raw SAUCE (quote expectedOut 54,936,826, minOut 54,387,457); continuation CONFIRMED, receipt verified. Independent mirror read: agent 47.362 → 46.115 HBAR.
+- Blocker / owner / next action: team to keep or remove the override; set execution flags back to `false` after the demo; evaluation of seq 9/11 forecasts pending (local workflow timers).
+- Contract change: none.
+- Next task: confirm Brier scoring live; push `6a706c7` and this entry.
+
+
+### 2026-12-06 — Person 3 (FY) — UI simplification (request page)
+- Status: IN_REVIEW
+- Delivered / files: `src/lib/run-view.ts` (view model derived only from stored backend state), `src/components/RunStatusWidget.tsx` (live headline, six phases, key facts with HashScan links, compact approve/decline), `src/components/AgentFlow.tsx` (stage graph; hover/tap shows each agent's verdict, risk, reasoning, evidence), `ReviewPanel` compact mode, `StoredTradeView` moves the full technical record into a collapsed section, trimmed form copy, styles in `globals.css`. Commits 332e8c9, 36fafb8.
+- Tests run and results: lint PASS, typecheck PASS, `npm run build` PASS, vitest 718 passed / 7 skipped; `module-boundaries` timed out once under full-suite load and PASSED on re-run alone (known flake). New `tests/run-view.test.tsx` 6/6 PASS.
+- Evidence / PR / sanitized references: not yet checked visually in a browser by a human.
+- Blocker / owner / next action: FY to review the page on a live request; WY to approve, since the request page is in WY's results area.
+- Contract change: none (UI only, no API or schema change).
+- Next task: push `fy` after FY approves.
+
+### 2026-12-06 — Person 3 (FY) — UI: readable agent details, explorer links, one-click approve
+- Status: IN_REVIEW
+- Delivered / files: detail panel sections with plain-language amounts and explorer links (ENS, signer, ENS block, tokens, HCS message on HashScan and mirror node, transactions, agent account) in 9cb3bb6; "Approve & swap" replaces the two consent checkboxes in the status card in ebf0287 (FY's request).
+- Tests run and results: lint PASS, typecheck PASS, vitest 722 passed / 7 skipped, `npm run build` PASS.
+- Evidence / PR / sanitized references: none live; not yet checked in a browser by a human.
+- Blocker / owner / next action: consent decision for the team. One click now sends `authorizeAudit` and `authorizeExecution` together, and the button text states both actions. Server checks (policy, HCS proof, quote expiry, caps, kill switch, guard) are unchanged. The non-compact review panel keeps separate checkboxes. WY to confirm this is acceptable as explicit opt-in.
+- Contract change: none.
+- Next task: push `fy` after FY approves.
+
+### 2026-12-06 — Person 3 (FY) — Business model display: AURA success fee
+- Status: IN_REVIEW
+- Delivered / files: `src/lib/service-fee.ts` (0.3% of the swap input, only on an executed swap, `SERVICE_FEE_COLLECTED=false`), shown in the form, status card and Approve text, labelled "not collected on testnet". FY asked for the simplest way to show that AURA will charge.
+- Tests run and results: lint PASS, vitest 727 passed / 7 skipped, `npm run build` PASS.
+- Evidence / PR / sanitized references: display only; no payment is requested, signed or verified.
+- Blocker / owner / next action: real fee collection is WEB-07 and stays off until after P0 and a team scope decision (AGENTS.md section 5). Collecting it would also need the economics gate back on (fee versus benefit) and a funding path from the user on the Hedera lane.
+- Contract change: none.
+- Next task: team decision on the fee model.
+
+### 2026-12-06 — Person 3 (FY) — Demo: business model and accountability on the request page
+- Status: IN_REVIEW
+- Delivered / files:
+  - f883415: pricing is now $1.00 per deep investigation with no AURA fee on the swap, still "not collected on testnet".
+  - ae86bed: the status card answers "Should I trade? / Under what conditions? / Can I trust it?" from the stored result.
+  - b10f3e1: trade results keep the measured LLM usage (optional, additive `analysis.usageMetrics`).
+  - a18ce7b: `GET /api/investigations/[id]` adds optional `runCosts` (verified HCS record fees from `audit_events`), read after the owner check; a failure only omits it.
+  - cf955f5: "AURA's economics for this run" shows price, AI cost, Hedera fees and the agent swap fee, with the margin; HBAR stays in HBAR.
+  - this commit: "Direct swap vs AURA" for confirmed, verified swaps (quote at request vs amount received, exact percent, minimum held).
+- Tests run and results: lint PASS, vitest 732 passed / 7 skipped, `npm run build` PASS.
+- Evidence / PR / sanitized references: measured values only. Run 5e8a3ac5: HCS decision fee 660,965 tinybar, agent swap fee 24,747,188 tinybar. Run ca59a029: quoted 55.1759 SAUCE, received 54.9368 SAUCE (−0.43%).
+- Blocker / owner / next action: `usageMetrics` and `runCosts` are additive optional fields on shared schemas; WY to approve. Runs before b10f3e1 show "AI cost: not measured".
+- Contract change: additive optional response fields only; no existing field changed.
+- Next task: FY rehearses on `npm run build && npm start`, then sets the three `ENABLE_*` flags back to false after the demo.
+
+### 2026-12-06 — Person 3 (FY) — Decision: FY approves WY-area changes from this session
+- Status: DECISION RECORDED
+- Delivered / files: none (decision only).
+- Tests run and results: not applicable.
+- Evidence / PR / sanitized references: FY, who took over WY's handover items, approved directly the changes this session flagged for WY: the request-page redesign, one-click "Approve & swap" consent, the displayed pricing, and the additive optional `analysis.usageMetrics` and `runCosts` response fields. The earlier "WY to approve" notes are resolved by this entry.
+- Blocker / owner / next action: none. The testnet demo override remains a departure from AGENTS.md section 1 for the team to keep or remove.
+- Contract change: approved by FY (additive optional fields only).
+- Next task: push `fy`; FY rehearses the demo.
+
+### 2026-12-06 — Person 3 (FY) — Live end-to-end run (testnet, authorized by FY)
+- Status: IN_REVIEW
+- Delivered / files: none (live verification only). Driven over HTTP against the local app (`npm run dev`, port 3000) with a throwaway in-memory test wallet that signed the normal login message; no key was stored or printed.
+- Tests run and results:
+  - Run 4ccd2739: NOT COMPLETED. The dev server restarted its worker at 22:46:14 local during report signing. Nothing was submitted (no HCS message, no swap).
+  - Run 54457ac7…f568: PASS, CONFIRMED in 51 s. Analysis ~20 s: 6/6 signed reports, policy REVIEW (38), forecast on HCS topic 0.0.11750180 seq 26. Approve & swap took 17 s: decision APPROVE `analysis-policy/2.3.0+testnet-demo-override` on seq 27 (tx `0.0.11749638@1796568442.033912320`). Swap tx `0.0.11755482@1796568446.243307544` CONFIRMED, verified, 1 HBAR → 54,888,251 raw SAUCE (exactly the quote), fee 24,459,430 tinybar. runCosts: 2 HCS messages, 1,494,112 tinybar.
+- Evidence / PR / sanitized references: as above.
+- Blocker / owner / next action:
+  - FY: `OPENAI_API_KEY` is rejected by OpenAI (401 incorrect key), so the one optional LLM peer-synthesis call fails closed. Reports, signatures, forecast and policy are unaffected; usage shows 0 calls. Replace the key.
+  - `OPENAI_MODEL=gpt-4o`, while the cost estimate uses gpt-4o-mini list prices: set gpt-4o-mini, or make the estimate model-aware.
+  - Dev-server restarts mid-run: rehearse on `npm run build && npm start`.
+- Contract change: none.
+- Next task: FY replaces the OpenAI key and rehearses on the production build.

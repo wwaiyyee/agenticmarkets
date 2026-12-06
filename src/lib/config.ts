@@ -77,12 +77,17 @@ const ServerEnvSchema = z.object({
   PREDICTION_WINDOW_SECONDS: PositiveIntWithDefault(1800),
   ENABLE_TESTNET_EXECUTION: StrictBooleanFlag,
   ENABLE_AUTONOMOUS_EXECUTION: StrictBooleanFlag,
+  /** Testnet demo only: lets the owner execute a policy REVIEW (never REJECT). Recorded on HCS. Off by default. */
+  ENABLE_DEMO_REVIEW_OVERRIDE: StrictBooleanFlag,
 }).superRefine((config, ctx) => {
   if (config.NODE_ENV === "production" && config.APP_ORIGIN?.startsWith("http://")) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["APP_ORIGIN"], message: "Production authentication requires an HTTPS origin" });
   }
   if (config.ENABLE_AUTONOMOUS_EXECUTION && !config.ENABLE_TESTNET_EXECUTION) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["ENABLE_AUTONOMOUS_EXECUTION"], message: "Autonomous execution also requires ENABLE_TESTNET_EXECUTION" });
+  }
+  if (config.ENABLE_DEMO_REVIEW_OVERRIDE && !config.ENABLE_TESTNET_EXECUTION) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["ENABLE_DEMO_REVIEW_OVERRIDE"], message: "The demo review override also requires ENABLE_TESTNET_EXECUTION" });
   }
 });
 

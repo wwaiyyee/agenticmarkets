@@ -65,3 +65,18 @@ export async function reconcileEvaluationSchedules(): Promise<number> {
   }
   return dispatched;
 }
+
+/**
+ * A due evaluation that cannot be scored yet stays BLOCKED (never a fabricated terminal score),
+ * and the owner's investigation shows why in `progress.evaluation`.
+ */
+export async function recordBlockedEvaluation(scheduleId: string, reason: string, now: () => number = Date.now): Promise<void> {
+  const schedules = await getCollection(COLLECTIONS.evaluationSchedules);
+  const row = EvaluationScheduleSchema.safeParse(await schedules.findOne({ scheduleId }));
+  await schedules.updateOne({ scheduleId, status: { $ne: "COMPLETED" } }, { $set: { status: "BLOCKED", blockedReason: reason } });
+  if (!row.success) return;
+  const investigations = await getCollection(COLLECTIONS.investigations);
+  await investigations.updateOne({ kind: "READ_ONLY_TRADE_ANALYSIS_V1", investigationId: row.data.investigationId },
+    { $set: { "progress.evaluation": { status: "WAITING", updatedAt: new Date(now()).toISOString(), detail: `Observation window ended. ${reason} The committed forecast is unchanged.` } } },
+    { writeConcern: { w: "majority", j: true } });
+}

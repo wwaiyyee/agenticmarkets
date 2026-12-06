@@ -2,6 +2,26 @@
 
 Updated 2026-12-06, Asia/Kuala_Lumpur. This is a continuation guide, not a completion or release sign-off. See `FEEDBACK.md` for chronological evidence and `docs/hedera-stages.md` for the agreed stages.
 
+## Handover to WY: integration pieces built in her area (2026-12-06 evening)
+
+FY built these on `fy` (commits `2403f5d`..`cf4783d`) and hands them over to WY to own and restyle. No separate review gate was requested. Status stays IN_REVIEW until the acceptance evidence is checked.
+
+| Piece | Files | What it does | WY next |
+|---|---|---|---|
+| Request status tracker | `src/lib/request-stages.ts`, `src/components/RequestStageTracker.tsx`, `docs/request-stage-contract.md` | One row per backend `FLOW_STAGES` entry, using backend status words unchanged | Restyle freely; keep `deriveRequestStages()` as the only mapping. `progress.evaluation` is now written on scheduling and when a due evaluation is blocked. |
+| Review panel | `src/components/ReviewPanel.tsx` | Result digest + explicit HCS-audit and execution consent → `POST /api/investigations/[id]/review`; shows continuation status, HCS link and reasons | Restyle; consider retiring the legacy `/approve` button on the `/?id=` page. |
+| MetaMask signing | `src/components/SignPreparedSwap.tsx` | Signs exactly the stored PREPARED Sepolia swap, blocks a second swap, then verifies | Restyle only. Signing and verification logic is FY's Web3 lane. |
+| Verify route | `src/app/api/investigations/[id]/execution/route.ts`, `src/lib/user-swap-verification.ts` | Owner-only; stores only verified CONFIRMED or REVERTED-of-the-prepared-tx | FY's Web3 lane. |
+| Forecast commitment | `src/lib/forecast-commitment.ts`; default `afterSpecialists` in `src/lib/trade-analysis.ts`; outcome-aware progress in `investigation-graph.ts` | Sign once → persist privately → `commitPrediction` → verify → `scheduleEvaluation`; retries reuse the saved forecast | Supply an approved model (`learnedPrediction`); confirm pair/source naming (`<tokenAddress>/USD`, `CLOSE_AT_OR_BEFORE_END`, tolerance 0) together with the outcome observer. |
+| Agent reputation (AI-06) | `src/lib/agent-reputation.ts`; `src/app/api/agents/route.ts`; `src/app/agents/page.tsx` | `GET /api/agents` adds each resolved identity's public track record: committed, evaluated, pending, invalid, unavailable, unrevealed, mean Brier, coverage. Forecast contents never leave the server; storage failure gives UNAVAILABLE | Restyle the column. Numbers stay at zero evaluated until the evaluator is unblocked (item 3 below). |
+
+**Still open in WY's area. Until these are resolved, no swap is prepared:**
+
+1. Approval requires six verified report signatures (`approval-graph.ts:43–60`). The code already signs all six: market, security and liquidity in `sign_reports`, and red-team, simulation and decision inline in the node wrapper (`deferSigning` is false for them; re-investigation re-signs). An earlier note here said only three were signed; that was wrong. What is missing is configuration: `ENS_AGENT_KEYS_JSON` needs all six private keys, each matching its ENS signing address (Wendy).
+2. `economicDecision` is hard-coded to `"FAIL"` (`trade-analysis.ts:119`).
+3. The evaluator is never called (`src/workflows/evaluate-prediction.ts` records BLOCKED). It needs an agreed historical price source, pair, unit and candle rule.
+4. The frozen baseline check fails because of `6fb7c83`. This is a team decision.
+
 ## User intent and authority
 
 - FY explicitly confirmed **Web3/Hedera ownership on branch `fy`**, despite contradictory FY/Wendy assignments in the frozen documents. This clarification is recorded in FEEDBACK; do not infer other people's assignments.

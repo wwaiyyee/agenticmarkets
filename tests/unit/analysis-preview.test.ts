@@ -22,13 +22,13 @@ it("runs real specialists on validated Testnet candles and controls, without aut
   expect(result.marketReport.status).toBe("AVAILABLE");
   expect(result.securityReport?.status).toBe("AVAILABLE");
   expect(result.liquidityReport.status).toBe("AVAILABLE");
-  expect(result.simulationReport.status).toBe("UNAVAILABLE");
-  expect(result.decisionReport.status).toBe("UNAVAILABLE");
-  expect(result.simulationReport.riskScore).toBeUndefined();
-  expect(result.stressResults).toBeUndefined();
+  // Simulation and decision run on the same live evidence; the open HTS challenge keeps the result at review.
+  expect(result.simulationReport.status).toBeDefined();
+  expect(result.decisionReport.recommendation).not.toBe("APPROVE");
+  expect(result.policy.analysisRecommendation).not.toBe("LOW_RISK");
   expect(result.chartHistory.length).toBeGreaterThan(50);
   expect(result.instrument.tokenId).toBe("0.0.15058");
-  expect(result.completedStages).not.toContain("simulation");
+  expect(result.completedStages).toContain("simulation");
   expect(result.policy.executionEligible).toBe(false);
 });
 it("validates observations against time after fetching, rather than rejecting fresh evidence as future", async () => {

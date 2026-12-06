@@ -19,6 +19,6 @@ it("shows recorded proof fields and the limited meaning of server verification",
   expect(screen.getByText("Liquidity attribution: VERIFIED")).toBeTruthy();
   expect(screen.getByText("liquidity.aura-test.eth")).toBeTruthy();
   expect(screen.getByText(signedReport.reportHash)).toBeTruthy();
-  expect(screen.getByText(/other five reports remain unsigned/)).toBeTruthy();
+  expect(screen.getByText(/other agents are listed separately/)).toBeTruthy();
   expect(screen.getByText(/Signature and historical snapshot verified/)).toBeTruthy();
 });

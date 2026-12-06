@@ -56,7 +56,7 @@ function harness() {
   const services = vi.fn(() => ({ ens, web3: createWeb3Service({ quoteHedera: quoteProvider, saveQuote }) }));
   const fixture = stressFixture(); delete fixture.observations!.stress;
   const deps = { origin: () => "https://aura.test", session: async () => ({ address: OWNER }), limit: async () => true,
-    store: async () => store, services, config: () => ({ HEDERA_AGENT_ACCOUNT_ID: "0.0.2", ENS_PARENT_NAME: "aura-test.eth" }), now: () => ANALYSIS_NOW,
+    store: async () => store, services, config: () => ({ HEDERA_AGENT_ACCOUNT_ID: "0.0.2", ENS_PARENT_NAME: "aura-test.eth" }), now: () => ANALYSIS_NOW, runCosts: async () => ({ hcsMessages: 0, hcsFeeTinybars: "0" }),
     loadObservations: async () => fixture.observations ?? {} };
   return { rows, collection, store, quoteProvider, quote, saveQuote, deps, ens };
 }
@@ -101,7 +101,7 @@ describe("persisted authenticated Web3 → six agents → ENS workflow", () => {
     expect(result.result?.analysis.completedStages).toHaveLength(7);
     expect(result.result?.analysis.liquidityReport.reasoning).toContain("42 bps");
     expect(result.result?.trade.quoteResult.status).toBe("AVAILABLE");
-    expect(result.result?.trade.economicDecision).toBe("FAIL");
+    expect(result.result?.trade.economicDecision).toBe("NOT_APPLICABLE");
     expect(result.result?.trade.executionAuthorized).toBe(false);
     expect(h.saveQuote).toHaveBeenCalledWith(h.quote);
     const proof = result.result!.analysis.liquidityIdentity;
@@ -143,6 +143,22 @@ describe("persisted authenticated Web3 → six agents → ENS workflow", () => {
     const other = createTradeAnalysisHandlers({ ...h.deps, session: async () => ({ address: `0x${"2".repeat(40)}` }) });
     expect((await other.GET(read, investigationId)).status).toBe(404);
   });
+  it("adds verified HCS fees to a completed result for its owner, and omits them if they cannot be read", async () => {
+    const h = harness(), runCosts = vi.fn(async () => ({ hcsMessages: 2, hcsFeeTinybars: "1321930" }));
+    const handler = createTradeAnalysisHandlers({ ...h.deps, runCosts });
+    const { investigationId } = await (await handler.POST(http())).json();
+    const read = new Request(`https://aura.test/api/investigations/${investigationId}`);
+    expect((await (await handler.GET(read, investigationId)).json()).runCosts).toEqual({ hcsMessages: 2, hcsFeeTinybars: "1321930" });
+    expect(runCosts).toHaveBeenCalledWith(investigationId);
+    const failing = createTradeAnalysisHandlers({ ...h.deps, runCosts: async () => { throw new Error("db down"); } });
+    const body = await (await failing.GET(read, investigationId)).json();
+    expect(body.status).toBe("COMPLETED");
+    expect(body.runCosts).toBeUndefined();
+    runCosts.mockClear();
+    const other = createTradeAnalysisHandlers({ ...h.deps, runCosts, session: async () => ({ address: `0x${"2".repeat(40)}` }) });
+    expect((await other.GET(read, investigationId)).status).toBe(404);
+    expect(runCosts).not.toHaveBeenCalled();
+  });
   it("preserves unsupported USDC terms and finishes honest missing-evidence analysis", async () => {
     const h = harness(); h.quoteProvider.mockRejectedValue(Object.assign(new Error("private provider detail"), { code: "UNSUPPORTED" }));
     const handler = createTradeAnalysisHandlers({ ...h.deps, loadObservations: async () => ({}) });
@@ -153,6 +169,15 @@ describe("persisted authenticated Web3 → six agents → ENS workflow", () => {
     expect(result.result.trade.quoteResult).toMatchObject({ status: "UNAVAILABLE", code: "UNSUPPORTED" });
     expect(result.result.analysis.completedStages).toContain("human_review");
     expect(JSON.stringify(result)).not.toContain("private provider detail");
+  });
+  it("feeds the default volatility baseline forecast to the commitment step, and none when forecasting is disabled", async () => {
+    const h = harness(), seen: unknown[] = [];
+    const afterSpecialists = async (state: { learnedPrediction?: unknown }) => { seen.push(state.learnedPrediction); };
+    await createTradeAnalysisHandlers({ ...h.deps, afterSpecialists }).POST(http());
+    expect(seen[0]).toMatchObject({ modelId: "aura-volatility-baseline", target: "price-in-range" });
+    const disabled = harness(), none: unknown[] = [];
+    await createTradeAnalysisHandlers({ ...disabled.deps, marketPredictor: null, afterSpecialists: async state => { none.push(state.learnedPrediction); } }).POST(http());
+    expect(none).toEqual([undefined]);
   });
   it("retains a valid quote when market/control providers fail and signs an honestly partial report", async () => {
     const h = harness();
@@ -168,6 +193,13 @@ describe("persisted authenticated Web3 → six agents → ENS workflow", () => {
     const result = await (await handler.POST(http())).json();
     expect(result.result.trade.quoteResult).toMatchObject({ status: "UNAVAILABLE", code: "INVALID_QUOTE" });
     expect(JSON.stringify(result)).not.toContain("secret-canary");
+  });
+  it("keeps the measured LLM usage on the stored result, without internal budget fields", async () => {
+    const h = harness();
+    const usageMetrics = { llmConfigured: true, model: "gpt-4o-mini", llmCalls: 3, promptTokens: 2400, completionTokens: 600, totalTokens: 3000, estimatedCostUsd: 0.00072, budgetExhausted: false };
+    const handler = createTradeAnalysisHandlers({ ...h.deps, run: async (...args) => ({ ...await runInvestigation(...args), usageMetrics }) });
+    const result = await (await handler.POST(http())).json();
+    expect(result.result.analysis.usageMetrics).toEqual({ model: "gpt-4o-mini", llmCalls: 3, promptTokens: 2400, completionTokens: 600, totalTokens: 3000, estimatedCostUsd: 0.00072 });
   });
   it("stops before quote calls when request persistence fails", async () => {
     const h = harness(); h.collection.insertOne.mockRejectedValue(new Error("private database URI"));

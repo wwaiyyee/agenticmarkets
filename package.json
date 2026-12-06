@@ -50,8 +50,6 @@
   },
   "overrides": {
     "cuer": "0.0.4",
-    "@walletconnect/logger": {
-      "pino": "10.0.0"
-    }
+    "@walletconnect/logger": "3.0.2"
   }
 }

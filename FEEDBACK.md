@@ -1368,3 +1368,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: human visual review of phone/tablet connected navbar and sticky selected details. Exact blueprint source HTTP 403; original local adaptation disclosed.
 - Contract change: none.
 - Next task: user visual acceptance, then next selected component.
+
+### 2026-12-06 — Person 1 — UI-01 optional full-width technical report
+- Status: IN_REVIEW.
+- Delivered / files: AgentFlow, StoredTradeView, globals.css; native collapsed Full technical report disclosure moved outside and below the two-column flow/detail layout. Opening spans full content width; complete specialist analysis and stress records included in report while selected-stage panel stays available above.
+- Tests run and results: PASS lint, strict typecheck, 15 focused run-view/workspace tests, whitespace. Browser visual check/full suite/build NOT RUN for this narrow presentation change.
+- Evidence / PR / sanitized references: no API/provider/auth/execution change; existing owner-scoped report data only. Native summary supports pointer and keyboard toggling.
+- Blocker / owner / next action: human visual acceptance pending.
+- Contract change: none.
+- Next task: user review of report disclosure and width.

@@ -161,7 +161,7 @@ export function AgentFlow({ state, children }: { state: State; children?: ReactN
   const detailId = useId();
   const challenges = (state.telemetry ?? state.result?.telemetry)?.redTeamChallenges?.filter(challenge => challenge.resolutionStatus !== "ADDRESSED").length ?? 0;
 
-  return <section className="agent-flow selected-stage-layout" aria-label="Agent flow">
+  return <><section className="agent-flow selected-stage-layout" aria-label="Agent flow">
     <aside className="agent-detail-panel" aria-label="Selected stage details" id={detailId} key={selected.id} tabIndex={0}>
       <AgentDetail node={selected} state={state} report={selected.role ? reports[selected.role] : undefined} stages={selected.stages.map(id => stages[id])} />
     </aside>
@@ -197,7 +197,8 @@ export function AgentFlow({ state, children }: { state: State; children?: ReactN
       </div>
       <footer className="blueprint-footer"><span>{NODES.length} stage groups · {EDGES.length} links</span><span>Live state from the stored investigation</span></footer>
     </section>
-    {children && <div className="workflow-supporting-records">{children}</div>}
     </div>
-  </section>;
+  </section>
+    {children && <details className="full-technical-report"><summary>Full technical report</summary><div className="technical-report-content">{children}</div></details>}
+  </>;
 }

@@ -23,5 +23,5 @@ export function StoredTradeView({ state, onChanged, onRerun }: { state: z.infer<
       return <div key={role}><h4>{role}: {identity?.status ?? "UNVERIFIED"}</h4>{identity?.status === "FAILED" && <p>{identity.reason}</p>}{identity?.status === "VERIFIED" && <><p>ENS: {identity.signedReport.report.identitySnapshot.ensName}</p><p className="trade-reference">Report digest: {identity.signedReport.reportHash}</p><p className="trade-reference">Signature: {identity.signedReport.signature}</p><p>Nonce: {identity.signedReport.nonce}</p><pre>{JSON.stringify(identity.signedReport.eip712Domain, null, 2)}</pre></>}</div>;
     })}</section>
     <section className="expanded-record"><h4>Report version history ({telemetry?.reportVersions?.length ?? 0})</h4>{telemetry?.reportVersions?.map(report => <article key={report.reportId}><h4>{report.agentRole} · version {report.version} · {report.status}</h4><p>{report.summary}</p><pre>{JSON.stringify(report, null, 2)}</pre></article>) ?? <p>No versions recorded.</p>}</section>
-    </section><AnalysisResults result={analysis} omitAgentReports omitStress /></section></AgentFlow></>;
+    </section><AnalysisResults result={analysis} /></section></AgentFlow></>;
 }

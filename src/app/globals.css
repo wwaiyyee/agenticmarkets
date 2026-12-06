@@ -643,3 +643,11 @@ input:focus-visible, select:focus-visible, [role="combobox"]:focus-visible { bac
   .agent-detail-panel { top: 104px; max-height: min(38dvh, 360px); z-index: 10; }
 }
 @media (max-width: 640px) { .agent-detail-panel { top: 132px; padding: 18px; } .blueprint-heading { padding: 16px; } .blueprint-heading > span { display: none; } .blueprint-footer { flex-wrap: wrap; gap: 6px; } }
+
+/* The optional technical report spans below both workflow columns. */
+.full-technical-report { width: 100%; min-width: 0; margin-top: 28px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); overflow-wrap: anywhere; }
+.full-technical-report > summary { padding: 20px 24px; cursor: pointer; font-size: 15px; font-weight: 600; }
+.full-technical-report[open] > summary { border-bottom: 1px solid var(--line); }
+.technical-report-content { padding: 0 24px 24px; min-width: 0; }
+.technical-report-content pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 640px) { .full-technical-report > summary { padding: 18px; } .technical-report-content { padding: 0 16px 16px; } }

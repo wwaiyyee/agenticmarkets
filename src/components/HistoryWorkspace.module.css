@@ -1,0 +1,10 @@
+.reportList { list-style: none; margin: 0; padding: 0; }
+.report { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 20px; padding: 20px 28px; border-top: 1px solid var(--line); }
+.summary { display: grid; gap: 4px; }
+.summary span, .summary time, .statuses dt { color: var(--muted); font-size: 13px; }
+.statuses { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; }
+.statuses dd { margin: 4px 0 0; font-size: 14px; }
+.report > a { justify-self: start; }
+@media (max-width: 680px) {
+  .report { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 18px 22px; }
+}

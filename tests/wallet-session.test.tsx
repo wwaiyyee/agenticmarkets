@@ -18,7 +18,7 @@ vi.mock("wagmi/actions", () => ({ getAccount: () => mocks.account }));
 
 let signedIn = false;
 let challengeDomain: string;
-let historyMode: "unavailable" | "empty" | "page";
+let historyMode: "unavailable" | "empty" | "page" | "page-error";
 const clients: QueryClient[] = [];
 const session = () => ({ authenticated: true, address: mocks.account.address, chainId: mocks.account.chainId, expiresAt: new Date(Date.now() + 86_400_000).toISOString() });
 
@@ -54,8 +54,9 @@ beforeEach(() => {
       if (historyMode === "unavailable") return Response.json({}, { status: 503 });
       if (historyMode === "empty") return Response.json({ items: [], nextCursor: null });
       const next = new URL(path, window.location.origin).searchParams.has("cursor");
+      if (next && historyMode === "page-error") return Response.json({}, { status: 503 });
       return Response.json({ items: [{
-        investigationId: next ? "older-investigation" : "latest-investigation", network: "hedera-testnet", createdAt: "2026-12-05T10:00:00Z",
+        investigationId: next ? "older-investigation" : "latest-investigation", network: "hedera-testnet", createdAt: next ? "2026-12-04T10:00:00Z" : "2026-12-05T10:00:00Z",
         investigationState: "COMPLETED", executionState: "BLOCKED", predictionState: "COMMITTED",
       }], nextCursor: next ? null : "next-cursor" });
     }
@@ -151,12 +152,25 @@ describe("signed wallet session UI", () => {
     signedIn = true;
     historyMode = "page";
     mount();
-    expect(await screen.findByRole("table", { name: "Your investigations" })).toBeTruthy();
-    expect(screen.getByText("latest-investigation")).toBeTruthy();
-    expect(screen.getByText("BLOCKED")).toBeTruthy();
+    expect(await screen.findByRole("list", { name: "Your investigations" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open report from " + new Date("2026-12-05T10:00:00Z").toLocaleString() + " on Hedera Testnet" }).getAttribute("href")).toBe("/investigations/latest-investigation");
+    expect(screen.getByText("Blocked")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Load more" }));
-    expect(await screen.findByText("older-investigation")).toBeTruthy();
+    expect(await screen.findByRole("link", { name: "Open report from " + new Date("2026-12-04T10:00:00Z").toLocaleString() + " on Hedera Testnet" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+  });
+
+  it("keeps loaded reports visible when the next page fails and can retry", async () => {
+    signedIn = true;
+    historyMode = "page-error";
+    mount();
+    await screen.findByRole("link", { name: "Open report from " + new Date("2026-12-05T10:00:00Z").toLocaleString() + " on Hedera Testnet" });
+    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("More reports could not be loaded");
+    expect(screen.getByRole("link", { name: "Open report from " + new Date("2026-12-05T10:00:00Z").toLocaleString() + " on Hedera Testnet" })).toBeTruthy();
+    historyMode = "page";
+    fireEvent.click(screen.getByRole("button", { name: "Retry loading more" }));
+    expect(await screen.findByRole("link", { name: "Open report from " + new Date("2026-12-04T10:00:00Z").toLocaleString() + " on Hedera Testnet" })).toBeTruthy();
   });
 
   it("disables login on unsupported chains and revokes the session on disconnect", async () => {

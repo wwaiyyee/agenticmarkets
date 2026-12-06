@@ -9,7 +9,7 @@ import { Icon, type IconName } from "./Icon";
 const navigation: { href: string; label: string; icon: IconName }[] = [
   { href: "/", label: "Investigate", icon: "search" },
   { href: "/agents", label: "Agents", icon: "agents" },
-  { href: "/history", label: "History", icon: "history" },
+  { href: "/history", label: "Reports", icon: "history" },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {

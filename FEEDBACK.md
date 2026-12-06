@@ -383,3 +383,11 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Evidence: adapter tests exercise single winner, matching replay across instances, collisions, lost acknowledgement and corrupt identifiers.
 - Contract change: none to shared service contracts or indexes.
 - Next task: test against configured MongoDB and prepare read-only simulation and fee estimation for a separate funded trader.
+
+### 2026-12-06 — FY / Web3 — WEB-05 live MongoDB recovery
+- Status: IN_REVIEW.
+- Delivered / files: repeatable opt-in integration test and handover update.
+- Tests: PASS live database ping, concurrent reservation, new-client recovery, conflict rejection and verified collection cleanup (1 live test). PASS project typecheck and focused lint.
+- Evidence: test fixture confined to a uniquely named temporary collection in the configured database. No credentials recorded.
+- Contract change: none.
+- Next task: separate trader for live swap simulation. A real ENS-signed forecast is still needed for live WEB-02.

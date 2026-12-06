@@ -1296,3 +1296,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: all three requested 21st.dev registry sources return HTTP 403; public demos say source requires an account. Local equivalents will be used, not claimed installed.
 - Contract change: none.
 - Next task: shared staggered selection control, pink progress bars, expanded graph/timeline.
+
+### 2026-12-06 — Person 1 — UI-01 staggered dropdown selectors
+- Status: IN_REVIEW.
+- Delivered / files: StaggeredSelect, three form select call sites, global animation styles, selector and investigation tests. Keyboard-selectable combobox/listbox with stable actual values, selected/active states, outside/blur/Escape dismissal and disabled pending state; short stagger and reduced-motion override. Wallet network dialog rows use the same stagger. Existing permitted network/pair values unchanged.
+- Tests run and results: PASS lint, typecheck, 15 focused dropdown/investigation/wallet tests and whitespace. Updated native-select assertion to open the popup before checking its two options. Browser review pending.
+- Evidence / PR / sanitized references: 21st.dev uniquesonu/animated-staggered-dropdown registry HTTP 403; public demo reviewed, source requires account. Original local equivalent; no new dependency or installer writes over app.
+- Blocker / owner / next action: exact gated package unavailable; user visual acceptance pending.
+- Contract change: none.
+- Next task: pink progress bar for pending requests and recorded lifecycle progress.

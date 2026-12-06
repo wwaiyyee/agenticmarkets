@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useAccount } from "wagmi";
 import Link from "next/link";
+import { StaggeredSelect } from "@/components/StaggeredSelect";
 import { InvestigationWorkspace } from "@/components/InvestigationWorkspace";
 import type { GraphTopology } from "@/lib/investigation-topology";
 import { LiveGraphVisualizer, type LiveAgentMessage, type LiveChallenge, type LiveGraphEvent } from "@/components/LiveGraphVisualizer";
@@ -184,14 +185,7 @@ export default function Home() {
           <div className="space-y-4">
             <div>
               <label className="block text-sm font-medium mb-1">Network</label>
-              <select
-                value={chainId}
-                onChange={(e) => setChainId(Number(e.target.value) as 296 | 11155111)}
-                className="w-full border rounded px-3 py-2"
-              >
-                <option value={296}>Hedera Testnet</option>
-                <option value={11155111}>Ethereum Sepolia</option>
-              </select>
+              <StaggeredSelect label="Network" value={String(chainId)} onChange={value => setChainId(Number(value) as 296 | 11155111)} options={[{ value: "296", label: "Hedera Testnet" }, { value: "11155111", label: "Ethereum Sepolia" }]} />
             </div>
             
             <div>

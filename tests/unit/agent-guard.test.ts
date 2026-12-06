@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { decodeAbiParameters, getAddress, parseAbiParameters, slice, toHex } from "viem";
+import { buildSaucerSwap } from "@/modules/web3/saucerswap/build";
 import type { ApprovedTradeIntent, SwapQuote } from "@/shared/types";
 import { AGENT_LANE_LIMITS, checkAgentIntent, type AgentGuardContext } from "@/modules/web3/guard";
 import { fixtureLiveApprovedIntent } from "../fixtures/contracts";
@@ -70,5 +72,30 @@ describe("autonomous lane guard", () => {
 
   it("reports every violated rule, not just the first", () => {
     expect(violations({ amountIn: "600000000", slippageBps: 500 }, { killSwitch: true })).toHaveLength(4);
+  });
+});
+
+describe("unsigned SaucerSwap call", () => {
+  const alias = "0x1234567890123456789012345678901234567890";
+  const association = { token_id: intent.tokenOut, freeze_status: "UNFROZEN", kyc_status: "NOT_APPLICABLE" };
+  function mirror(tokens: unknown[], account = TRADER): typeof fetch {
+    return async url => Response.json(String(url).includes("/tokens?") ? { tokens } : { account, evm_address: alias, deleted: false });
+  }
+  it("uses tinybars for payable HBAR and the actual EVM alias for the recipient", async () => {
+    const tx = await buildSaucerSwap({ ...intent, expiresAt: "2026-12-06T03:05:00.000Z" }, ctx, mirror([association]), () => NOW);
+    expect(tx.contractId?.toString()).toBe("0.0.19264");
+    expect(tx.payableAmount?.toTinybars().toString()).toBe(intent.amountIn);
+    const data = toHex(tx.functionParameters!);
+    expect(data.slice(0, 10)).toBe("0x7ff36ab5");
+    const args = decodeAbiParameters(parseAbiParameters("uint256,address[],address,uint256"), slice(data, 4));
+    expect(args).toEqual([55132144n, [15058, 1183558].map(n => getAddress("0x" + n.toString(16).padStart(40, "0"))), alias, BigInt(Date.parse(quote.expiresAt) / 1000)]);
+  });
+  it.each([[], [{ ...association, token_id: "0.0.999" }], [{ ...association, freeze_status: "FROZEN" }]])("requires a usable association", async (...entries) => {
+    await expect(buildSaucerSwap(intent, ctx, mirror(entries), () => NOW)).rejects.toThrow();
+  });
+  it("checks the account ID and rechecks expiry after the mirror reads", async () => {
+    await expect(buildSaucerSwap(intent, ctx, mirror([association], "0.0.8888"), () => NOW)).rejects.toThrow("mismatch");
+    let calls = 0;
+    await expect(buildSaucerSwap(intent, ctx, mirror([association]), () => calls++ ? NOW + 21000 : NOW)).rejects.toThrow("expired");
   });
 });

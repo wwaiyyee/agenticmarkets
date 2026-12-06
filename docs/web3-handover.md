@@ -230,3 +230,9 @@ Both collections already have the unique indexes the stores rely on: `uniq_event
 ### 2026-12-06 — local topic configuration verified
 
 The HCS topic configuration blocker above is resolved on FY's machine. Read-only reconciliation verified restricted topic `0.0.11750180` and message sequence 1 at `1796497591.959407432`. Node loaded the matching `HEDERA_TOPIC_ID` from the ignored `.env.local`. The opt-in live SaucerSwap quote test passed again. This checkpoint used read-only network calls. The next implementation dependency is WY's decision on atomic daily budget storage. Keep autonomous execution disabled pending that work and the separate trading signer.
+
+### 2026-12-06 — WEB-04 unsigned SaucerSwap builder
+
+FY deferred daily budget enforcement for this development stage. The remaining budget dependency applies to execution. The internal builder in `src/modules/web3/saucerswap/build.ts` prepares the native SDK call after checking the stored intent, quote and decision audit. It reads the trading account's EVM address and SAUCE association from the Testnet mirror, checks freeze/KYC state and sets the deadline to the earlier of quote and intent expiry. HBAR value is expressed in tinybars. See the [SaucerSwap V1 ABI](https://docs.saucerswap.finance/developers/v1/swap/swap-hbar-for-tokens.md).
+
+Full suite 273 passed, 1 opt-in live test skipped. Strict typecheck and focused lint passed. The unsigned call is available for inspection and has no execution route. Next verify a receipt against the intended transaction, then use a separate funded trading account for live association checks and fee estimation before any approved swap.

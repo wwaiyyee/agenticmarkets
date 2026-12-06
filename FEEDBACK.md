@@ -359,3 +359,11 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: WY/FY agree atomic budget storage before enabling autonomous execution.
 - Contract change: none.
 - Next task: WEB-05 daily budget reservation.
+
+### 2026-12-06 — FY / Web3 — WEB-04 unsigned SaucerSwap builder
+- Status: IN_REVIEW.
+- Delivered / files: `src/modules/web3/saucerswap/build.ts`, tests in `tests/unit/agent-guard.test.ts`, handover update.
+- Tests: PASS 273 tests, 1 opt-in live test skipped. PASS typecheck and focused lint. Live swap NOT RUN.
+- Evidence: decoded native SDK calldata for router, path, recipient alias, minOut and deadline. Verified exact payable tinybars. Rejected missing, frozen and mismatched associations and expiry during lookup.
+- Blocker / next action: daily budget implementation deferred by FY. Receipt verification is independent. A funded project trading signer is needed for live execution evidence.
+- Contract change: none.

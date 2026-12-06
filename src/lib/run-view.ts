@@ -4,7 +4,7 @@ import { deriveRequestStages, type RequestStage, type RequestStageStatus } from 
 import type { FlowStage } from "./investigation-progress";
 import type { TradeAnalysisStatusSchema } from "./trade-analysis-schema";
 import type { AnalysisResultSchema } from "./analysis-result-schema";
-import { SERVICE_FEE_COLLECTED, serviceFeeLabel, serviceFeeRaw } from "./service-fee";
+import { PRICING_NOTE, analysisPriceLabel } from "./service-fee";
 
 /**
  * Display model for the simplified investigation page. Everything here is derived from the
@@ -159,8 +159,7 @@ export function deriveRunView(state: State, now = Date.now()): RunView {
 
   const facts: Fact[] = [];
   if (trade) facts.push({ label: "You pay", value: formatAmount(trade.request.amountIn, trade.request.tokenIn) ?? trade.request.amountIn });
-  const fee = trade && serviceFeeRaw(trade.request.amountIn);
-  if (trade && fee) facts.push({ label: `AURA fee (${serviceFeeLabel})`, value: `${formatAmount(fee, trade.request.tokenIn, 6)} · ${SERVICE_FEE_COLLECTED ? (continuation?.status === "CONFIRMED" ? "charged" : "only if swapped") : "not collected on testnet"}` });
+  if (trade) facts.push({ label: "AURA analysis fee", value: `${analysisPriceLabel}${PRICING_NOTE ? ` · ${PRICING_NOTE}` : ""}` });
   if (quote) facts.push({ label: continuation?.status === "CONFIRMED" ? "You received" : "You get (quoted)", value: `${formatAmount(received ?? quote.expectedOut, quote.tokenOut)}${continuation?.status === "CONFIRMED" ? "" : ` · min ${formatAmount(quote.minOut, quote.tokenOut)}`}` });
   const policy = state.result?.analysis.policy;
   if (policy) facts.push({ label: "Policy", value: `${policy.analysisRecommendation ?? policy.decision}${policy.score === undefined ? "" : ` · risk ${Math.round(policy.score)}/100`}${overridden ? " · demo override" : ""}` });

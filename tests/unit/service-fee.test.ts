@@ -1,15 +1,9 @@
 import { expect, it } from "vitest";
-import { SERVICE_FEE_BPS, SERVICE_FEE_COLLECTED, serviceFeeLabel, serviceFeeRaw } from "@/lib/service-fee";
+import { ANALYSIS_PRICE_USD, PRICING_NOTE, SERVICE_FEE_COLLECTED, analysisPriceLabel } from "@/lib/service-fee";
 
-it("is a published 0.3% success fee that is not collected on testnet", () => {
-  expect(SERVICE_FEE_BPS).toBe(30);
-  expect(serviceFeeLabel).toBe("0.3%");
+it("prices the investigation, not the swap, and says nothing is collected on testnet", () => {
+  expect(ANALYSIS_PRICE_USD).toBe("1.00");
+  expect(analysisPriceLabel).toBe("$1.00");
   expect(SERVICE_FEE_COLLECTED).toBe(false);
-});
-
-it("computes the fee in exact raw units, rounding down, and rejects non-amounts", () => {
-  expect(serviceFeeRaw("100000000")).toBe("300000"); // 1 HBAR → 0.003 HBAR
-  expect(serviceFeeRaw("1000000000000000000")).toBe("3000000000000000"); // 1 ETH → 0.003 ETH
-  expect(serviceFeeRaw("333")).toBe("0");
-  for (const bad of [undefined, "", "0", "-1", "1.5", "abc"]) expect(serviceFeeRaw(bad)).toBeUndefined();
+  expect(PRICING_NOTE).toBe("not collected on testnet");
 });

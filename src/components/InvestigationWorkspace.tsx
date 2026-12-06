@@ -5,8 +5,7 @@ import { parseUnits } from "viem";
 import { useWalletSession } from "@/lib/wallet-session";
 import { TradeAnalysisInputSchema, TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
 import { StoredTradeView } from "./StoredTradeView";
-import { serviceFeeLabel, serviceFeeRaw } from "@/lib/service-fee";
-import { formatAmount } from "@/lib/run-view";
+import { PRICING_NOTE, analysisPriceLabel } from "@/lib/service-fee";
 import { continuationInProgress } from "./ReviewPanel";
 import Link from "next/link";
 function TradeForm() {
@@ -42,7 +41,7 @@ function TradeForm() {
       <label>Supported pair<select disabled={pending} value={network} onChange={event => { setNetwork(event.target.value); setAmount(""); setId(null); setError(null); reservation.current = null; }}><option value="hedera-testnet">Hedera Testnet · HBAR → SAUCE</option><option value="ethereum-sepolia">Ethereum Sepolia · ETH → USDC</option></select></label>
       <label>Amount ({hedera ? "HBAR" : "ETH"})<input disabled={pending} inputMode="decimal" value={amount} onChange={event => setAmount(event.target.value)} /></label>
       <label>Maximum slippage (%)<input disabled={pending} inputMode="decimal" value={slippage} onChange={event => setSlippage(event.target.value)} /></label></div>
-      <p className="form-note fee-note">AURA fee: <strong>{serviceFeeLabel} of the swap</strong>{(() => { try { const fee = serviceFeeRaw(parseUnits(amount || "0", hedera ? 8 : 18).toString()); return fee ? <> ({formatAmount(fee, hedera ? "HBAR" : "ETH", 6)})</> : null; } catch { return null; } })()}, charged only if the swap executes. Analysis is free. Not collected on testnet.</p>
+      <p className="form-note fee-note">Deep investigation: <strong>{analysisPriceLabel} per analysis</strong>. AURA adds no fee to the swap{PRICING_NOTE ? ` · ${PRICING_NOTE}` : ""}.</p>
       <p className="form-note">Destination: {hedera ? "SAUCE · 0.0.1183558" : "USDC on Sepolia"}. Choosing a network does not switch your wallet or authorize execution.</p>
       <button type="submit" className="button button-primary" disabled={pending || result.data?.status === "RUNNING"}>{pending ? "Collecting quote, agent findings and ENS proof…" : "Analyze supported swap"}</button></form>
     {pending && <div role="status"><label htmlFor="analysis-progress">Fetching a quote and starting the agents…</label><progress id="analysis-progress" aria-label="Analysis in progress" /></div>}

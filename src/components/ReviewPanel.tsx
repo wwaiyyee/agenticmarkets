@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { z } from "zod";
 import type { TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
-import { countdown, hashscanTx, quoteDeadline } from "@/lib/run-view";
+import { countdown, formatAmount, hashscanTx, quoteDeadline } from "@/lib/run-view";
+import { serviceFeeLabel, serviceFeeRaw } from "@/lib/service-fee";
 import { SignPreparedSwap } from "./SignPreparedSwap";
 
 type State = z.infer<typeof TradeAnalysisStatusSchema>;
@@ -87,11 +88,13 @@ export function ReviewPanel({ state, onChanged, compact = false, now = Date.now(
   }
 
   // One click is the consent: the button names both actions it allows. The server still checks policy, proofs, caps and guards.
+  const request = state.result.trade?.request, fee = serviceFeeRaw(request?.amountIn);
+  const feeText = request && fee ? `AURA's ${serviceFeeLabel} fee (${formatAmount(fee, request.tokenIn, 6)}) applies only if the swap executes; it is not collected on testnet.` : "";
   const deadline = quoteDeadline(state), left = deadline === undefined ? undefined : deadline - now;
   // An expired quote can never pass the server's checks, so do not offer an approval that would only be skipped.
   if (compact && left !== undefined && left <= 0) return null;
   if (compact) return <form className="review-compact review-form" aria-label="Owner review" onSubmit={event => event.preventDefault()}>
-    <p className="review-consent">Approving records the final decision on Hedera Consensus Service (a small testnet fee) and runs the guarded swap for exactly these terms, only if every safety check passes.</p>
+    <p className="review-consent">Approving records the final decision on Hedera Consensus Service (a small testnet fee) and runs the guarded swap for exactly these terms, only if every safety check passes. {feeText}</p>
     <div className="review-actions">
       <button type="button" className="button button-primary" disabled={pending} onClick={() => void submit("APPROVE", { audit: true, execution: true })}>{pending ? "Saving…" : "Approve & swap"}</button>
       <button type="button" className="button button-secondary" disabled={pending} onClick={() => void submit("DECLINE", { audit: false, execution: false })}>Decline</button>

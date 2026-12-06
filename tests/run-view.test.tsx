@@ -50,7 +50,7 @@ it("asks for approval after analysis and lists only the key facts, with the fore
   const view = deriveRunView(completed());
   expect(view.headline).toMatchObject({ tone: "waiting", title: "Your approval is needed" });
   expect(view.facts.map(fact => [fact.label, fact.value])).toEqual([
-    ["You pay", "1 HBAR"], ["You get (quoted)", "55.1759 SAUCE · min 54.6241 SAUCE"], ["Policy", "REVIEW · risk 41/100"], ["Forecast on HCS", "#11"]]);
+    ["You pay", "1 HBAR"], ["AURA fee (0.3%)", "0.003 HBAR · not collected on testnet"], ["You get (quoted)", "55.1759 SAUCE · min 54.6241 SAUCE"], ["Policy", "REVIEW · risk 41/100"], ["Forecast on HCS", "#11"]]);
   expect(view.facts.at(-1)?.href).toBe("https://hashscan.io/testnet/topic/0.0.11750180");
   expect(view.overridden).toBe(false);
 });
@@ -163,4 +163,9 @@ it("explains skipped HCS and swap after a review-only approval and offers a fres
   expect(needsFreshRun(reviewed)).toBe(true);
   render(<RunStatusWidget state={reviewed} />);
   expect(screen.getByRole("link", { name: "Start a new analysis" }).getAttribute("href")).toBe("/");
+});
+
+it("shows AURA's fee beside Approve, in input-token units, and says it is not collected on testnet", () => {
+  render(<RunStatusWidget state={withDeadline(new Date(Date.now() + 95_000).toISOString())} />);
+  expect(screen.getByText(/AURA's 0.3% fee \(0.003 HBAR\) applies only if the swap executes; it is not collected on testnet/)).toBeTruthy();
 });

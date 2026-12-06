@@ -7,7 +7,8 @@ import { createServiceRegistry } from "./services";
 import { COLLECTIONS, getCollection } from "./mongodb";
 import { mongoRateLimiter } from "./rate-limit";
 import { createTradeAnalysisStore, type TradeAnalysisRecord, type TradeAnalysisStore } from "./trade-analysis-store";
-import { StoredTradeResultSchema, TradeAnalysisInputSchema, TradeAnalysisStatusSchema, type TradeAnalysisMeta } from "./trade-analysis-schema";
+import { StoredTradeResultSchema, TradeAnalysisInputSchema, TradeAnalysisStatusSchema, type RunCosts, type TradeAnalysisMeta } from "./trade-analysis-schema";
+import { loadRunCosts } from "./run-costs";
 import { AnalysisResultSchema } from "./analysis-result-schema";
 import { EvmAddressSchema, TradeRequestSchema } from "@/shared/schemas";
 import { canonicalizeJson, sha256Hex } from "@/shared/canonical";
@@ -37,6 +38,8 @@ type Deps = {
   /** Market forecaster. Defaults to the deterministic volatility baseline over PREDICTION_WINDOW_SECONDS; null disables forecasting. */
   marketPredictor?: MarketPredictor | null;
   loadObservations?: typeof loadLiveObservations;
+  /** Verified HCS fees for a run; defaults to the audit-event store. A failure only omits the costs. */
+  runCosts?: (investigationId: string) => Promise<RunCosts>;
   run?: typeof runInvestigation;
   now?: () => number;
   dispatch?: (investigationId: string) => Promise<void>;
@@ -55,11 +58,11 @@ function quoteFailure(error: unknown): Extract<TradeAnalysisMeta["quoteResult"],
   const code = typeof raw === "string" && Object.hasOwn(reasons, raw) ? raw as keyof typeof reasons : "UNAVAILABLE";
   return { status: "UNAVAILABLE", code, reason: reasons[code] };
 }
-function project(record: TradeAnalysisRecord) {
+function project(record: TradeAnalysisRecord, runCosts?: RunCosts) {
   return TradeAnalysisStatusSchema.parse({ investigationId: record.investigationId,
     status: record.investigationState === "COMPLETED" ? "COMPLETED" : record.investigationState === "ERROR" ? "ERROR" : "RUNNING",
     ...(record.result ? { result: record.result, resultDigest: sha256Hex(canonicalizeJson(record.result)) } : {}), ...(record.error ? { error: record.error } : {}),
-    ...(record.progress ? { progress: record.progress } : {}), ...(record.telemetry ? { telemetry: record.telemetry } : {}), ...(record.review ? { review: record.review } : {}), ...(record.continuation ? { continuation: record.continuation } : {}) });
+    ...(record.progress ? { progress: record.progress } : {}), ...(record.telemetry ? { telemetry: record.telemetry } : {}), ...(record.review ? { review: record.review } : {}), ...(record.continuation ? { continuation: record.continuation } : {}), ...(runCosts ? { runCosts } : {}) });
 }
 
 /** Internal read-only worker. Its caller owns session authorization and durable request reservation. */
@@ -219,7 +222,9 @@ export function createTradeAnalysisHandlers(deps: Deps = {}) {
         if (!/^[a-f0-9]{64}$/.test(id)) return respond({ error: "Invalid investigation ID." }, 400);
         const owner = EvmAddressSchema.parse(signedIn.address).toLowerCase();
         const record = await (await getStore()).get(id, owner);
-        return record ? respond(project(record)) : respond({ error: "Investigation not found." }, 404);
+        if (!record) return respond({ error: "Investigation not found." }, 404);
+        const runCosts = record.investigationState === "COMPLETED" ? await (deps.runCosts ?? loadRunCosts)(id).catch(() => undefined) : undefined;
+        return respond(project(record, runCosts));
       } catch { return respond({ error: "Investigation unavailable." }, 503); }
     },
   };

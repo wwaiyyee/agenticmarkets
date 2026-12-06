@@ -56,7 +56,7 @@ function harness() {
   const services = vi.fn(() => ({ ens, web3: createWeb3Service({ quoteHedera: quoteProvider, saveQuote }) }));
   const fixture = stressFixture(); delete fixture.observations!.stress;
   const deps = { origin: () => "https://aura.test", session: async () => ({ address: OWNER }), limit: async () => true,
-    store: async () => store, services, config: () => ({ HEDERA_AGENT_ACCOUNT_ID: "0.0.2", ENS_PARENT_NAME: "aura-test.eth" }), now: () => ANALYSIS_NOW,
+    store: async () => store, services, config: () => ({ HEDERA_AGENT_ACCOUNT_ID: "0.0.2", ENS_PARENT_NAME: "aura-test.eth" }), now: () => ANALYSIS_NOW, runCosts: async () => ({ hcsMessages: 0, hcsFeeTinybars: "0" }),
     loadObservations: async () => fixture.observations ?? {} };
   return { rows, collection, store, quoteProvider, quote, saveQuote, deps, ens };
 }
@@ -142,6 +142,22 @@ describe("persisted authenticated Web3 → six agents → ENS workflow", () => {
     expect((await handler.GET(read, investigationId)).status).toBe(200);
     const other = createTradeAnalysisHandlers({ ...h.deps, session: async () => ({ address: `0x${"2".repeat(40)}` }) });
     expect((await other.GET(read, investigationId)).status).toBe(404);
+  });
+  it("adds verified HCS fees to a completed result for its owner, and omits them if they cannot be read", async () => {
+    const h = harness(), runCosts = vi.fn(async () => ({ hcsMessages: 2, hcsFeeTinybars: "1321930" }));
+    const handler = createTradeAnalysisHandlers({ ...h.deps, runCosts });
+    const { investigationId } = await (await handler.POST(http())).json();
+    const read = new Request(`https://aura.test/api/investigations/${investigationId}`);
+    expect((await (await handler.GET(read, investigationId)).json()).runCosts).toEqual({ hcsMessages: 2, hcsFeeTinybars: "1321930" });
+    expect(runCosts).toHaveBeenCalledWith(investigationId);
+    const failing = createTradeAnalysisHandlers({ ...h.deps, runCosts: async () => { throw new Error("db down"); } });
+    const body = await (await failing.GET(read, investigationId)).json();
+    expect(body.status).toBe("COMPLETED");
+    expect(body.runCosts).toBeUndefined();
+    runCosts.mockClear();
+    const other = createTradeAnalysisHandlers({ ...h.deps, runCosts, session: async () => ({ address: `0x${"2".repeat(40)}` }) });
+    expect((await other.GET(read, investigationId)).status).toBe(404);
+    expect(runCosts).not.toHaveBeenCalled();
   });
   it("preserves unsupported USDC terms and finishes honest missing-evidence analysis", async () => {
     const h = harness(); h.quoteProvider.mockRejectedValue(Object.assign(new Error("private provider detail"), { code: "UNSUPPORTED" }));

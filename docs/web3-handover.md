@@ -16,7 +16,7 @@ FY built these on `fy` (commits `2403f5d`..`0a6ff55`) and hands them over to WY 
 
 **Still open in WY's area. Until these are resolved, no swap is prepared:**
 
-1. Approval requires six verified report signatures (`approval-graph.ts:43–60`), but `investigation-graph.ts:223` signs only market, security and liquidity. The plan intends six identities with separate signing keys (IMPLEMENTATION.md ENS-02), so the fix is to sign all six. That needs all six keys in `ENS_AGENT_KEYS_JSON` (Wendy).
+1. Approval requires six verified report signatures (`approval-graph.ts:43–60`). The code already signs all six: market, security and liquidity in `sign_reports`, and red-team, simulation and decision inline in the node wrapper (`deferSigning` is false for them; re-investigation re-signs). An earlier note here said only three were signed; that was wrong. What is missing is configuration: `ENS_AGENT_KEYS_JSON` needs all six private keys, each matching its ENS signing address (Wendy).
 2. `economicDecision` is hard-coded to `"FAIL"` (`trade-analysis.ts:119`).
 3. The evaluator is never called (`src/workflows/evaluate-prediction.ts` records BLOCKED). It needs an agreed historical price source, pair, unit and candle rule.
 4. The frozen baseline check fails because of `6fb7c83`. This is a team decision.

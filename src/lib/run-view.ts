@@ -221,6 +221,26 @@ export function deriveEconomics(state: State): Economics | undefined {
   return { rows, margin, note: SERVICE_FEE_COLLECTED ? "Measured from this run." : "Measured from this run; the price is shown but not collected on testnet." };
 }
 
+export type Comparison = { quoted: string; received: string; differenceBps: number; difference: string; aboveMinimum: boolean };
+/**
+ * Direct swap vs AURA for an executed swap: the quote taken at request time is what a direct swap on
+ * the same route would have returned then; the receipt is what AURA's guarded swap actually delivered.
+ * Exact integer math in raw units; undefined unless a verified receipt reports the amount received.
+ */
+export function deriveComparison(state: State): Comparison | undefined {
+  const trade = state.result?.trade, receipt = state.continuation?.receipt;
+  const quote = trade?.quoteResult.status === "AVAILABLE" ? trade.quoteResult.quote : undefined;
+  if (!quote || state.continuation?.status !== "CONFIRMED" || !receipt?.verified || !receipt.actualAmountOut || !/^\d+$/.test(receipt.actualAmountOut) || !/^[1-9]\d*$/.test(quote.expectedOut)) return undefined;
+  const expected = BigInt(quote.expectedOut), actual = BigInt(receipt.actualAmountOut);
+  const differenceBps = Number(((actual - expected) * 10_000n) / expected);
+  return {
+    quoted: formatAmount(quote.expectedOut, quote.tokenOut) ?? quote.expectedOut,
+    received: formatAmount(receipt.actualAmountOut, quote.tokenOut) ?? receipt.actualAmountOut,
+    differenceBps, difference: `${differenceBps > 0 ? "+" : differenceBps < 0 ? "−" : ""}${(Math.abs(differenceBps) / 100).toFixed(2)}%`,
+    aboveMinimum: actual >= BigInt(quote.minOut),
+  };
+}
+
 /** Reports for the agent graph: the saved result when complete, live telemetry while running. */
 export function agentReports(state: State): Partial<Record<AgentRole, Report>> {
   const analysis = state.result?.analysis;

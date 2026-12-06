@@ -5,7 +5,7 @@ import { AgentFlow } from "@/components/AgentFlow";
 import { ReviewPanel } from "@/components/ReviewPanel";
 import { RunStatusWidget } from "@/components/RunStatusWidget";
 vi.mock("@/components/SignPreparedSwap", () => ({ SignPreparedSwap: () => null }));
-import { deriveEconomics, deriveRunView, formatAmount, hashscanTx, humanize, keyPoints, needsFreshRun, summarize } from "@/lib/run-view";
+import { deriveComparison, deriveEconomics, deriveRunView, formatAmount, hashscanTx, humanize, keyPoints, needsFreshRun, summarize } from "@/lib/run-view";
 import type { TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
 
 type State = z.infer<typeof TradeAnalysisStatusSchema>;
@@ -189,4 +189,15 @@ it("shows AURA's own economics from measured AI usage and the Hedera fees actual
   expect(economics.margin).toBe("$1.00 − 0.2606 HBAR");
   expect(deriveEconomics(completed())!.rows[1].value).toBe("not measured for this run");
   expect(deriveEconomics({ investigationId: id, status: "RUNNING" } as State)).toBeUndefined();
+});
+
+it("compares AURA's delivered amount with the direct-swap quote, even when it is worse", () => {
+  const confirmed = (actualAmountOut: string, verified = true) => completed({
+    continuation: { status: "CONFIRMED", updatedAt: at, reasons: [], receipt: { status: "CONFIRMED", network: "hedera-testnet", transactionRef: "0.0.1@1.1", actualAmountOut, verified } },
+  } as unknown as Partial<State>);
+  expect(deriveComparison(confirmed("54936826"))).toEqual({ quoted: "55.1759 SAUCE", received: "54.9368 SAUCE", differenceBps: -43, difference: "−0.43%", aboveMinimum: true });
+  expect(deriveComparison(confirmed("56000000"))).toMatchObject({ difference: "+1.49%", aboveMinimum: true });
+  expect(deriveComparison(confirmed("54000000"))?.aboveMinimum).toBe(false);
+  expect(deriveComparison(confirmed("54936826", false))).toBeUndefined();
+  expect(deriveComparison(completed())).toBeUndefined();
 });

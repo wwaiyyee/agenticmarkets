@@ -2,7 +2,7 @@
 import type { z } from "zod";
 import type { TradeAnalysisStatusSchema } from "@/lib/trade-analysis-schema";
 import Link from "next/link";
-import { deriveEconomics, deriveRunView, needsFreshRun, quoteDeadline } from "@/lib/run-view";
+import { deriveComparison, deriveEconomics, deriveRunView, needsFreshRun, quoteDeadline } from "@/lib/run-view";
 import { useNow } from "./useNow";
 import { ReviewPanel } from "./ReviewPanel";
 
@@ -12,7 +12,7 @@ type State = z.infer<typeof TradeAnalysisStatusSchema>;
 export function RunStatusWidget({ state, onChanged, onRerun }: { state: State; onChanged?: () => void; onRerun?: () => void }) {
   // Tick only while the owner can still act on a live quote.
   const now = useNow(state.status === "COMPLETED" && !state.review && quoteDeadline(state) !== undefined);
-  const view = deriveRunView(state, now), rerun = needsFreshRun(state, now), economics = deriveEconomics(state);
+  const view = deriveRunView(state, now), rerun = needsFreshRun(state, now), economics = deriveEconomics(state), comparison = deriveComparison(state);
   return <section className={`run-widget run-${view.headline.tone}`} aria-label="Live status">
     <div className="run-headline" role="status" aria-live="polite">
       <span className={`run-pulse pulse-${view.headline.tone}`} aria-hidden="true" />
@@ -33,6 +33,16 @@ export function RunStatusWidget({ state, onChanged, onRerun }: { state: State; o
         : <a key={link.label} href={link.href} target="_blank" rel="noopener noreferrer">{link.label} {link.value} ↗</a>)}</p>}
     </article>)}</div>}
     {view.facts.length > 0 && <dl className="run-facts">{view.facts.map(fact => <div key={fact.label}><dt>{fact.label}</dt><dd>{fact.href ? <a href={fact.href} target="_blank" rel="noreferrer">{fact.value} ↗</a> : fact.value}</dd></div>)}</dl>}
+    {comparison && <section className="run-compare" aria-label="Direct swap vs AURA">
+      <h3>Direct swap vs AURA</h3>
+      <dl>
+        <div><dt>Direct swap at request</dt><dd>{comparison.quoted}</dd></div>
+        <div><dt>AURA delivered</dt><dd>{comparison.received}</dd></div>
+        <div><dt>Difference</dt><dd className={comparison.differenceBps < 0 ? "negative" : "positive"}>{comparison.difference}</dd></div>
+        <div><dt>Your minimum</dt><dd>{comparison.aboveMinimum ? "Protected ✓" : "Below minimum"}</dd></div>
+      </dl>
+      <p>Same SaucerSwap route, so the difference is the price movement while the agents checked and you reviewed. AURA measures this on every swap, including when it is negative.</p>
+    </section>}
     {economics && <details className="run-economics">
       <summary>AURA&apos;s economics for this run · margin <strong>{economics.margin}</strong></summary>
       <dl>{economics.rows.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>

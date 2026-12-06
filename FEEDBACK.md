@@ -1332,3 +1332,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: pre-existing baseline conflict requires team resolution outside this workflow; no frozen-file edits.
 - Contract change: none.
 - Next task: sequential full suite and production build, responsive browser check.
+
+### 2026-12-06 — Person 1 — UI-01 full verification handoff
+- Status: IN_REVIEW; user visual acceptance pending.
+- Delivered / files: atomic UI commits 09641b9 (centered navbar/clicked borders), 0c083c1 (staggered dropdowns), e8c6806 (pink progress), 2af8484 (expanded timeline) and 8060e6e (workspace regression). Restored only build-generated tsconfig.json/next-env.d.ts edits; frozen files unchanged from session start.
+- Tests run and results: PASS final lint, strict typecheck, 735 tests across 88 files / 7 opt-in live tests SKIPPED, production build (24 Workflow steps / 4 workflows), whitespace. Read-only built-app HTTP smoke PASS 200 with logo, all three navigation labels, Connect Wallet and honest signed-login gate. npm ci NOT RUN because dependency manifests/lockfile unchanged. check:baseline FAIL remains the pre-existing immutable Person 2/3 ownership conflict against 22b8716.
+- Evidence / PR / sanitized references: production app temporarily served on 127.0.0.1:3012 for read-only smoke and stopped afterward. Browser attempt failed: browser access host unavailable, so viewport screenshots, real keyboard/pointer/native modal and authenticated full-result visual review NOT RUN. No live investigation, model call, signing, HCS message, swap or deployment performed. No invented runtime results added.
+- Blocker / owner / next action: exact 21st package sources remain account-gated/HTTP 403; disclosed original local equivalents based on public demos. Team owns baseline conflict; user reviews desktop/phone layout with existing authenticated investigation.
+- Contract change: none; APIs, module boundaries, schemas, authorization and private forecast boundary unchanged.
+- Next task: user acceptance of centered connected navbar and fully expanded graph/timeline, then next selected component.

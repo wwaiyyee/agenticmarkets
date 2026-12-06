@@ -22,8 +22,8 @@ export function LiveAgentRunner() {
     finally { setPending(false); }
   }
   return <section className="panel demo-detail" aria-labelledby="live-run-title">
-    <p className="eyebrow">READ-ONLY · UNSIGNED</p><h2 id="live-run-title">Run the six agents</h2>
-    <p>ENS is not required to investigate. No swaps or signatures are submitted by this runner. Both networks use separate same-network trades; cross-network swaps are not supported.</p>
+    <p className="eyebrow">READ-ONLY ANALYSIS · OPTIONAL ENS ATTRIBUTION</p><h2 id="live-run-title">Run the six agents</h2>
+    <p>Public analyses are unsigned. A signed-in investigation asks the backend to sign and verify the Liquidity report through ENS; failed verification withholds that report. No swaps are submitted. Each network uses separate same-network trades.</p>
     <button type="button" className="button button-primary" disabled={pending} onClick={() => void run(false, true)}>Analyze 1,000 HBAR → USDC · 5 HBAR AI tariff</button>
     <button type="button" className="button button-secondary" disabled={pending} onClick={() => void run(true)}>Analyze live HBAR market</button>
     <p>Analyze wrapped HBAR on Hedera Testnet using live SaucerSwap candles and Mirror Node controls. Trade-cost checks remain partial until a quote and amount are supplied.</p>
@@ -32,7 +32,7 @@ export function LiveAgentRunner() {
       <label>Token symbol<input value={symbol} required maxLength={32} onChange={e => setSymbol(e.target.value)} /></label>
       <label>Token ID or address<input value={token} required maxLength={80} placeholder={chain === "296" ? "HBAR (wrapped context) or 0.0.x" : "0x…"} onChange={e => setToken(e.target.value)} /></label></div>
       {!session.authenticated && <button type="button" className="button button-secondary" disabled={!session.walletReady || session.pending} onClick={session.signIn}>Sign in to run agents</button>}
-      <button type="submit" className="button button-primary" disabled={!session.authenticated || pending}>{pending ? "Running graph and provider checks…" : "Run read-only investigation"}</button>
+      <button type="submit" className="button button-primary" disabled={!session.authenticated || pending}>{pending ? "Running agents and verifying Liquidity…" : "Investigate + verify Liquidity identity"}</button>
     </form>
     {session.error && <p role="alert">{session.error}</p>}{error && <p role="alert">{error}</p>}
     {!session.walletReady && <p>Connect your wallet on Hedera Testnet in the header, then sign in. The investigation network is selected separately.</p>}

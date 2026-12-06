@@ -3,8 +3,10 @@ import { EconomicPanel, ProposalResultSchema } from "./EconomicPanel";
 import { useState } from "react";
 import { z } from "zod";
 import { agentRoles } from "@/lib/agentRoles";
+import { LiquidityIdentityProof, LiquidityIdentitySchema } from "./LiquidityIdentityProof";
 const Report = z.object({ status: z.enum(["AVAILABLE", "PARTIAL", "UNAVAILABLE"]), recommendation: z.string(), riskScore: z.number().finite().optional(), reasoning: z.string(), evidence: z.array(z.object({ value: z.union([z.string(), z.number()]), source: z.string(), observedAt: z.string() })) });
 export const AnalysisResultSchema = z.object({
+  liquidityIdentity: LiquidityIdentitySchema.optional(),
   proposal: ProposalResultSchema.optional(),
   instrument: z.object({ name: z.string(), tokenId: z.string(), network: z.string(), note: z.string() }).optional(),
   providerFacts: z.unknown().optional(), currentPrice: z.number().finite().optional(), poolLiquidity: z.number().finite().optional(), volume24h: z.number().finite().optional(),
@@ -46,6 +48,7 @@ export function AnalysisResults({ result }: { result: AnalysisResult }) {
     <header className="analysis-heading"><div><p className="eyebrow">EVIDENCE-BASED ANALYSIS</p><h2>{result.instrument?.name ?? "Token investigation"}</h2><p>{result.instrument ? `${result.instrument.network} · ${result.instrument.tokenId}` : "Read-only specialist review"}</p></div><span className="subtle-badge">{ready}/6 complete · {6 - ready} need more evidence</span></header>
     {result.instrument && <p>{result.instrument.note}</p>}
     <ol className="analysis-workflow" aria-label="Analysis workflow">{["Collect live sources", "Parallel specialists", "Challenge findings", "Stress assumptions", "Synthesize & review"].map((step, i) => <li key={step}><span>{i + 1}</span>{step}</li>)}</ol>
+    <LiquidityIdentityProof proof={result.liquidityIdentity} />
     <div className="analysis-stats">{[["Indicative price", money(result.currentPrice)], ["Observed liquidity", money(result.poolLiquidity)], ["24 closed-hour volume", money(result.volume24h)], ["Stress requirements met", `${validation.passed}/${stress.total} checks`]].map(([label, value]) => <div key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
     <div className="analysis-visuals"><PriceChart samples={result.chartHistory ?? []} /><section className="analysis-chart"><h3>Heuristic risk by specialist</h3><p>Score / 100 · not a loss probability</p>{reports.map(role => <div className="analysis-risk" key={role.id}><span>{role.name}</span>{role.report.riskScore === undefined ? <em>Not computed</em> : <><div><span style={{ width: `${role.report.riskScore}%` }} /></div><strong>{role.report.riskScore}</strong></>}</div>)}<p>Unknown scores are omitted, never drawn as zero risk.</p></section></div>
     <section className="analysis-findings"><h3>Specialist findings</h3><div className="analysis-agent-tabs" aria-label="Select specialist">{reports.map(role => <button type="button" aria-label={`${role.name}: ${role.report.status === "AVAILABLE" ? "Evidence analyzed" : role.report.status === "PARTIAL" ? "Partial analysis" : "Missing source"}`} aria-pressed={selected === role.id} key={role.id} onClick={() => setSelected(role.id)}>{role.name}<small>{role.report.status === "AVAILABLE" ? "Evidence analyzed" : role.report.status === "PARTIAL" ? "Partial analysis" : "Missing source"}</small></button>)}</div>

@@ -2,7 +2,7 @@ import type { InvestigationState } from "./agents/types";
 import { InternalReportSchema } from "./agents/report";
 import { EVIDENCE_MAX_AGE_MS, validateObservations } from "./evidence";
 
-export const POLICY_VERSION = "analysis-policy/2.2.0";
+export const POLICY_VERSION = "analysis-policy/2.3.0";
 export const POLICY_WEIGHTS = Object.freeze({ market: 20, security: 35, liquidity: 20, redteam: 15, simulation: 10 });
 export interface PolicyDecision {
   decision: "REVIEW" | "REJECT";
@@ -48,9 +48,14 @@ export function evaluatePolicy(state: InvestigationState, now = Date.now()): Pol
   try { observations = validateObservations(state.observations ?? {}, state, now); }
   catch { missingEvidence.push("Evidence origin, timing or shape invalid"); }
   if (!observations?.market) missingEvidence.push("Network-bound market history required");
-  if (!observations?.security) missingEvidence.push("Security verification unavailable");
-  if (observations?.security?.verified === false) criticalViolations.push("Explorer reports source unverified");
-  if (!observations?.security?.sourceCode) missingEvidence.push("Source screening unavailable");
+  if (observations?.hts) {
+    if (observations.hts.deleted || observations.hts.paused) criticalViolations.push("HTS token is deleted or paused");
+    missingEvidence.push("HTS key ownership, authority isolation and backing verification unavailable");
+  } else {
+    if (!observations?.security) missingEvidence.push("Security verification unavailable");
+    if (observations?.security?.verified === false) criticalViolations.push("Explorer reports source unverified");
+    if (!observations?.security?.sourceCode) missingEvidence.push("Source screening unavailable");
+  }
   if (!observations?.liquidity) missingEvidence.push("Pool evidence unavailable");
   if (observations?.liquidity?.quotePriceImpactBps === undefined && observations?.quote?.quote.priceImpactBps == null) missingEvidence.push("Trade-specific quote impact unavailable");
   if (state.stressResults && !state.stressResults.validation.decisionReady) missingEvidence.push(`Stress validation failed: ${state.stressResults.validation.missingEvidence} required evidence checks failed`);

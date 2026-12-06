@@ -20,6 +20,23 @@ function completeState(risk: number): InvestigationState {
 }
 
 describe("parallel graph and analysis policy", () => {
+  it("screens native HTS controls without demanding EVM source, while retaining unknown authority risk", async () => {
+    const state = completeState(10);
+    state.observations = { market: observations.market, liquidity: observations.liquidity,
+      hts: { ...origin, deleted: false, paused: false, adminKey: false, freezeKey: false, wipeKey: false, supplyKey: false } };
+    const result = evaluatePolicy(state, now);
+    expect(result.missingEvidence).toContain("HTS key ownership, authority isolation and backing verification unavailable");
+    expect(result.missingEvidence).not.toContain("Source screening unavailable");
+    expect(result.missingEvidence).not.toContain("Security verification unavailable");
+    expect(result.analysisRecommendation).toBe("REVIEW");
+    state.observations.hts!.paused = true;
+    expect(evaluatePolicy(state, now).analysisRecommendation).toBe("REJECT");
+    const { redteamAgentNode } = await import("@/modules/ai/agents/redteam-agent");
+    state.analysisAt = timestamp;
+    const redteam = await redteamAgentNode(state);
+    expect(redteam.redteamReport?.reasoning).toContain("HTS key ownership");
+    expect(redteam.redteamReport?.reasoning).not.toContain("source screening unavailable");
+  });
   it("starts three specialists together and joins once before red-team, synthesis and policy", async () => {
     const started = new Set<string>();
     let release!: () => void;

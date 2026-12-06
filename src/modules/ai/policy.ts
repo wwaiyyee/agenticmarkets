@@ -2,7 +2,7 @@ import type { InvestigationState } from "./agents/types";
 import { InternalReportSchema } from "./agents/report";
 import { EVIDENCE_MAX_AGE_MS, validateObservations } from "./evidence";
 
-export const POLICY_VERSION = "analysis-policy/2.1.0";
+export const POLICY_VERSION = "analysis-policy/2.2.0";
 export const POLICY_WEIGHTS = Object.freeze({ market: 20, security: 35, liquidity: 20, redteam: 15, simulation: 10 });
 export interface PolicyDecision {
   decision: "REVIEW" | "REJECT";
@@ -20,10 +20,11 @@ export interface PolicyDecision {
 
 /** Internal analysis policy only. It cannot issue an ApprovedTradeIntent.
  * Identity, signatures, commitment and live quote authorization belong to the
- * shared service integration, which remains unavailable. Weights never self-adjust. */
+ * shared service integration. One signed Liquidity report is not execution authority. */
 export function evaluatePolicy(state: InvestigationState, now = Date.now()): PolicyDecision {
   const missingEvidence: string[] = [];
   const criticalViolations: string[] = [];
+  if (state.liquidityIdentity?.status === "FAILED") missingEvidence.push("Liquidity ENS attribution failed; report not accepted");
   const consensus = { approve: 0, reject: 0, investigate: 0 };
   let weightedRisk = 0;
   for (const role of ["market", "security", "liquidity", "redteam", "simulation", "decision"] as const) {
@@ -62,6 +63,8 @@ export function evaluatePolicy(state: InvestigationState, now = Date.now()): Pol
     decision: analysisRecommendation === "REJECT" ? "REJECT" : "REVIEW", analysisRecommendation, score, reasons: [...criticalViolations, ...missingEvidence, ...stressReasons, ...(score === undefined ? [] : [`Weighted risk ${score}/100`])],
     criticalViolations, missingEvidence, agentConsensus: consensus, policyVersion: POLICY_VERSION,
     timestamp: new Date(now).toISOString(), executionEligible: false,
-    executionBlockers: ["ENS identity/signature verification not integrated", "Verified HCS commitment and decision proof not integrated", "Stored intent and live quote authorization not integrated"],
+    executionBlockers: [state.liquidityIdentity?.status === "VERIFIED"
+      ? "Liquidity report identity/signature verified; remaining agent identities/signatures and forecast proofs are not integrated"
+      : "ENS identity/signature verification unavailable for this analysis", "Verified HCS commitment and decision proof not integrated", "Stored intent and live quote authorization not integrated"],
   };
 }

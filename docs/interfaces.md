@@ -60,3 +60,19 @@ User-authorized analysis inputs are 1,000 HBAR (100000000000 tinybar), destinati
 Operating-cost records cover inference, APIs, blockchain, infrastructure and other attributable service costs, with run binding, references and conversion evidence. Missing billed/metered data cannot become zero. A zero value requires a documented billed/metered/no-usage record, not a default. Schema/reference checks do not prove ledger honesty; only reviewed trusted server sources may supply evidence. Risk assessment evidence must bind the same comparison run. Red-team and all 100 scenario evaluations must pass with no missing coverage. Economic PASS never issues an execution intent and always retains executionEligible=false here.
 
 `GET /api/proposed-trade-analysis` performs only public fixed-proposal token/pool reads and existing analysis. The repository still lacks real configured baseline/optimized quote and operating-cost sources, so this path returns top-level decision FAIL and explains the missing evidence. It does not label reserve math as a quote or claim an optimizer has generated value. V1 direct-pool inventory is not an exhaustive route search or a verified execution allowlist. Web3 quote/receipt adapters remain owner work; paid operating-cost evidence and billing integrations are not simulated.
+
+### Liquidity ENS handoff integration — 2026-12-06
+
+The reviewed ENS handoff merged into wy is consumed through unchanged ENSService contracts. The service factory constructs createEnsService for a configured parent/Sepolia RPC; optional server signer keys enable signing. Authenticated POST /api/investigate injects this service into the graph. Public preview endpoints do not sign. No ENS/Web3 internals or shared schemas were changed.
+
+After validating Liquidity findings and before the parallel-node join, the graph maps an AVAILABLE provider-backed report to AgentReportSchema. A server-generated investigation/report ID, exact finalized identity snapshot, original observation digest/reference and canonical summary bind the complete internal findings, method, timestamp, token and chain. A provider-candle reference remains a provider reference, never an EVM block. Evidence VERIFIED means the trusted adapter validated the referenced payload; it does not certify the market's safety or an executable quote. Only the real resolver/signing/verifier path can establish LIVE attribution. TEST_FIXTURE identity snapshots are rejected at this mapping boundary.
+
+The exact returned report must match the proposed payload, carry no forecast hash, and pass the merged ENS verifier (including historical block/signer checks). The graph accepts it as liquidityIdentity.status=VERIFIED only then. Lookup, signer mismatch, substitution, verification or timeout failures withhold the Liquidity report and pool outputs before Red-team, Simulation and Decision; other stages continue with missing evidence. Policy 2.2.0 remains executionEligible=false. Only Liquidity attribution is integrated; other five signatures, forecast-aware signing/verification, commitment timing/deduplication and execution authorization remain outstanding. No persistent report history or HCS proof is implied by the returned signed envelope.
+
+Live acceptance command, using server environment secrets and no transaction submission:
+
+```bash
+AURA_LIVE_ENS_SMOKE=1 node --conditions=react-server --import tsx tests/manual/liquidity-ens-smoke.ts
+```
+
+This obtains real wrapped-HBAR (0.0.15058) Testnet observations, signs/verifies one Liquidity report, and verifies that changing its signed summary fails. It prints only public proof references. It does not execute or price the proposed 1,000 HBAR-to-USDC swap, charge the 5 HBAR tariff or prove economic eligibility. Missing settings/evidence must fail or report NOT RUN. Frontend acceptance additionally needs configured wallet login/database/origin.

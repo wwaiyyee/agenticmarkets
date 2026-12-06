@@ -1,4 +1,6 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
+import { signAndVerifyLiquidity, type LiquidityIdentityDependencies } from "../liquidity-identity";
 import { LearnedPredictionSchema, type MarketPredictor } from "../models/pretrained-market";
 import { Annotation, END, START, StateGraph } from "@langchain/langgraph";
 import type { AgentReport, InvestigationState } from "./types";
@@ -19,6 +21,8 @@ export interface InvestigationDependencies {
   loadObservations?: (request: AnalysisRequest, signal: AbortSignal) => Promise<unknown>;
   nodes?: Partial<Record<Role, Node>>;
   marketPredictor?: MarketPredictor;
+  /** Authenticated server workflow only; public previews remain explicitly unsigned. */
+  liquidityIdentity?: LiquidityIdentityDependencies;
   timeoutMs?: number;
   now?: () => number;
 }
@@ -56,6 +60,7 @@ const ownedOutputs: Record<Role, string[]> = {
 };
 
 export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
+  const investigationId = randomUUID();
   const timeout = deps.timeoutMs ?? 10_000;
   if (!Number.isInteger(timeout) || timeout < 1 || timeout > 30_000) throw new Error("Invalid analysis timeout");
   const node = (role: Role) => async (graph: typeof GraphState.State) => {
@@ -79,6 +84,17 @@ export function createInvestigationGraph(deps: InvestigationDependencies = {}) {
       if (report.role !== role) throw new Error("Specialist role mismatch");
       for (const field of Object.keys(output)) if (field !== "errors" && !ownedOutputs[role].includes(field)) throw new Error("Specialist wrote unowned state");
       const { errors = [], ...updates } = output;
+      if (role === "liquidity" && deps.liquidityIdentity) {
+        try {
+          const signedReport = await bounded(() => signAndVerifyLiquidity(state, report, investigationId, deps.liquidityIdentity!), timeout);
+          updates.liquidityIdentity = { status: "VERIFIED", signedReport };
+        } catch {
+          // Do not accept unsigned/unverified findings into downstream synthesis.
+          return { updates: { liquidityReport: unavailable("liquidity", "Liquidity report withheld: ENS identity/signature verification failed or source findings were unavailable.", state),
+            liquidityIdentity: { status: "FAILED" as const, reason: "Liquidity attribution failed. Check live ENS records, matching server signer and provider connectivity." } },
+          errors: [...errors, "liquidity: ENS report not accepted"], completedStages: [role] };
+        }
+      }
       return { updates, errors, completedStages: [role] };
     } catch {
       return { updates: { [key]: unavailable(role, `${role} analysis failed, timed out or returned invalid output.`, state) },

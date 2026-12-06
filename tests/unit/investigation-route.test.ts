@@ -5,13 +5,15 @@ const input = { tokenSymbol: "TEST", tokenAddress: "0x" + "1".repeat(40), chainI
 describe("read-only investigation route", () => {
   it("requires origin, session, valid testnet input and rate budget before invoking agents", async () => {
     const run = vi.fn();
-    const handler = createInvestigationHandler({ origin: () => "https://aura.test", session: async () => null, run });
+    const liquidityIdentity = vi.fn();
+    const handler = createInvestigationHandler({ origin: () => "https://aura.test", session: async () => null, run, liquidityIdentity });
     expect((await handler(request(input, "https://evil.test"))).status).toBe(403);
     expect((await handler(request(input))).status).toBe(401);
     const signed = createInvestigationHandler({ origin: () => "https://aura.test", session: async () => ({ address: "test" }), limit: async () => false, run });
     expect((await signed(request({ ...input, chainId: 1 }))).status).toBe(400);
     expect((await signed(request(input))).status).toBe(429);
     expect(run).not.toHaveBeenCalled();
+    expect(liquidityIdentity).not.toHaveBeenCalled();
   });
 });
 

@@ -8,6 +8,7 @@ import type { LearnedPrediction } from '../models/pretrained-market';
 import type { StressSummary } from '../simulation/engine';
 import type { ObservationSet } from '../evidence';
 import type { TechnicalSignal } from '../analysis/indicators';
+import type { LiquidityIdentityResult } from '../liquidity-identity';
 
 /**
  * Shared state passed between agents in the LangGraph workflow
@@ -36,6 +37,7 @@ export interface InvestigationState {
   poolLiquidity?: number;
   volume24h?: number;
   liquidityReport?: AgentReport;
+  liquidityIdentity?: LiquidityIdentityResult;
   
   // Red-team analysis
   redteamReport?: AgentReport;
@@ -52,7 +54,7 @@ export interface InvestigationState {
 }
 
 /**
- * Agent report structure matching shared schema
+ * Internal analytical findings; explicitly mapped before shared ENS signing.
  */
 export interface AgentReport {
   role: 'market' | 'security' | 'liquidity' | 'redteam' | 'simulation' | 'decision';

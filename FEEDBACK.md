@@ -1251,3 +1251,12 @@ Copy the following template for each update. Keep entries grouped by task; coord
 - Blocker / owner / next action: exact 21st letter-swap package retrieval blocked by registry authentication; current equivalent ready for user review. Frozen docs untouched.
 - Contract change: none.
 - Next task: visual navbar acceptance, then next user-selected component.
+
+### 2026-12-06 — Person 1 — UI-01 navbar build verification
+- Status: IN_REVIEW.
+- Delivered / files: navbar change bcfb642; restored only build-generated tsconfig.json and next-env.d.ts edits.
+- Tests run and results: PASS production build (24 Workflow steps / 4 workflows), lint, strict typecheck, 10 focused tests, whitespace check. Browser visual acceptance, full suite and live wallet tests NOT RUN; no dependency change, npm ci NOT RUN.
+- Evidence / PR / sanitized references: all app routes compile; no live mutation or deployment performed.
+- Blocker / owner / next action: human visual acceptance of desktop/mobile navbar and hover effect. Exact gated 21st source remains unavailable; local equivalent disclosed.
+- Contract change: none.
+- Next task: next user-selected UI component.
